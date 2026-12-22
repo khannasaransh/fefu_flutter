@@ -1,4 +1,4 @@
-# Digital Lung
+# Breathkin
 
 A digital lung that breathes your air and shares your smoking habits. Ten days pass for it every real day. Everything it shows is an estimate, not medical advice.
 
@@ -28,6 +28,14 @@ flutter test
 cd packages/lung_model && dart test
 node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts
 ```
+
+The app icon and start-up pictures are generated too. After changing the drawing in `tool/build_icons.dart`, run:
+
+```
+flutter test tool/build_icons.dart
+```
+
+Pictures and words for Google Play and the App Store, and other icon options, are in [store/](store/README.md).
 
 The 3D lung is generated. After changing its shape in `tool/build_lung.dart`, run:
 

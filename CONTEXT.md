@@ -1,4 +1,4 @@
-# Digital Lung — Context
+# Breathkin — Context
 
 A cross-platform Flutter app with a **digital lung** avatar that the user tries to keep alive and healthy. The lung reacts to two real-world inputs: the user's **smoking** and the **air quality** where they are. App time runs at **10x** real time, so habits show their long-term effects within weeks.
 
@@ -15,11 +15,13 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 
 | Term | Meaning |
 |---|---|
+| **Breathkin** | The app. |
 | **Digital Lung** | The user's avatar. Its state is derived entirely from exposure history. |
+| **Mochi** | How the digital lung is drawn on the home screen. Not its name: the user picks that. ([ADR-0029](docs/adr/0029-mochi.md)) |
 | **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
 | **Daily dose** | Total CE for one real day = cigarettes smoked + CE from air breathed. |
 | **Smoking baseline** | The user's typical cigarettes/day, entered at onboarding. Used for days with no logged data. ([ADR-0003](docs/adr/0003-smoking-input.md)) |
-| **Smoke log** | One-tap record of each cigarette, plus an optional "I smoked N today" catch-up. |
+| **Smoke log** | A record of each cigarette, made by holding the button on the home screen, plus an optional "I smoked N today" catch-up. |
 | **Exposure** | Hourly PM2.5 at the user's location, from location samples + an air-quality API. ([ADR-0004](docs/adr/0004-exposure-acquisition.md)) |
 | **Location sample** | A coarse (city-level) position, taken on app open and by best-effort background fetch. Manual city if location is denied. |
 | **Sim time / Lung age** | The lung's simulated clock. 1 real day = 10 sim days, using that real day's dose. Starts at the user's real age ([ADR-0020](docs/adr/0020-starting-age.md)). ([ADR-0005](docs/adr/0005-time-scale.md)) |

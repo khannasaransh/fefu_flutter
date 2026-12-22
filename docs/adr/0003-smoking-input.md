@@ -7,7 +7,7 @@ The lung needs cigarettes/day. Asking only once ignores changes in behaviour. Re
 
 ## Decision
 - **Onboarding** asks for a **smoking baseline** (cigarettes/day).
-- **Smoke log:** one tap per cigarette on the home screen, plus an optional "I smoked N today" catch-up.
+- **Smoke log:** one press per cigarette on the home screen (held, since ADR-0028), plus an optional "I smoked N today" catch-up.
 - Days with no logged data fall back to the baseline.
 
 ## Consequences

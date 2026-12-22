@@ -1,5 +1,8 @@
 import 'package:lung_model/lung_model.dart';
 
+/// The name people see. The systems' own files repeat it (docs/adr/0027).
+const appName = 'Breathkin';
+
 /// "≈ 4 cigarettes", rounded to a half below 3 so small doses stay visible.
 String cigarettes(double dose) {
   final n = dose < 3 ? (dose * 2).round() / 2 : dose.roundToDouble();

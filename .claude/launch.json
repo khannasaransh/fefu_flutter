@@ -4,8 +4,26 @@
     {
       "name": "web",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8377", "--directory", "build/web"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8377",
+        "--directory",
+        "build/web"
+      ],
       "port": 8377
+    },
+    {
+      "name": "designs",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8378",
+        "--directory",
+        "build/lung-prototype"
+      ],
+      "port": 8378
     }
   ]
 }

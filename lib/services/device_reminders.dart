@@ -20,7 +20,7 @@ class DeviceReminders implements Reminders {
   Future<void> _setUp() async {
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
         // Asked for later, with an explanation.
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,

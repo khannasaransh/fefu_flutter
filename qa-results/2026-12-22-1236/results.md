@@ -28,7 +28,8 @@ Verdicts are for the final build, after the fixes below. No crashes in any case.
 11. With "Use my location", the country came from the phone's language, so a phone in Delhi set to
     English (US) got the US AQI scale and quitline. It is now looked up from the position. (05,
     [checked separately](after-country-fix/steps.md): Delhi, London, Paris, and a move with no internet)
-    Browsers, Windows and Linux have no such lookup and go by the device's time zone.
+    Browsers, Windows and Linux have no such lookup and go by the device's time zone
+    (checked in a browser with a simulated position; not on Windows or Linux).
 
 ## Open
 

@@ -88,6 +88,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         key: ValueKey(_step),
         children: switch (_step) {
           _Step.intro => [
+            Row(
+              spacing: 12,
+              children: [
+                ExcludeSemantics(
+                  child: Image.asset('assets/icon.png', width: 48),
+                ),
+                Flexible(child: Text(appName, style: text.titleLarge)),
+              ],
+            ),
+            const SizedBox(height: 24),
             Text('Look after a digital lung', style: text.headlineMedium),
             const SizedBox(height: 16),
             const Text(

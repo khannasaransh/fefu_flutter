@@ -17,6 +17,7 @@ import 'ui/settings_screen.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/trends_screen.dart';
+import 'ui/words.dart';
 
 export 'app_controller.dart' show Services;
 
@@ -103,7 +104,7 @@ class _AppState extends ConsumerState<_App> {
   Widget build(BuildContext context) {
     ref.listen(appProvider, (_, next) => _phase.value = next.value?.phase);
     return MaterialApp.router(
-      title: 'Digital Lung',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: lungTheme(Brightness.light),
       darkTheme: lungTheme(Brightness.dark),
