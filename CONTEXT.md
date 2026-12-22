@@ -1,0 +1,71 @@
+# Digital Lung — Context
+
+A cross-platform Flutter app with a **digital lung** avatar that the user tries to keep alive and healthy. The lung reacts to two real-world inputs: the user's **smoking** and the **air quality** where they are. App time runs at **10x** real time, so habits show their long-term effects within weeks.
+
+> Status: first test build working on Android and web; Supabase not connected yet. Each decision links to an ADR in `docs/adr/`.
+
+## Positioning
+
+- Mainly an **air-pollution awareness** app for smokers and non-smokers alike. ([ADR-0001](docs/adr/0001-product-positioning.md))
+- For smokers, it doubles as a **quit-smoking** aid: cutting down is their most direct lever.
+- **Tamagotchi-style** game mechanics (care, mood, consequences) keep people coming back. Accuracy still beats game feel when the two conflict.
+- Every health number is labelled **"estimate, not medical advice"**.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Digital Lung** | The user's avatar. Its state is derived entirely from exposure history. |
+| **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
+| **Daily dose** | Total CE for one real day = cigarettes smoked + CE from air breathed. |
+| **Smoking baseline** | The user's typical cigarettes/day, entered at onboarding. Used for days with no logged data. ([ADR-0003](docs/adr/0003-smoking-input.md)) |
+| **Smoke log** | One-tap record of each cigarette, plus an optional "I smoked N today" catch-up. |
+| **Exposure** | Hourly PM2.5 at the user's location, from location samples + an air-quality API. ([ADR-0004](docs/adr/0004-exposure-acquisition.md)) |
+| **Location sample** | A coarse (city-level) position, taken on app open and by best-effort background fetch. Manual city if location is denied. |
+| **Sim time / Lung age** | The lung's simulated clock. 1 real day = 10 sim days, using that real day's dose. Starts at the user's real age ([ADR-0020](docs/adr/0020-starting-age.md)). ([ADR-0005](docs/adr/0005-time-scale.md)) |
+| **Reversible damage** | Damage that heals when exposure is low. ([ADR-0007](docs/adr/0007-damage-model-and-lifespan.md)) |
+| **Permanent scarring** | Damage that never heals. It lowers the highest health the lung can recover to. |
+| **Lung health** | 0–100: 100 minus reversible damage, capped by scarring. ([ADR-0008](docs/adr/0008-metric-set.md)) |
+| **Immunity** | 0–100, fast-moving. When low, there is a chance of **infection events** (deterministic, seeded). |
+| **Mood** | A label driven by the trend (improving = happy), not by the health level. |
+| **Projected lifespan** | The sim age at which the lung would fail if the last 7 real days' average dose continued. |
+| **Crisis** | Health staying at 10 or below for 2 real days. It kills the lung. ([ADR-0022](docs/adr/0022-crisis-death.md)) |
+| **Death / Memorial** | From reaching the lifespan or from a crisis: a memorial screen with stats, then a new lung. |
+| **Smoke-free check** | The evening "Smoke-free today?" prompt for smokers. If unanswered and nothing was logged, the day counts at the baseline. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md)) |
+| **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md)) |
+| **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
+| **Daily limit** | The most cigarettes for a day under the smoking goal. |
+| **Primary device** | The phone. Only it contributes location samples. |
+| **Grid cell** | A coarse map square. Air quality is fetched and cached per cell by a Supabase server function. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) |
+
+## Platforms & data
+
+- Android, iOS, web, macOS, Windows, Linux. ([ADR-0006](docs/adr/0006-platforms-and-storage.md))
+- Local storage: **drift** (SQLite). Backend: **Supabase**, with custom append-only sync. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md))
+- Every lung starts **fully healthy**. Onboarding does not ask about smoking history. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md))
+- Air quality comes only through a Supabase server function. Free Open-Meteo until the app makes money, then a commercial plan. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md))
+
+- **Auth:** no login screen during testing; a hidden anonymous Supabase session. Phone-number sign-in comes later and links to that session. ([ADR-0012](docs/adr/0012-auth.md))
+
+## Experience
+
+- **Avatar:** a cute but honest cartoon lung with a face. Damage shows on the body, mood in the face. ([ADR-0013](docs/adr/0013-avatar-style.md))
+- **Mitigations:** an N95 log reduces the outdoor dose; an air-purifier setting reduces the indoor dose; a "hours outside" setting splits each day between the two. ([ADR-0014](docs/adr/0014-mitigation-actions.md))
+- **Notifications:** check-in, bad-air alerts, milestones, lung-health warnings. At most 2 a day. ([ADR-0015](docs/adr/0015-notifications.md))
+- **Display:** cigarette-equivalents as the headline; local AQI (US / European / India scale) shown smaller. ([ADR-0016](docs/adr/0016-aqi-display.md))
+- **Onboarding:** disclaimer → name your lung → age (18+) → smoking baseline → location → notifications → the lung is born. ([ADR-0017](docs/adr/0017-onboarding.md))
+- **Absence and death:** after 3+ days away, one catch-up question. Dead lungs go on the **memorial wall**; the new lung starts fresh. ([ADR-0018](docs/adr/0018-absence-and-rebirth.md))
+
+## Build
+
+- **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
+- **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
+- **Plan:** actions ranked by what the lung model says they would do for this user. ([ADR-0026](docs/adr/0026-personal-plan.md))
+- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer. ([ADR-0021](docs/adr/0021-screens.md))
+- **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
+- **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
+
+## Open questions
+
+- Before earning money: air-quality provider's commercial terms
+- Before launch: how smoothly the 3D lung runs on slow phones

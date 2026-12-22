@@ -1,0 +1,15 @@
+# ADR-0003: Smoking input = onboarding baseline + logging
+
+**Status:** Accepted · 2026-12-21
+
+## Context
+The lung needs cigarettes/day. Asking only once ignores changes in behaviour. Relying only on logging breaks when users forget to log.
+
+## Decision
+- **Onboarding** asks for a **smoking baseline** (cigarettes/day).
+- **Smoke log:** one tap per cigarette on the home screen, plus an optional "I smoked N today" catch-up.
+- Days with no logged data fall back to the baseline.
+
+## Consequences
+- "No log" and "smoked zero" are told apart by the evening check-in (ADR-0009).
+- A home-screen widget for one-tap logging is a natural later addition.

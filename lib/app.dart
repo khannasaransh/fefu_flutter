@@ -1,0 +1,153 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'app_controller.dart';
+import 'data/app_state.dart';
+import 'ui/catch_up_screen.dart';
+import 'ui/explore_screen.dart';
+import 'ui/home_screen.dart';
+import 'ui/memorial_screen.dart';
+import 'ui/onboarding_screen.dart';
+import 'ui/plan_screen.dart';
+import 'ui/settings_screen.dart';
+import 'ui/shell.dart';
+import 'ui/theme.dart';
+import 'ui/trends_screen.dart';
+
+export 'app_controller.dart' show Services;
+
+class LungApp extends StatelessWidget {
+  const LungApp({super.key, required this.services});
+  final Services services;
+
+  @override
+  Widget build(BuildContext context) => ProviderScope(
+    overrides: [servicesProvider.overrideWithValue(services)],
+    child: const _App(),
+  );
+}
+
+class _App extends ConsumerStatefulWidget {
+  const _App();
+  @override
+  ConsumerState<_App> createState() => _AppState();
+}
+
+class _AppState extends ConsumerState<_App> {
+  final _phase = ValueNotifier<AppPhase?>(null);
+  late final AppLifecycleListener _lifecycle;
+  late final Timer _clock;
+
+  late final _router = GoRouter(
+    initialLocation: '/loading',
+    refreshListenable: _phase,
+    redirect: (context, state) {
+      final path = state.uri.path;
+      final only = switch (_phase.value) {
+        null => '/loading',
+        AppPhase.onboarding => '/welcome',
+        AppPhase.catchUp => '/catch-up',
+        AppPhase.dead => '/memorial',
+        AppPhase.alive => null,
+      };
+      if (only != null) return path == only ? null : only;
+      const gates = {'/loading', '/welcome', '/catch-up', '/memorial'};
+      return gates.contains(path) ? '/' : null;
+    },
+    routes: [
+      GoRoute(path: '/loading', builder: (_, _) => const _Loading()),
+      GoRoute(path: '/welcome', builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: '/catch-up', builder: (_, _) => const CatchUpScreen()),
+      GoRoute(path: '/memorial', builder: (_, _) => const MemorialScreen()),
+      GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, tabs) => Shell(tabs: tabs),
+        branches: [
+          for (final (path, screen) in [
+            ('/', const HomeScreen()),
+            ('/plan', const PlanScreen()),
+            ('/trends', const TrendsScreen()),
+            ('/settings', const SettingsScreen()),
+          ])
+            StatefulShellBranch(
+              routes: [GoRoute(path: path, builder: (_, _) => screen)],
+            ),
+        ],
+      ),
+    ],
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    void refresh() => ref.read(appProvider.notifier).refresh();
+    _lifecycle = AppLifecycleListener(onResume: refresh);
+    // The lung keeps ageing while the app stays open.
+    _clock = Timer.periodic(const Duration(minutes: 10), (_) => refresh());
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    _lifecycle.dispose();
+    _router.dispose();
+    _phase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(appProvider, (_, next) => _phase.value = next.value?.phase);
+    return MaterialApp.router(
+      title: 'Digital Lung',
+      debugShowCheckedModeBanner: false,
+      theme: lungTheme(Brightness.light),
+      darkTheme: lungTheme(Brightness.dark),
+      routerConfig: _router,
+      builder: (context, page) {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        final icons = dark ? Brightness.light : Brightness.dark;
+        return AnnotatedRegion(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: icons,
+            statusBarBrightness: Theme.of(context).brightness,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: icons,
+          ),
+          child: page!,
+        );
+      },
+    );
+  }
+}
+
+class _Loading extends ConsumerWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final failed = ref.watch(appProvider).hasError;
+    return Scaffold(
+      body: Center(
+        child: failed
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 16,
+                children: [
+                  const Text('Your lung could not be loaded.'),
+                  FilledButton(
+                    onPressed: () => ref.invalidate(appProvider),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              )
+            : const CircularProgressIndicator(),
+      ),
+    );
+  }
+}

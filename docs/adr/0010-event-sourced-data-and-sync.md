@@ -1,0 +1,15 @@
+# ADR-0010: Append-only records; lung state recalculated; phone is the location source
+
+**Status:** Accepted · 2026-12-22
+
+## Decision
+- Only **raw, append-only records** are stored: smoke logs, smoke-free confirmations, catch-up counts, location samples, onboarding/settings changes, lung starts and deaths.
+- **Lung state is never stored as the source of truth.** It is recalculated the same way every time from the records plus air-quality history. It may be cached locally for speed.
+- **Local database: drift** (SQLite; also runs on web).
+- **Sync:** custom push/pull of append-only rows to Supabase Postgres. Rows are never edited, so devices cannot conflict.
+- **Location source:** the **phone** is the primary device. Only mobile devices add location samples; desktop and web use the latest synced location.
+
+## Consequences
+- Changing the damage formulas never needs a data migration. Each lung keeps the model version it was born with, so a change cannot kill or revive an existing lung.
+- Each record needs a stable id (UUID) and a device timestamp, plus the time zone for working out which day it belongs to.
+- Recalculation has to stay fast over years of records. Periodic snapshots (checkpoints) can be added later without changing this design.

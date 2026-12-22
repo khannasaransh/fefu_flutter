@@ -1,0 +1,9 @@
+# ADR-0021: Three main screens
+
+**Status:** Accepted · 2026-12-22 · A Plan screen was added in ADR-0026
+
+## Decision
+- **Lung** (home): avatar, today's cigarette-equivalents, metrics, log-cigarette button, N95 toggle.
+- **Trends**: charts of dose, health and lifespan, plus the memorial wall.
+- **Settings**: baseline, city, mitigations, notifications, AQI scale, disclaimer.
+- Bottom tabs on phones, a side rail on desktop and wide web.

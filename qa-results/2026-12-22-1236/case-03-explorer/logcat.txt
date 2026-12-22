@@ -1,0 +1,181 @@
+12-22 10:15:10.826 14894 14894 I .airapp_flutter: Late-enabling -Xcheck:jni
+12-22 10:15:10.849 14894 14894 I .airapp_flutter: Using CollectorTypeCC GC.
+12-22 10:15:10.850 14894 14894 W .airapp_flutter: Unexpected CPU variant for x86: x86_64.
+12-22 10:15:10.850 14894 14894 W .airapp_flutter: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-22 10:15:10.937 14894 14894 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10193; state: ENABLED
+12-22 10:15:10.937 14894 14894 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10193; state: ENABLED
+12-22 10:15:10.949 14894 14894 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-22 10:15:10.949 14894 14894 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-22 10:15:10.951 14894 14894 W ziparchive: Unable to open '/data/app/~~rwETNyxLivIfHsNsMRRaVg==/com.digitallung.airapp_flutter-YDaltvDjZb6FaUMDZkMqVQ==/base.dm': No such file or directory
+12-22 10:15:10.952 14894 14894 W ziparchive: Unable to open '/data/app/~~rwETNyxLivIfHsNsMRRaVg==/com.digitallung.airapp_flutter-YDaltvDjZb6FaUMDZkMqVQ==/base.dm': No such file or directory
+12-22 10:15:11.175 14894 14894 D nativeloader: Configuring clns-6 for other apk /data/app/~~rwETNyxLivIfHsNsMRRaVg==/com.digitallung.airapp_flutter-YDaltvDjZb6FaUMDZkMqVQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~rwETNyxLivIfHsNsMRRaVg==/com.digitallung.airapp_flutter-YDaltvDjZb6FaUMDZkMqVQ==/lib/x86_64:/data/app/~~rwETNyxLivIfHsNsMRRaVg==/com.digitallung.airapp_flutter-YDaltvDjZb6FaUMDZkMqVQ==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.digitallung.airapp_flutter
+12-22 10:15:11.199 14894 14894 V GraphicsEnvironment: Currently set values for:
+12-22 10:15:11.199 14894 14894 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-22 10:15:11.199 14894 14894 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-22 10:15:11.200 14894 14894 V GraphicsEnvironment: ANGLE GameManagerService for com.digitallung.airapp_flutter: false
+12-22 10:15:11.200 14894 14894 V GraphicsEnvironment: com.digitallung.airapp_flutter is not listed in per-application setting
+12-22 10:15:11.200 14894 14894 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-22 10:15:11.518 14894 14894 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10193; state: ENABLED
+12-22 10:15:11.820 14894 14894 I Choreographer: Skipped 33 frames!  The application may be doing too much work on its main thread.
+12-22 10:15:12.386 14894 15007 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-22 10:15:12.387 14894 15007 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-22 10:15:12.412 14894 15007 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-22 10:15:12.508 14894 15012 I ResourceExtractor: Found extracted resources res_timestamp-1-1797914513400
+12-22 10:15:12.508 14894 15012 I ResourceExtractor: Resource version mismatch res_timestamp-1-1797914710330
+12-22 10:15:12.511 14894 15011 D FlutterJNI: Beginning load of flutter...
+12-22 10:15:12.529 14894 15011 D FlutterJNI: flutter (null) was loaded normally!
+12-22 10:15:12.537 14894 15013 D skia    : [SkFontMgr Android Parser] '/product/etc/fonts_customization.xml' could not be opened
+12-22 10:15:13.364 14894 15012 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/kernel_blob.bin
+12-22 10:15:13.365 14894 15012 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/vm_snapshot_data
+12-22 10:15:13.443 14894 15012 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/isolate_snapshot_data
+12-22 10:15:13.512 14894 14894 W .airapp_flutter: type=1400 audit(0.0:27): avc:  denied  { read } for  name="max_map_count" dev="proc" ino=76559 scontext=u:r:untrusted_app:s0:c193,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tclass=file permissive=0 app=com.digitallung.airapp_flutter
+12-22 10:15:13.607 14894 15083 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-22 10:15:13.720 14894 15095 I flutter : The Dart VM service is listening on http://127.0.0.1:35613/2XIxty6s8uY=/
+12-22 10:15:14.327 14894 14894 D FlutterGeolocator: Attaching Geolocator to activity
+12-22 10:15:14.499 14894 14894 W .airapp_flutter: Accessing hidden method Landroid/view/accessibility/AccessibilityNodeInfo;->getSourceNodeId()J (unsupported,test-api, reflection, allowed)
+12-22 10:15:14.499 14894 14894 W .airapp_flutter: Accessing hidden method Landroid/view/accessibility/AccessibilityRecord;->getSourceNodeId()J (unsupported, reflection, allowed)
+12-22 10:15:14.499 14894 14894 W .airapp_flutter: Accessing hidden field Landroid/view/accessibility/AccessibilityNodeInfo;->mChildNodeIds:Landroid/util/LongArray; (unsupported, reflection, allowed)
+12-22 10:15:14.500 14894 14894 W .airapp_flutter: Accessing hidden method Landroid/util/LongArray;->get(I)J (unsupported, reflection, allowed)
+12-22 10:15:14.514 14894 14894 D FlutterRenderer: Width is zero. 0,0
+12-22 10:15:14.528 14894 14894 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10193; state: DISABLED
+12-22 10:15:14.529 14894 14894 W OpenGLRenderer: Unknown dataspace 0
+12-22 10:15:14.536 14894 14894 D FlutterGeolocator: Creating service.
+12-22 10:15:14.536 14894 14894 D FlutterGeolocator: Binding to location service.
+12-22 10:15:15.797 14894 14894 I Choreographer: Skipped 74 frames!  The application may be doing too much work on its main thread.
+12-22 10:15:15.857 14894 14894 D FlutterRenderer: Width is zero. 0,0
+12-22 10:15:15.865 14894 14894 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:15:15.868 14894 15004 W OpenGLRenderer: Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-22 10:15:15.868 14894 15004 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-22 10:15:15.902 14894 15083 I Gralloc4: mapper 4.x is not supported
+12-22 10:15:15.958 14894 15004 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-22 10:15:16.363 14894 14894 D FlutterGeolocator: Geolocator foreground service connected
+12-22 10:15:16.363 14894 14894 D FlutterGeolocator: Initializing Geolocator services
+12-22 10:15:16.363 14894 14894 D FlutterGeolocator: Flutter engine connected. Connected engine count 1
+12-22 10:15:16.439 14894 14894 I Choreographer: Skipped 34 frames!  The application may be doing too much work on its main thread.
+12-22 10:15:16.441 14894 14894 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:15:16.446 14894 14894 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:15:16.447 14894 14894 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:15:16.578 14894 14894 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:15:16.585 14894 14894 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:15:17.623 14894 14894 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 10:15:17.623 14894 14894 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 10:15:17.833 14894 15310 D ProfileInstaller: Installing profile for com.digitallung.airapp_flutter
+12-22 10:15:17.870 14894 15083 D EGL_emulation: app_time_stats: avg=242.48ms min=20.66ms max=845.69ms count=5
+12-22 10:15:18.892 14894 15083 D EGL_emulation: app_time_stats: avg=34.69ms min=6.10ms max=122.22ms count=28
+12-22 10:15:19.897 14894 15083 D EGL_emulation: app_time_stats: avg=22.36ms min=6.11ms max=37.90ms count=40
+12-22 10:15:20.902 14894 15083 D EGL_emulation: app_time_stats: avg=18.04ms min=5.53ms max=49.45ms count=43
+12-22 10:15:21.137 14894 15004 D EGL_emulation: app_time_stats: avg=2292.17ms min=86.04ms max=4498.30ms count=2
+12-22 10:15:21.919 14894 15083 D EGL_emulation: app_time_stats: avg=26.87ms min=7.09ms max=144.80ms count=34
+12-22 10:15:22.324 14894 15004 D EGL_emulation: app_time_stats: avg=1187.14ms min=1187.14ms max=1187.14ms count=1
+12-22 10:15:22.947 14894 15083 D EGL_emulation: app_time_stats: avg=16.93ms min=5.30ms max=76.60ms count=46
+12-22 10:15:24.012 14894 14894 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 10:15:24.012 14894 14894 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 10:15:24.016 14894 15083 D EGL_emulation: app_time_stats: avg=36.89ms min=7.44ms max=276.52ms count=27
+12-22 10:15:25.018 14894 15083 D EGL_emulation: app_time_stats: avg=23.29ms min=5.93ms max=103.64ms count=37
+12-22 10:15:26.026 14894 15083 D EGL_emulation: app_time_stats: avg=15.32ms min=5.68ms max=35.64ms count=50
+12-22 10:15:27.049 14894 15083 D EGL_emulation: app_time_stats: avg=17.73ms min=6.21ms max=48.89ms count=44
+12-22 10:15:28.074 14894 15083 D EGL_emulation: app_time_stats: avg=22.08ms min=5.31ms max=71.50ms count=40
+12-22 10:15:29.081 14894 15083 D EGL_emulation: app_time_stats: avg=30.17ms min=7.23ms max=98.17ms count=30
+12-22 10:15:30.089 14894 15083 D EGL_emulation: app_time_stats: avg=18.91ms min=5.18ms max=115.89ms count=40
+12-22 10:15:31.093 14894 15083 D EGL_emulation: app_time_stats: avg=21.66ms min=7.23ms max=46.36ms count=40
+12-22 10:15:31.344 14894 15004 D EGL_emulation: app_time_stats: avg=9019.07ms min=9019.07ms max=9019.07ms count=1
+12-22 10:15:32.100 14894 15083 D EGL_emulation: app_time_stats: avg=14.82ms min=5.70ms max=34.43ms count=48
+12-22 10:15:32.440 14894 15004 D EGL_emulation: app_time_stats: avg=1095.73ms min=1095.73ms max=1095.73ms count=1
+12-22 10:15:33.118 14894 15083 D EGL_emulation: app_time_stats: avg=22.08ms min=5.57ms max=62.88ms count=39
+12-22 10:15:34.129 14894 15083 D EGL_emulation: app_time_stats: avg=22.52ms min=5.78ms max=80.58ms count=37
+12-22 10:15:35.131 14894 15083 D EGL_emulation: app_time_stats: avg=30.00ms min=5.71ms max=56.53ms count=31
+12-22 10:15:36.147 14894 15083 D EGL_emulation: app_time_stats: avg=26.56ms min=6.55ms max=73.18ms count=34
+12-22 10:15:37.151 14894 15083 D EGL_emulation: app_time_stats: avg=27.11ms min=6.14ms max=52.58ms count=34
+12-22 10:15:38.162 14894 15083 D EGL_emulation: app_time_stats: avg=25.50ms min=6.83ms max=44.26ms count=35
+12-22 10:15:39.181 14894 15083 D EGL_emulation: app_time_stats: avg=27.12ms min=8.15ms max=40.30ms count=35
+12-22 10:15:40.201 14894 15083 D EGL_emulation: app_time_stats: avg=23.56ms min=6.43ms max=48.62ms count=37
+12-22 10:15:41.229 14894 15083 D EGL_emulation: app_time_stats: avg=27.01ms min=7.84ms max=45.82ms count=36
+12-22 10:15:42.242 14894 15083 D EGL_emulation: app_time_stats: avg=31.40ms min=9.93ms max=54.33ms count=31
+12-22 10:15:42.458 14894 15004 D EGL_emulation: app_time_stats: avg=10017.21ms min=10017.21ms max=10017.21ms count=1
+12-22 10:15:43.269 14894 15083 D EGL_emulation: app_time_stats: avg=28.66ms min=12.37ms max=51.03ms count=34
+12-22 10:15:43.535 14894 15004 D EGL_emulation: app_time_stats: avg=1077.35ms min=1077.35ms max=1077.35ms count=1
+12-22 10:15:44.287 14894 15083 D EGL_emulation: app_time_stats: avg=26.33ms min=5.90ms max=51.55ms count=36
+12-22 10:15:45.297 14894 15083 D EGL_emulation: app_time_stats: avg=31.89ms min=16.83ms max=95.02ms count=31
+12-22 10:15:46.308 14894 15083 D EGL_emulation: app_time_stats: avg=26.54ms min=7.07ms max=46.09ms count=35
+12-22 10:15:47.349 14894 15083 D EGL_emulation: app_time_stats: avg=26.40ms min=5.63ms max=46.21ms count=36
+12-22 10:15:48.371 14894 15083 D EGL_emulation: app_time_stats: avg=22.19ms min=6.12ms max=58.18ms count=41
+12-22 10:15:49.375 14894 15083 D EGL_emulation: app_time_stats: avg=26.34ms min=6.62ms max=58.31ms count=35
+12-22 10:15:50.389 14894 15083 D EGL_emulation: app_time_stats: avg=20.76ms min=5.98ms max=43.08ms count=40
+12-22 10:15:51.419 14894 15083 D EGL_emulation: app_time_stats: avg=20.46ms min=5.65ms max=38.63ms count=41
+12-22 10:15:52.421 14894 15083 D EGL_emulation: app_time_stats: avg=22.26ms min=5.69ms max=80.90ms count=38
+12-22 10:15:53.435 14894 15083 D EGL_emulation: app_time_stats: avg=23.06ms min=7.33ms max=46.75ms count=37
+12-22 10:15:53.485 14894 15004 D EGL_emulation: app_time_stats: avg=9949.72ms min=9949.72ms max=9949.72ms count=1
+12-22 10:15:54.440 14894 15083 D EGL_emulation: app_time_stats: avg=23.83ms min=5.96ms max=53.89ms count=38
+12-22 10:15:54.597 14894 15004 D EGL_emulation: app_time_stats: avg=1110.85ms min=1110.85ms max=1110.85ms count=1
+12-22 10:15:55.447 14894 15083 D EGL_emulation: app_time_stats: avg=26.11ms min=5.70ms max=47.81ms count=35
+12-22 10:15:56.466 14894 15083 D EGL_emulation: app_time_stats: avg=25.86ms min=8.03ms max=43.78ms count=37
+12-22 10:15:57.481 14894 15083 D EGL_emulation: app_time_stats: avg=25.89ms min=6.38ms max=46.72ms count=35
+12-22 10:15:58.501 14894 15083 D EGL_emulation: app_time_stats: avg=28.35ms min=8.29ms max=63.04ms count=33
+12-22 10:15:59.507 14894 15083 D EGL_emulation: app_time_stats: avg=20.52ms min=5.52ms max=41.17ms count=42
+12-22 10:16:00.519 14894 15083 D EGL_emulation: app_time_stats: avg=21.56ms min=5.75ms max=43.09ms count=40
+12-22 10:16:01.534 14894 15083 D EGL_emulation: app_time_stats: avg=28.20ms min=6.26ms max=48.83ms count=34
+12-22 10:16:02.556 14894 15083 D EGL_emulation: app_time_stats: avg=24.83ms min=6.88ms max=41.20ms count=38
+12-22 10:16:03.580 14894 15083 D EGL_emulation: app_time_stats: avg=21.29ms min=6.66ms max=45.12ms count=42
+12-22 10:16:04.602 14894 15083 D EGL_emulation: app_time_stats: avg=21.58ms min=6.47ms max=39.99ms count=42
+12-22 10:16:05.628 14894 15083 D EGL_emulation: app_time_stats: avg=29.67ms min=8.47ms max=45.73ms count=33
+12-22 10:16:05.844 14894 15004 D EGL_emulation: app_time_stats: avg=11247.60ms min=11247.60ms max=11247.60ms count=1
+12-22 10:16:06.642 14894 15083 D EGL_emulation: app_time_stats: avg=24.69ms min=6.37ms max=54.49ms count=35
+12-22 10:16:06.917 14894 15004 D EGL_emulation: app_time_stats: avg=1072.11ms min=1072.11ms max=1072.11ms count=1
+12-22 10:16:07.656 14894 15083 D EGL_emulation: app_time_stats: avg=27.31ms min=5.72ms max=46.33ms count=35
+12-22 10:16:08.659 14894 15083 D EGL_emulation: app_time_stats: avg=24.94ms min=9.21ms max=55.37ms count=36
+12-22 10:16:09.473 14894 15004 D EGL_emulation: app_time_stats: avg=2555.79ms min=2555.79ms max=2555.79ms count=1
+12-22 10:16:09.680 14894 15083 D EGL_emulation: app_time_stats: avg=25.15ms min=6.57ms max=56.85ms count=36
+12-22 10:16:10.553 14894 15004 D EGL_emulation: app_time_stats: avg=1080.73ms min=1080.73ms max=1080.73ms count=1
+12-22 10:16:10.685 14894 15083 D EGL_emulation: app_time_stats: avg=24.83ms min=8.81ms max=45.86ms count=38
+12-22 10:16:11.703 14894 15083 D EGL_emulation: app_time_stats: avg=24.59ms min=6.47ms max=46.44ms count=37
+12-22 10:16:12.709 14894 15083 D EGL_emulation: app_time_stats: avg=24.06ms min=6.03ms max=46.72ms count=36
+12-22 10:16:12.977 14894 15004 D EGL_emulation: app_time_stats: avg=2423.01ms min=2423.01ms max=2423.01ms count=1
+12-22 10:16:13.738 14894 15083 D EGL_emulation: app_time_stats: avg=25.62ms min=10.03ms max=42.73ms count=37
+12-22 10:16:14.080 14894 15004 D EGL_emulation: app_time_stats: avg=1102.83ms min=1102.83ms max=1102.83ms count=1
+12-22 10:16:14.745 14894 15083 D EGL_emulation: app_time_stats: avg=23.82ms min=7.06ms max=52.15ms count=38
+12-22 10:16:15.755 14894 15083 D EGL_emulation: app_time_stats: avg=24.32ms min=7.17ms max=50.50ms count=39
+12-22 10:16:16.757 14894 15083 D EGL_emulation: app_time_stats: avg=25.46ms min=6.73ms max=47.87ms count=35
+12-22 10:16:17.241 14894 15004 D EGL_emulation: app_time_stats: avg=3161.22ms min=3161.22ms max=3161.22ms count=1
+12-22 10:16:17.765 14894 15083 D EGL_emulation: app_time_stats: avg=30.15ms min=7.40ms max=47.83ms count=32
+12-22 10:16:18.343 14894 15004 D EGL_emulation: app_time_stats: avg=1102.06ms min=1102.06ms max=1102.06ms count=1
+12-22 10:16:18.784 14894 15083 D EGL_emulation: app_time_stats: avg=24.71ms min=5.57ms max=58.94ms count=37
+12-22 10:16:19.803 14894 15083 D EGL_emulation: app_time_stats: avg=21.61ms min=5.74ms max=57.70ms count=40
+12-22 10:16:20.831 14894 15083 D EGL_emulation: app_time_stats: avg=19.44ms min=5.84ms max=52.07ms count=42
+12-22 10:16:20.881 14894 15004 D EGL_emulation: app_time_stats: avg=2537.24ms min=2537.24ms max=2537.24ms count=1
+12-22 10:16:21.855 14894 15083 D EGL_emulation: app_time_stats: avg=23.40ms min=7.39ms max=59.23ms count=40
+12-22 10:16:21.971 14894 15004 D EGL_emulation: app_time_stats: avg=1089.76ms min=1089.76ms max=1089.76ms count=1
+12-22 10:16:22.868 14894 15083 D EGL_emulation: app_time_stats: avg=16.58ms min=5.52ms max=67.10ms count=46
+12-22 10:16:23.911 14894 15083 D EGL_emulation: app_time_stats: avg=26.11ms min=5.94ms max=79.63ms count=36
+12-22 10:16:24.928 14894 15083 D EGL_emulation: app_time_stats: avg=21.19ms min=5.41ms max=64.64ms count=41
+12-22 10:16:25.941 14894 15083 D EGL_emulation: app_time_stats: avg=23.22ms min=5.56ms max=37.18ms count=39
+12-22 10:16:26.758 14894 15004 D EGL_emulation: app_time_stats: avg=4787.13ms min=4787.13ms max=4787.13ms count=1
+12-22 10:16:26.952 14894 15083 D EGL_emulation: app_time_stats: avg=21.19ms min=5.78ms max=40.04ms count=39
+12-22 10:16:27.814 14894 15004 D EGL_emulation: app_time_stats: avg=1055.63ms min=1055.63ms max=1055.63ms count=1
+12-22 10:16:27.976 14894 15083 D EGL_emulation: app_time_stats: avg=24.26ms min=6.30ms max=53.25ms count=38
+12-22 10:16:28.986 14894 15083 D EGL_emulation: app_time_stats: avg=12.55ms min=5.16ms max=33.67ms count=50
+12-22 10:16:29.176 14894 15004 D EGL_emulation: app_time_stats: avg=1361.58ms min=1361.58ms max=1361.58ms count=1
+12-22 10:16:29.999 14894 15083 D EGL_emulation: app_time_stats: avg=16.28ms min=5.21ms max=44.99ms count=47
+12-22 10:16:30.274 14894 15004 D EGL_emulation: app_time_stats: avg=1098.49ms min=1098.49ms max=1098.49ms count=1
+12-22 10:16:31.008 14894 15083 D EGL_emulation: app_time_stats: avg=13.24ms min=5.08ms max=47.49ms count=51
+12-22 10:16:32.014 14894 15083 D EGL_emulation: app_time_stats: avg=25.12ms min=6.46ms max=195.33ms count=35
+12-22 10:16:33.019 14894 15083 D EGL_emulation: app_time_stats: avg=20.46ms min=5.84ms max=34.51ms count=41
+12-22 10:16:34.068 14894 15083 D EGL_emulation: app_time_stats: avg=24.21ms min=6.10ms max=75.20ms count=36
+12-22 10:16:35.082 14894 15083 D EGL_emulation: app_time_stats: avg=15.00ms min=5.28ms max=60.72ms count=46
+12-22 10:16:35.327 14894 15004 D EGL_emulation: app_time_stats: avg=5052.35ms min=5052.35ms max=5052.35ms count=1
+12-22 10:16:36.114 14894 15083 D EGL_emulation: app_time_stats: avg=23.10ms min=5.96ms max=47.78ms count=40
+12-22 10:16:36.477 14894 15004 D EGL_emulation: app_time_stats: avg=1149.14ms min=1149.14ms max=1149.14ms count=1
+12-22 10:16:37.151 14894 15083 D EGL_emulation: app_time_stats: avg=18.60ms min=5.95ms max=69.88ms count=44
+12-22 10:16:37.888 14894 15004 D EGL_emulation: app_time_stats: avg=1411.17ms min=1411.17ms max=1411.17ms count=1
+12-22 10:16:38.156 14894 15083 D EGL_emulation: app_time_stats: avg=22.47ms min=6.11ms max=73.47ms count=39
+12-22 10:16:38.992 14894 15004 D EGL_emulation: app_time_stats: avg=1104.11ms min=1104.11ms max=1104.11ms count=1
+12-22 10:16:39.158 14894 15083 D EGL_emulation: app_time_stats: avg=20.83ms min=5.35ms max=94.15ms count=40
+12-22 10:16:40.164 14894 15083 D EGL_emulation: app_time_stats: avg=15.15ms min=5.29ms max=33.93ms count=50
+12-22 10:16:41.166 14894 15083 D EGL_emulation: app_time_stats: avg=22.19ms min=5.61ms max=108.94ms count=37
+12-22 10:16:42.185 14894 15083 D EGL_emulation: app_time_stats: avg=14.73ms min=5.32ms max=31.99ms count=49
+12-22 10:16:43.211 14894 15083 D EGL_emulation: app_time_stats: avg=20.38ms min=5.90ms max=63.98ms count=42
+12-22 10:16:44.228 14894 15083 D EGL_emulation: app_time_stats: avg=25.23ms min=6.91ms max=69.33ms count=35
+12-22 10:16:45.230 14894 15083 D EGL_emulation: app_time_stats: avg=17.30ms min=5.29ms max=39.33ms count=43
+12-22 10:16:46.230 14894 15083 D EGL_emulation: app_time_stats: avg=22.85ms min=5.89ms max=40.04ms count=39
+12-22 10:16:47.252 14894 15083 D EGL_emulation: app_time_stats: avg=14.71ms min=5.73ms max=41.98ms count=48
+12-22 10:16:48.274 14894 15083 D EGL_emulation: app_time_stats: avg=19.73ms min=5.41ms max=43.31ms count=44
+12-22 10:16:49.276 14894 15083 D EGL_emulation: app_time_stats: avg=29.86ms min=6.16ms max=65.07ms count=31

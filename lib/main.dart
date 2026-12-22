@@ -1,0 +1,79 @@
+import 'dart:async';
+
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app.dart';
+import 'data/app_store.dart';
+import 'data/database.dart';
+import 'services/air_api.dart';
+import 'services/device_places.dart';
+import 'services/device_reminders.dart';
+import 'services/reminders.dart';
+import 'services/supabase_cloud.dart';
+
+// Set with --dart-define. See README.md.
+const _url = String.fromEnvironment('SUPABASE_URL');
+const _key = String.fromEnvironment('SUPABASE_KEY');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Draw behind Android's bars, as Android 15 and later always do.
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+
+  final configured = _url.isNotEmpty && _key.isNotEmpty;
+  if (!configured && kReleaseMode) {
+    runApp(const _NotConfigured());
+    return;
+  }
+
+  SupabaseClient? supabase;
+  if (configured) {
+    await Supabase.initialize(url: _url, publishableKey: _key);
+    supabase = Supabase.instance.client;
+  }
+  final AirApi air = supabase == null
+      ? const DevelopmentAirApi()
+      : ServerAirApi(supabase);
+
+  runApp(
+    LungApp(
+      services: Services(
+        store: AppStore(
+          db: AppDatabase(
+            driftDatabase(
+              name: 'digital_lung',
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ),
+          ),
+          clock: DateTime.now,
+          air: air,
+        ),
+        places: DevicePlaces(air),
+        reminders: DeviceReminders.supported
+            ? DeviceReminders()
+            : const NoReminders(),
+        cloud: supabase == null ? null : SupabaseCloud(supabase),
+      ),
+    ),
+  );
+}
+
+class _NotConfigured extends StatelessWidget {
+  const _NotConfigured();
+
+  @override
+  Widget build(BuildContext context) => const MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: Text('This build has no server settings. See README.md.'),
+      ),
+    ),
+  );
+}

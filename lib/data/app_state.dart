@@ -1,0 +1,161 @@
+import 'package:lung_model/lung_model.dart';
+
+import 'plan.dart';
+
+/// What the app has to show first.
+enum AppPhase { onboarding, catchUp, alive, dead }
+
+/// A lung that has died.
+class Memorial {
+  const Memorial({
+    required this.name,
+    required this.cause,
+    required this.age,
+    required this.bornDay,
+    required this.diedDay,
+    required this.averageDose,
+  });
+  final String name;
+  final DeathCause cause;
+  final double age;
+  final int bornDay;
+  final int diedDay;
+
+  /// Cigarette-equivalents per day over its whole life.
+  final double averageDose;
+
+  int get daysLived => diedDay - bornDay + 1;
+}
+
+/// A coarse, city-level position.
+class Place {
+  const Place({
+    required this.lat,
+    required this.lon,
+    required this.label,
+    this.country,
+    this.manual = false,
+  });
+
+  Place.fromJson(Map<String, dynamic> j)
+    : lat = (j['lat'] as num).toDouble(),
+      lon = (j['lon'] as num).toDouble(),
+      label = j['label'] as String,
+      country = j['country'] as String?,
+      manual = j['manual'] as bool? ?? false;
+
+  final double lat;
+  final double lon;
+  final String label;
+
+  /// Two-letter code, when known.
+  final String? country;
+
+  /// Picked by hand, so the device's position must not replace it.
+  final bool manual;
+
+  Place asManual() =>
+      Place(lat: lat, lon: lon, label: label, country: country, manual: true);
+
+  Place inCountry(String? country) =>
+      Place(lat: lat, lon: lon, label: label, country: country, manual: manual);
+
+  /// The city without its region and country.
+  String get shortLabel => label.split(',').first;
+
+  /// Grid cell of about 11 km. Air quality is fetched and shared per cell.
+  String get cell => '${lat.toStringAsFixed(1)},${lon.toStringAsFixed(1)}';
+
+  Map<String, dynamic> toJson() => {
+    'lat': lat,
+    'lon': lon,
+    'label': label,
+    'country': country,
+    'manual': manual,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is Place &&
+      other.lat == lat &&
+      other.lon == lon &&
+      other.label == label &&
+      other.country == country;
+
+  @override
+  int get hashCode => Object.hash(lat, lon, label, country);
+}
+
+class Habits {
+  const Habits({
+    this.baseline = 0,
+    this.hoursOutside = 3,
+    this.purifier = false,
+  });
+  final double baseline;
+  final double hoursOutside;
+  final bool purifier;
+
+  bool get smokes => baseline > 0;
+}
+
+/// The living lung, with one state per day in [days].
+class Lung {
+  const Lung({
+    required this.id,
+    required this.name,
+    required this.startAge,
+    required this.bornAt,
+    required this.days,
+    required this.states,
+  });
+  final String id;
+  final String name;
+  final double startAge;
+  final DateTime bornAt;
+  final List<ResolvedDay> days;
+  final List<LungState> states;
+
+  ResolvedDay get today => days.last;
+  LungState get state => states.last;
+}
+
+/// Everything the screens need, worked out fresh from the records.
+class AppSnapshot {
+  const AppSnapshot({
+    required this.phase,
+    this.lung,
+    this.plan,
+    this.place,
+    this.habits = const Habits(),
+    this.askSmokeFree = false,
+    this.memorials = const [],
+    this.aqiScale = AqiScale.us,
+    this.aqiScaleIsAuto = true,
+    this.eveningCheck = true,
+    this.reminders = const [],
+  });
+  final AppPhase phase;
+
+  final AqiScale aqiScale;
+  final bool aqiScaleIsAuto;
+
+  /// Whether the user wants the evening notification.
+  final bool eveningCheck;
+
+  /// When to send it, for the coming week.
+  final List<DateTime> reminders;
+
+  /// Dead lungs, latest first.
+  final List<Memorial> memorials;
+
+  /// Show the evening "Smoke-free today?" question.
+  final bool askSmokeFree;
+  final Lung? lung;
+
+  /// How to help the living lung.
+  final LungPlan? plan;
+
+  final Place? place;
+  final Habits habits;
+}

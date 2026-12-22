@@ -1,0 +1,408 @@
+12-22 10:06:42.819  4391  4391 I .airapp_flutter: Late-enabling -Xcheck:jni
+12-22 10:06:42.831  4391  4391 W .airapp_flutter: Suspending all threads took: 11.777ms
+12-22 10:06:42.856  4391  4391 I .airapp_flutter: Using CollectorTypeCC GC.
+12-22 10:06:42.857  4391  4391 W .airapp_flutter: Unexpected CPU variant for x86: x86_64.
+12-22 10:06:42.857  4391  4391 W .airapp_flutter: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-22 10:06:43.112  4391  4391 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10193; state: ENABLED
+12-22 10:06:43.112  4391  4391 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10193; state: ENABLED
+12-22 10:06:43.140  4391  4391 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-22 10:06:43.140  4391  4391 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-22 10:06:43.145  4391  4391 W ziparchive: Unable to open '/data/app/~~DITwb5cck4VsP-zCAiCP-A==/com.digitallung.airapp_flutter-dNXv60HtgoPCDc7rXIxQjQ==/base.dm': No such file or directory
+12-22 10:06:43.145  4391  4391 W ziparchive: Unable to open '/data/app/~~DITwb5cck4VsP-zCAiCP-A==/com.digitallung.airapp_flutter-dNXv60HtgoPCDc7rXIxQjQ==/base.dm': No such file or directory
+12-22 10:06:43.315  4391  4391 D nativeloader: Configuring clns-6 for other apk /data/app/~~DITwb5cck4VsP-zCAiCP-A==/com.digitallung.airapp_flutter-dNXv60HtgoPCDc7rXIxQjQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~DITwb5cck4VsP-zCAiCP-A==/com.digitallung.airapp_flutter-dNXv60HtgoPCDc7rXIxQjQ==/lib/x86_64:/data/app/~~DITwb5cck4VsP-zCAiCP-A==/com.digitallung.airapp_flutter-dNXv60HtgoPCDc7rXIxQjQ==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.digitallung.airapp_flutter
+12-22 10:06:43.323  4391  4391 V GraphicsEnvironment: Currently set values for:
+12-22 10:06:43.323  4391  4391 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-22 10:06:43.323  4391  4391 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-22 10:06:43.324  4391  4391 V GraphicsEnvironment: ANGLE GameManagerService for com.digitallung.airapp_flutter: false
+12-22 10:06:43.324  4391  4391 V GraphicsEnvironment: com.digitallung.airapp_flutter is not listed in per-application setting
+12-22 10:06:43.324  4391  4391 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-22 10:06:43.382  4391  4432 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-22 10:06:43.383  4391  4432 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-22 10:06:43.388  4391  4432 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-22 10:06:43.445  4391  4437 I ResourceExtractor: Resource version mismatch res_timestamp-1-1797914181539
+12-22 10:06:43.448  4391  4436 D FlutterJNI: Beginning load of flutter...
+12-22 10:06:43.529  4391  4436 D FlutterJNI: flutter (null) was loaded normally!
+12-22 10:06:43.545  4391  4444 D skia    : [SkFontMgr Android Parser] '/product/etc/fonts_customization.xml' could not be opened
+12-22 10:06:44.176  4391  4437 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/kernel_blob.bin
+12-22 10:06:44.179  4391  4437 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/vm_snapshot_data
+12-22 10:06:44.258  4391  4437 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/isolate_snapshot_data
+12-22 10:06:44.316  4391  4391 W .airapp_flutter: type=1400 audit(0.0:21): avc:  denied  { read } for  name="max_map_count" dev="proc" ino=53611 scontext=u:r:untrusted_app:s0:c193,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tclass=file permissive=0 app=com.digitallung.airapp_flutter
+12-22 10:06:44.430  4391  4469 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-22 10:06:44.598  4391  4478 I flutter : The Dart VM service is listening on http://127.0.0.1:39489/MgsCb6pdftY=/
+12-22 10:06:45.068  4391  4391 D FlutterGeolocator: Attaching Geolocator to activity
+12-22 10:06:45.221  4391  4391 W .airapp_flutter: Accessing hidden method Landroid/view/accessibility/AccessibilityNodeInfo;->getSourceNodeId()J (unsupported,test-api, reflection, allowed)
+12-22 10:06:45.221  4391  4391 W .airapp_flutter: Accessing hidden method Landroid/view/accessibility/AccessibilityRecord;->getSourceNodeId()J (unsupported, reflection, allowed)
+12-22 10:06:45.222  4391  4391 W .airapp_flutter: Accessing hidden field Landroid/view/accessibility/AccessibilityNodeInfo;->mChildNodeIds:Landroid/util/LongArray; (unsupported, reflection, allowed)
+12-22 10:06:45.222  4391  4391 W .airapp_flutter: Accessing hidden method Landroid/util/LongArray;->get(I)J (unsupported, reflection, allowed)
+12-22 10:06:45.237  4391  4391 D FlutterRenderer: Width is zero. 0,0
+12-22 10:06:45.255  4391  4391 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10193; state: DISABLED
+12-22 10:06:45.258  4391  4391 W OpenGLRenderer: Unknown dataspace 0
+12-22 10:06:46.517  4391  4391 I Choreographer: Skipped 189 frames!  The application may be doing too much work on its main thread.
+12-22 10:06:46.584  4391  4391 D FlutterRenderer: Width is zero. 0,0
+12-22 10:06:46.616  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:46.621  4391  4430 W OpenGLRenderer: Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-22 10:06:46.621  4391  4430 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-22 10:06:46.658  4391  4469 I Gralloc4: mapper 4.x is not supported
+12-22 10:06:46.706  4391  4430 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-22 10:06:47.091  4391  4391 D FlutterGeolocator: Creating service.
+12-22 10:06:47.091  4391  4391 D FlutterGeolocator: Binding to location service.
+12-22 10:06:47.193  4391  4391 I Choreographer: Skipped 35 frames!  The application may be doing too much work on its main thread.
+12-22 10:06:47.204  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:47.207  4391  4391 D FlutterGeolocator: Geolocator foreground service connected
+12-22 10:06:47.207  4391  4391 D FlutterGeolocator: Initializing Geolocator services
+12-22 10:06:47.207  4391  4391 D FlutterGeolocator: Flutter engine connected. Connected engine count 1
+12-22 10:06:47.264  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:47.977  4391  4391 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 10:06:47.977  4391  4391 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 10:06:52.008  4391  4837 D ProfileInstaller: Installing profile for com.digitallung.airapp_flutter
+12-22 10:06:52.218  4391  4430 D EGL_emulation: app_time_stats: avg=2466.54ms min=730.76ms max=4202.33ms count=2
+12-22 10:06:52.224  4391  4469 D EGL_emulation: app_time_stats: avg=715.30ms min=11.48ms max=4194.40ms count=7
+12-22 10:06:53.393  4391  4469 D EGL_emulation: app_time_stats: avg=1168.28ms min=1168.28ms max=1168.28ms count=1
+12-22 10:06:53.403  4391  4430 D EGL_emulation: app_time_stats: avg=1184.01ms min=1184.01ms max=1184.01ms count=1
+12-22 10:06:54.876  4391  4469 D EGL_emulation: app_time_stats: avg=739.40ms min=39.26ms max=1439.54ms count=2
+12-22 10:06:54.950  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:db914f90: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:06:54.960  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F....ID 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:06:55.048  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:7f0ca579: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:06:55.049  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F....ID 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:06:55.051  4391  4430 D EGL_emulation: app_time_stats: avg=1648.56ms min=1648.56ms max=1648.56ms count=1
+12-22 10:06:55.737  4391  4391 D InsetsController: show(ime(), fromIme=true)
+12-22 10:06:55.765  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.773  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.792  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.802  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.830  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.865  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.884  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.899  4391  4469 D EGL_emulation: app_time_stats: avg=146.02ms min=36.44ms max=357.40ms count=7
+12-22 10:06:55.919  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.942  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.978  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:55.988  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:56.007  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:56.022  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:56.042  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:56.058  4391  4430 D EGL_emulation: app_time_stats: avg=65.76ms min=1.61ms max=723.17ms count=14
+12-22 10:06:56.067  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:7f0ca579: onShown
+12-22 10:06:56.067  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:56.076  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:06:56.513  4391  4391 I TextInputPlugin: Composing region changed by the framework. Restarting the input method.
+12-22 10:06:56.518  4391  4391 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:06:56.571  4391  4391 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:06:56.576  4391  4391 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:06:56.580  4391  4391 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:06:56.584  4391  4391 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:06:56.593  4391  4391 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:06:56.627  4391  4391 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:06:56.657  4391  4391 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:06:56.990  4391  4469 D EGL_emulation: app_time_stats: avg=89.55ms min=16.53ms max=347.98ms count=12
+12-22 10:06:58.335  4391  4430 D EGL_emulation: app_time_stats: avg=1138.31ms min=45.39ms max=2231.24ms count=2
+12-22 10:06:58.340  4391  4469 D EGL_emulation: app_time_stats: avg=450.00ms min=383.46ms max=490.42ms count=3
+12-22 10:06:59.398  4391  4469 D EGL_emulation: app_time_stats: avg=352.70ms min=115.61ms max=523.04ms count=3
+12-22 10:06:59.403  4391  4430 D EGL_emulation: app_time_stats: avg=1067.71ms min=1067.71ms max=1067.71ms count=1
+12-22 10:07:00.456  4391  4469 D EGL_emulation: app_time_stats: avg=257.50ms min=9.25ms max=508.45ms count=4
+12-22 10:07:00.622  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:919488f4: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:07:00.622  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F...... 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:07:00.627  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:e91da9c3: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:07:00.627  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F...... 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:07:00.628  4391  4391 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:07:00.638  4391  4391 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:07:00.656  4391  4391 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:07:00.688  4391  4391 D InsetsController: show(ime(), fromIme=true)
+12-22 10:07:00.689  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:e91da9c3: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-22 10:07:00.765  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:01.648  4391  4469 D EGL_emulation: app_time_stats: avg=132.31ms min=21.53ms max=497.38ms count=9
+12-22 10:07:02.688  4391  4469 D EGL_emulation: app_time_stats: avg=346.64ms min=99.62ms max=474.29ms count=3
+12-22 10:07:03.977  4391  4469 D EGL_emulation: app_time_stats: avg=429.45ms min=339.92ms max=481.45ms count=3
+12-22 10:07:04.999  4391  4469 D EGL_emulation: app_time_stats: avg=146.01ms min=23.27ms max=497.52ms count=7
+12-22 10:07:05.533  4391  4430 D EGL_emulation: app_time_stats: avg=6129.25ms min=6129.25ms max=6129.25ms count=1
+12-22 10:07:06.305  4391  4469 D EGL_emulation: app_time_stats: avg=261.15ms min=28.03ms max=481.22ms count=5
+12-22 10:07:06.348  4391  4391 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.digitallung.airapp_flutter>
+12-22 10:07:06.592  4391  4430 D EGL_emulation: app_time_stats: avg=1058.57ms min=1058.57ms max=1058.57ms count=1
+12-22 10:07:07.346  4391  4469 D EGL_emulation: app_time_stats: avg=260.14ms min=57.91ms max=542.26ms count=4
+12-22 10:07:07.724  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:cb9d3533: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-22 10:07:07.730  4391  4391 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@1520002 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@3e5a926
+12-22 10:07:07.743  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.750  4391  4430 D EGL_emulation: app_time_stats: avg=1157.75ms min=1157.75ms max=1157.75ms count=1
+12-22 10:07:07.755  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.770  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.786  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.819  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.836  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.860  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.887  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.902  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.921  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:07.998  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:08.005  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:08.059  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:db39c1bf: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-22 10:07:08.061  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:cb9d3533: onHidden
+12-22 10:07:08.062  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:08.062  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:08.065  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:18.324  4391  4391 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@com.digitallung.airapp_flutter>
+12-22 10:07:19.442  4391  4430 D EGL_emulation: app_time_stats: avg=882.07ms min=3.19ms max=11368.79ms count=13
+12-22 10:07:19.457  4391  4469 D EGL_emulation: app_time_stats: avg=1501.19ms min=13.75ms max=11349.31ms count=8
+12-22 10:07:20.492  4391  4469 D EGL_emulation: app_time_stats: avg=1034.61ms min=1034.61ms max=1034.61ms count=1
+12-22 10:07:20.493  4391  4430 D EGL_emulation: app_time_stats: avg=1050.40ms min=1050.40ms max=1050.40ms count=1
+12-22 10:07:21.620  4391  4469 D EGL_emulation: app_time_stats: avg=1128.02ms min=1128.02ms max=1128.02ms count=1
+12-22 10:07:21.630  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:b14a6cc7: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:07:21.630  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F...... 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:07:21.640  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:f047371: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:07:21.641  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F...... 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:07:21.792  4391  4391 D InsetsController: show(ime(), fromIme=true)
+12-22 10:07:21.802  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.810  4391  4430 D EGL_emulation: app_time_stats: avg=1316.98ms min=1316.98ms max=1316.98ms count=1
+12-22 10:07:21.819  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.835  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.850  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.882  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.914  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.924  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.936  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.959  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.971  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:21.986  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.004  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.019  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.036  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.050  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.086  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.113  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.129  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:f047371: onShown
+12-22 10:07:22.129  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.130  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:22.644  4391  4469 D EGL_emulation: app_time_stats: avg=59.09ms min=16.01ms max=441.33ms count=17
+12-22 10:07:23.824  4391  4469 D EGL_emulation: app_time_stats: avg=107.15ms min=11.90ms max=505.34ms count=11
+12-22 10:07:23.939  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:91161f8a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-22 10:07:23.944  4391  4391 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@1520002 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@2f0b286
+12-22 10:07:23.968  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:23.970  4391  4430 D EGL_emulation: app_time_stats: avg=113.44ms min=1.08ms max=1822.33ms count=18
+12-22 10:07:23.988  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.010  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.027  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.034  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.057  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.073  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.091  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.104  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.120  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.135  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.150  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.181  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.213  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.244  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.254  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.275  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.284  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:be2531db: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-22 10:07:24.285  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:91161f8a: onHidden
+12-22 10:07:24.286  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.287  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:24.290  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:25.606  4391  4469 D EGL_emulation: app_time_stats: avg=161.87ms min=26.04ms max=1295.09ms count=11
+12-22 10:07:25.607  4391  4430 D EGL_emulation: app_time_stats: avg=80.67ms min=0.97ms max=1297.07ms count=18
+12-22 10:07:26.648  4391  4430 D EGL_emulation: app_time_stats: avg=1040.14ms min=1040.14ms max=1040.14ms count=1
+12-22 10:07:26.666  4391  4469 D EGL_emulation: app_time_stats: avg=1059.64ms min=1059.64ms max=1059.64ms count=1
+12-22 10:07:27.792  4391  4469 D EGL_emulation: app_time_stats: avg=1125.42ms min=1125.42ms max=1125.42ms count=1
+12-22 10:07:29.499  4391  4430 D EGL_emulation: app_time_stats: avg=2851.69ms min=2851.69ms max=2851.69ms count=1
+12-22 10:07:29.512  4391  4469 D EGL_emulation: app_time_stats: avg=859.75ms min=32.90ms max=1686.60ms count=2
+12-22 10:07:30.542  4391  4430 D EGL_emulation: app_time_stats: avg=1042.14ms min=1042.14ms max=1042.14ms count=1
+12-22 10:07:30.551  4391  4469 D EGL_emulation: app_time_stats: avg=1039.21ms min=1039.21ms max=1039.21ms count=1
+12-22 10:07:31.741  4391  4469 D EGL_emulation: app_time_stats: avg=1189.40ms min=1189.40ms max=1189.40ms count=1
+12-22 10:07:32.391  4391  4391 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.digitallung.airapp_flutter>
+12-22 10:07:34.544  4391  4391 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@com.digitallung.airapp_flutter>
+12-22 10:07:35.235  4391  4430 D EGL_emulation: app_time_stats: avg=4693.24ms min=4693.24ms max=4693.24ms count=1
+12-22 10:07:35.238  4391  4469 D EGL_emulation: app_time_stats: avg=161.22ms min=2.26ms max=2943.81ms count=21
+12-22 10:07:36.244  4391  4430 D EGL_emulation: app_time_stats: avg=1009.17ms min=1009.17ms max=1009.17ms count=1
+12-22 10:07:37.486  4391  4430 D EGL_emulation: app_time_stats: avg=1241.94ms min=1241.94ms max=1241.94ms count=1
+12-22 10:07:37.499  4391  4469 D EGL_emulation: app_time_stats: avg=2261.54ms min=2261.54ms max=2261.54ms count=1
+12-22 10:07:38.517  4391  4430 D EGL_emulation: app_time_stats: avg=1029.99ms min=1029.99ms max=1029.99ms count=1
+12-22 10:07:39.618  4391  4391 D CompatibilityChangeReporter: Compat change id reported: 78294732; UID 10193; state: ENABLED
+12-22 10:07:39.783  4391  4469 D EGL_emulation: app_time_stats: avg=2283.66ms min=2283.66ms max=2283.66ms count=1
+12-22 10:07:46.460  4391  4430 D EGL_emulation: app_time_stats: avg=7943.44ms min=7943.44ms max=7943.44ms count=1
+12-22 10:07:46.475  4391  4469 D EGL_emulation: app_time_stats: avg=6691.22ms min=6691.22ms max=6691.22ms count=1
+12-22 10:07:47.525  4391  4430 D EGL_emulation: app_time_stats: avg=1064.30ms min=1064.30ms max=1064.30ms count=1
+12-22 10:07:47.529  4391  4469 D EGL_emulation: app_time_stats: avg=1054.24ms min=1054.24ms max=1054.24ms count=1
+12-22 10:07:49.687  4391  4391 I flutter : No position: TimeoutException after 0:00:10.000000: Future not completed
+12-22 10:07:49.758  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:ea92880e: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:07:49.758  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F...... 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:07:49.764  4391  4469 D EGL_emulation: app_time_stats: avg=2234.19ms min=2234.19ms max=2234.19ms count=1
+12-22 10:07:49.797  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:7187d437: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:07:49.797  4391  4391 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{fe1a9f4 VFE...... .F...... 0,0-1080,2274 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:07:49.873  4391  4391 I AssistStructure: Flattened final assist data: 404 bytes, containing 1 windows, 3 views
+12-22 10:07:50.061  4391  4391 D InsetsController: show(ime(), fromIme=true)
+12-22 10:07:50.069  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.075  4391  4430 D EGL_emulation: app_time_stats: avg=2550.13ms min=2550.13ms max=2550.13ms count=1
+12-22 10:07:50.076  4391  4391 D InsetsController: show(ime(), fromIme=true)
+12-22 10:07:50.078  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:7187d437: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-22 10:07:50.084  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.102  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.174  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.185  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.218  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.233  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.261  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.273  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.291  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.301  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.316  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.334  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.353  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.369  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.382  4391  4391 I ImeTracker: com.digitallung.airapp_flutter:ea92880e: onShown
+12-22 10:07:50.383  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.385  4391  4391 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:07:50.779  4391  4469 D EGL_emulation: app_time_stats: avg=66.28ms min=5.01ms max=339.32ms count=15
+12-22 10:07:51.807  4391  4469 D EGL_emulation: app_time_stats: avg=514.08ms min=495.06ms max=533.09ms count=2
+12-22 10:07:53.277  4391  4469 D EGL_emulation: app_time_stats: avg=489.71ms min=482.89ms max=499.67ms count=3
+12-22 10:07:54.438  4391  4430 D EGL_emulation: app_time_stats: avg=258.85ms min=0.91ms max=4018.88ms count=16
+12-22 10:07:54.463  4391  4469 D EGL_emulation: app_time_stats: avg=395.23ms min=194.35ms max=498.63ms count=3
+12-22 10:07:55.490  4391  4430 D EGL_emulation: app_time_stats: avg=1051.18ms min=1051.18ms max=1051.18ms count=1
+12-22 10:07:55.492  4391  4469 D EGL_emulation: app_time_stats: avg=343.18ms min=219.61ms max=495.26ms count=3
+12-22 10:07:56.780  4391  4469 D EGL_emulation: app_time_stats: avg=429.21ms min=305.41ms max=531.09ms count=3
+12-22 10:07:57.015  4391  4430 D EGL_emulation: app_time_stats: avg=1525.26ms min=1525.26ms max=1525.26ms count=1
+12-22 10:07:57.803  4391  4469 D EGL_emulation: app_time_stats: avg=340.75ms min=234.93ms max=525.59ms count=3
+12-22 10:07:58.072  4391  4430 D EGL_emulation: app_time_stats: avg=1056.46ms min=1056.46ms max=1056.46ms count=1
+12-22 10:07:59.313  4391  4469 D EGL_emulation: app_time_stats: avg=301.95ms min=25.36ms max=528.39ms count=5
+12-22 10:08:00.632  4391  4391 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.digitallung.airapp_flutter>
+12-22 10:08:00.775  4391  4469 D EGL_emulation: app_time_stats: avg=487.33ms min=465.66ms max=498.40ms count=3
+12-22 10:08:01.838  4391  4469 D EGL_emulation: app_time_stats: avg=530.95ms min=498.33ms max=563.57ms count=2
+12-22 10:08:02.202  4391  4430 D EGL_emulation: app_time_stats: avg=4130.03ms min=4130.03ms max=4130.03ms count=1
+12-22 10:08:03.227  4391  4430 D EGL_emulation: app_time_stats: avg=1025.31ms min=1025.31ms max=1025.31ms count=1
+12-22 10:08:03.231  4391  4469 D EGL_emulation: app_time_stats: avg=347.97ms min=84.55ms max=496.94ms count=4
+12-22 10:08:04.312  4391  4469 D EGL_emulation: app_time_stats: avg=360.40ms min=72.75ms max=513.67ms count=3
+12-22 10:08:05.772  4391  4469 D EGL_emulation: app_time_stats: avg=486.65ms min=481.92ms max=496.11ms count=3
+12-22 10:08:06.780  4391  4469 D EGL_emulation: app_time_stats: avg=503.96ms min=481.37ms max=526.55ms count=2
+12-22 10:08:07.786  4391  4469 D EGL_emulation: app_time_stats: avg=502.80ms min=494.92ms max=510.68ms count=2
+12-22 10:08:09.289  4391  4469 D EGL_emulation: app_time_stats: avg=500.83ms min=482.06ms max=512.08ms count=3
+12-22 10:08:10.777  4391  4469 D EGL_emulation: app_time_stats: avg=495.80ms min=448.93ms max=540.00ms count=3
+12-22 10:08:11.378  4391  4430 D EGL_emulation: app_time_stats: avg=8150.37ms min=8150.37ms max=8150.37ms count=1
+12-22 10:08:11.815  4391  4469 D EGL_emulation: app_time_stats: avg=345.86ms min=17.98ms max=595.94ms count=3
+12-22 10:08:12.439  4391  4430 D EGL_emulation: app_time_stats: avg=1060.49ms min=1060.49ms max=1060.49ms count=1
+12-22 10:08:13.273  4391  4469 D EGL_emulation: app_time_stats: avg=364.47ms min=137.65ms max=490.10ms count=4
+12-22 10:08:14.278  4391  4469 D EGL_emulation: app_time_stats: avg=502.40ms min=466.29ms max=538.51ms count=2
+12-22 10:08:15.288  4391  4469 D EGL_emulation: app_time_stats: avg=504.86ms min=494.45ms max=515.26ms count=2
+12-22 10:08:16.290  4391  4469 D EGL_emulation: app_time_stats: avg=500.90ms min=496.69ms max=505.11ms count=2
+12-22 10:08:17.311  4391  4469 D EGL_emulation: app_time_stats: avg=510.53ms min=508.59ms max=512.46ms count=2
+12-22 10:08:18.814  4391  4469 D EGL_emulation: app_time_stats: avg=500.68ms min=479.69ms max=537.24ms count=3
+12-22 10:08:20.273  4391  4469 D EGL_emulation: app_time_stats: avg=486.34ms min=466.42ms max=497.43ms count=3
+12-22 10:08:21.280  4391  4469 D EGL_emulation: app_time_stats: avg=503.36ms min=475.73ms max=530.98ms count=2
+12-22 10:08:22.295  4391  4469 D EGL_emulation: app_time_stats: avg=507.23ms min=494.20ms max=520.27ms count=2
+12-22 10:08:23.791  4391  4469 D EGL_emulation: app_time_stats: avg=498.67ms min=494.36ms max=502.19ms count=3
+12-22 10:08:24.798  4391  4469 D EGL_emulation: app_time_stats: avg=503.58ms min=495.40ms max=511.75ms count=2
+12-22 10:08:26.272  4391  4469 D EGL_emulation: app_time_stats: avg=491.13ms min=480.82ms max=496.77ms count=3
+12-22 10:08:27.278  4391  4469 D EGL_emulation: app_time_stats: avg=502.64ms min=482.82ms max=522.47ms count=2
+12-22 10:08:28.289  4391  4469 D EGL_emulation: app_time_stats: avg=505.57ms min=497.02ms max=514.13ms count=2
+12-22 10:08:29.315  4391  4469 D EGL_emulation: app_time_stats: avg=512.85ms min=489.14ms max=536.56ms count=2
+12-22 10:08:30.785  4391  4469 D EGL_emulation: app_time_stats: avg=489.97ms min=479.50ms max=508.94ms count=3
+12-22 10:08:31.787  4391  4469 D EGL_emulation: app_time_stats: avg=500.48ms min=494.26ms max=506.70ms count=2
+12-22 10:08:33.291  4391  4469 D EGL_emulation: app_time_stats: avg=501.19ms min=480.87ms max=512.49ms count=3
+12-22 10:08:34.314  4391  4469 D EGL_emulation: app_time_stats: avg=511.68ms min=511.38ms max=511.99ms count=2
+12-22 10:08:35.816  4391  4469 D EGL_emulation: app_time_stats: avg=500.40ms min=462.69ms max=524.60ms count=3
+12-22 10:08:37.315  4391  4469 D EGL_emulation: app_time_stats: avg=499.51ms min=466.09ms max=523.91ms count=3
+12-22 10:08:38.776  4391  4469 D EGL_emulation: app_time_stats: avg=487.18ms min=476.05ms max=506.49ms count=3
+12-22 10:08:39.810  4391  4469 D EGL_emulation: app_time_stats: avg=516.90ms min=497.94ms max=535.85ms count=2
+12-22 10:08:41.306  4391  4469 D EGL_emulation: app_time_stats: avg=498.47ms min=462.67ms max=524.84ms count=3
+12-22 10:08:42.773  4391  4469 D EGL_emulation: app_time_stats: avg=488.77ms min=462.07ms max=508.28ms count=3
+12-22 10:08:43.791  4391  4469 D EGL_emulation: app_time_stats: avg=509.30ms min=461.78ms max=556.81ms count=2
+12-22 10:08:45.281  4391  4469 D EGL_emulation: app_time_stats: avg=496.38ms min=481.52ms max=511.80ms count=3
+12-22 10:08:46.796  4391  4469 D EGL_emulation: app_time_stats: avg=504.89ms min=467.32ms max=530.42ms count=3
+12-22 10:08:48.297  4391  4469 D EGL_emulation: app_time_stats: avg=500.43ms min=480.35ms max=510.49ms count=3
+12-22 10:08:49.302  4391  4469 D EGL_emulation: app_time_stats: avg=501.96ms min=496.55ms max=507.38ms count=2
+12-22 10:08:50.781  4391  4469 D EGL_emulation: app_time_stats: avg=493.05ms min=472.26ms max=520.55ms count=3
+12-22 10:08:51.787  4391  4469 D EGL_emulation: app_time_stats: avg=502.74ms min=494.82ms max=510.67ms count=2
+12-22 10:08:53.280  4391  4469 D EGL_emulation: app_time_stats: avg=497.87ms min=469.64ms max=528.72ms count=3
+12-22 10:08:54.806  4391  4469 D EGL_emulation: app_time_stats: avg=508.50ms min=498.39ms max=528.42ms count=3
+12-22 10:08:55.815  4391  4469 D EGL_emulation: app_time_stats: avg=503.96ms min=465.17ms max=542.75ms count=2
+12-22 10:08:57.279  4391  4469 D EGL_emulation: app_time_stats: avg=488.09ms min=479.17ms max=499.01ms count=3
+12-22 10:08:58.286  4391  4469 D EGL_emulation: app_time_stats: avg=503.15ms min=493.16ms max=513.14ms count=2
+12-22 10:08:59.778  4391  4469 D EGL_emulation: app_time_stats: avg=497.31ms min=495.42ms max=499.62ms count=3
+12-22 10:09:00.786  4391  4469 D EGL_emulation: app_time_stats: avg=504.05ms min=497.57ms max=510.54ms count=2
+12-22 10:09:01.812  4391  4469 D EGL_emulation: app_time_stats: avg=512.54ms min=498.50ms max=526.58ms count=2
+12-22 10:09:03.275  4391  4469 D EGL_emulation: app_time_stats: avg=487.66ms min=479.48ms max=497.90ms count=3
+12-22 10:09:04.314  4391  4469 D EGL_emulation: app_time_stats: avg=519.42ms min=511.26ms max=527.57ms count=2
+12-22 10:09:05.793  4391  4469 D EGL_emulation: app_time_stats: avg=492.98ms min=463.08ms max=514.99ms count=3
+12-22 10:09:07.276  4391  4469 D EGL_emulation: app_time_stats: avg=494.19ms min=483.45ms max=499.69ms count=3
+12-22 10:09:08.287  4391  4469 D EGL_emulation: app_time_stats: avg=504.99ms min=496.70ms max=513.29ms count=2
+12-22 10:09:09.303  4391  4469 D EGL_emulation: app_time_stats: avg=508.03ms min=473.58ms max=542.49ms count=2
+12-22 10:09:10.329  4391  4469 D EGL_emulation: app_time_stats: avg=512.62ms min=498.69ms max=526.55ms count=2
+12-22 10:09:11.805  4391  4469 D EGL_emulation: app_time_stats: avg=491.97ms min=451.96ms max=526.70ms count=3
+12-22 10:09:13.288  4391  4469 D EGL_emulation: app_time_stats: avg=494.21ms min=468.64ms max=514.25ms count=3
+12-22 10:09:14.794  4391  4469 D EGL_emulation: app_time_stats: avg=501.94ms min=452.74ms max=541.75ms count=3
+12-22 10:09:15.798  4391  4469 D EGL_emulation: app_time_stats: avg=501.86ms min=479.66ms max=524.06ms count=2
+12-22 10:09:16.814  4391  4469 D EGL_emulation: app_time_stats: avg=508.09ms min=478.82ms max=537.36ms count=2
+12-22 10:09:18.279  4391  4469 D EGL_emulation: app_time_stats: avg=488.04ms min=467.31ms max=500.09ms count=3
+12-22 10:09:19.772  4391  4469 D EGL_emulation: app_time_stats: avg=497.52ms min=496.73ms max=498.25ms count=3
+12-22 10:09:20.775  4391  4469 D EGL_emulation: app_time_stats: avg=501.78ms min=481.50ms max=522.06ms count=2
+12-22 10:09:21.799  4391  4469 D EGL_emulation: app_time_stats: avg=511.64ms min=511.14ms max=512.14ms count=2
+12-22 10:09:23.274  4391  4469 D EGL_emulation: app_time_stats: avg=491.54ms min=482.20ms max=497.14ms count=3
+12-22 10:09:24.278  4391  4469 D EGL_emulation: app_time_stats: avg=502.15ms min=492.98ms max=511.33ms count=2
+12-22 10:09:25.314  4391  4469 D EGL_emulation: app_time_stats: avg=517.64ms min=495.61ms max=539.68ms count=2
+12-22 10:09:26.786  4391  4469 D EGL_emulation: app_time_stats: avg=490.70ms min=463.90ms max=512.14ms count=3
+12-22 10:09:28.313  4391  4469 D EGL_emulation: app_time_stats: avg=508.95ms min=478.08ms max=540.58ms count=3
+12-22 10:09:29.811  4391  4469 D EGL_emulation: app_time_stats: avg=499.18ms min=464.86ms max=538.16ms count=3
+12-22 10:09:31.279  4391  4469 D EGL_emulation: app_time_stats: avg=489.08ms min=463.71ms max=521.88ms count=3
+12-22 10:09:32.297  4391  4469 D EGL_emulation: app_time_stats: avg=508.97ms min=496.03ms max=521.92ms count=2
+12-22 10:09:33.773  4391  4469 D EGL_emulation: app_time_stats: avg=492.03ms min=481.29ms max=500.72ms count=3
+12-22 10:09:34.776  4391  4469 D EGL_emulation: app_time_stats: avg=501.27ms min=479.39ms max=523.16ms count=2
+12-22 10:09:35.779  4391  4469 D EGL_emulation: app_time_stats: avg=501.20ms min=497.54ms max=504.87ms count=2
+12-22 10:09:37.279  4391  4469 D EGL_emulation: app_time_stats: avg=499.87ms min=492.50ms max=506.77ms count=3
+12-22 10:09:38.296  4391  4469 D EGL_emulation: app_time_stats: avg=508.60ms min=506.73ms max=510.46ms count=2
+12-22 10:09:39.307  4391  4469 D EGL_emulation: app_time_stats: avg=505.31ms min=489.73ms max=520.88ms count=2
+12-22 10:09:40.776  4391  4469 D EGL_emulation: app_time_stats: avg=489.50ms min=466.56ms max=511.39ms count=3
+12-22 10:09:41.811  4391  4469 D EGL_emulation: app_time_stats: avg=517.28ms min=509.89ms max=524.67ms count=2
+12-22 10:09:43.274  4391  4469 D EGL_emulation: app_time_stats: avg=487.76ms min=468.67ms max=506.33ms count=3
+12-22 10:09:44.785  4391  4469 D EGL_emulation: app_time_stats: avg=503.37ms min=478.69ms max=520.71ms count=3
+12-22 10:09:46.300  4391  4469 D EGL_emulation: app_time_stats: avg=504.84ms min=494.49ms max=524.01ms count=3
+12-22 10:09:47.802  4391  4469 D EGL_emulation: app_time_stats: avg=500.77ms min=486.22ms max=510.48ms count=3
+12-22 10:09:49.314  4391  4469 D EGL_emulation: app_time_stats: avg=503.67ms min=474.74ms max=526.96ms count=3
+12-22 10:09:50.773  4391  4469 D EGL_emulation: app_time_stats: avg=486.26ms min=471.72ms max=509.11ms count=3
+12-22 10:09:51.788  4391  4469 D EGL_emulation: app_time_stats: avg=507.57ms min=473.32ms max=541.83ms count=2
+12-22 10:09:52.805  4391  4469 D EGL_emulation: app_time_stats: avg=508.07ms min=479.73ms max=536.41ms count=2
+12-22 10:09:53.833  4391  4469 D EGL_emulation: app_time_stats: avg=513.73ms min=510.29ms max=517.17ms count=2
+12-22 10:09:55.282  4391  4469 D EGL_emulation: app_time_stats: avg=482.83ms min=465.38ms max=501.43ms count=3
+12-22 10:09:56.788  4391  4469 D EGL_emulation: app_time_stats: avg=502.22ms min=495.10ms max=515.04ms count=3
+12-22 10:09:58.293  4391  4469 D EGL_emulation: app_time_stats: avg=501.33ms min=490.17ms max=518.69ms count=3
+12-22 10:09:59.312  4391  4469 D EGL_emulation: app_time_stats: avg=509.24ms min=496.60ms max=521.88ms count=2
+12-22 10:10:00.772  4391  4469 D EGL_emulation: app_time_stats: avg=486.60ms min=470.81ms max=496.94ms count=3
+12-22 10:10:01.799  4391  4469 D EGL_emulation: app_time_stats: avg=513.36ms min=507.97ms max=518.74ms count=2
+12-22 10:10:02.813  4391  4469 D EGL_emulation: app_time_stats: avg=506.99ms min=480.39ms max=533.58ms count=2
+12-22 10:10:04.276  4391  4469 D EGL_emulation: app_time_stats: avg=487.52ms min=467.07ms max=500.33ms count=3
+12-22 10:10:05.313  4391  4469 D EGL_emulation: app_time_stats: avg=518.21ms min=510.36ms max=526.07ms count=2
+12-22 10:10:06.777  4391  4469 D EGL_emulation: app_time_stats: avg=488.14ms min=467.07ms max=500.32ms count=3
+12-22 10:10:07.779  4391  4469 D EGL_emulation: app_time_stats: avg=500.50ms min=494.07ms max=506.93ms count=2
+12-22 10:10:08.788  4391  4469 D EGL_emulation: app_time_stats: avg=504.67ms min=474.81ms max=534.53ms count=2
+12-22 10:10:09.814  4391  4469 D EGL_emulation: app_time_stats: avg=512.51ms min=497.52ms max=527.50ms count=2
+12-22 10:10:11.289  4391  4469 D EGL_emulation: app_time_stats: avg=491.37ms min=466.95ms max=507.91ms count=3
+12-22 10:10:12.291  4391  4469 D EGL_emulation: app_time_stats: avg=501.11ms min=492.02ms max=510.21ms count=2
+12-22 10:10:13.333  4391  4469 D EGL_emulation: app_time_stats: avg=520.82ms min=494.78ms max=546.85ms count=2
+12-22 10:10:14.795  4391  4469 D EGL_emulation: app_time_stats: avg=486.77ms min=467.11ms max=514.16ms count=3
+12-22 10:10:15.796  4391  4469 D EGL_emulation: app_time_stats: avg=500.36ms min=483.31ms max=517.41ms count=2
+12-22 10:10:17.279  4391  4469 D EGL_emulation: app_time_stats: avg=494.20ms min=480.10ms max=504.01ms count=3
+12-22 10:10:18.286  4391  4469 D EGL_emulation: app_time_stats: avg=503.42ms min=466.69ms max=540.16ms count=2
+12-22 10:10:19.296  4391  4469 D EGL_emulation: app_time_stats: avg=505.37ms min=486.99ms max=523.75ms count=2
+12-22 10:10:20.788  4391  4469 D EGL_emulation: app_time_stats: avg=497.12ms min=483.60ms max=510.95ms count=3
+12-22 10:10:22.276  4391  4469 D EGL_emulation: app_time_stats: avg=495.76ms min=482.68ms max=509.66ms count=3
+12-22 10:10:23.286  4391  4469 D EGL_emulation: app_time_stats: avg=504.91ms min=455.25ms max=554.56ms count=2
+12-22 10:10:24.781  4391  4469 D EGL_emulation: app_time_stats: avg=498.18ms min=488.57ms max=505.16ms count=3
+12-22 10:10:26.317  4391  4469 D EGL_emulation: app_time_stats: avg=511.91ms min=495.58ms max=542.29ms count=3
+12-22 10:10:27.796  4391  4469 D EGL_emulation: app_time_stats: avg=492.91ms min=469.26ms max=524.02ms count=3
+12-22 10:10:28.829  4391  4469 D EGL_emulation: app_time_stats: avg=516.40ms min=499.22ms max=533.57ms count=2
+12-22 10:10:30.312  4391  4469 D EGL_emulation: app_time_stats: avg=494.31ms min=458.20ms max=533.96ms count=3
+12-22 10:10:31.787  4391  4469 D EGL_emulation: app_time_stats: avg=491.65ms min=462.55ms max=524.10ms count=3
+12-22 10:10:33.275  4391  4469 D EGL_emulation: app_time_stats: avg=495.77ms min=466.84ms max=527.35ms count=3
+12-22 10:10:34.313  4391  4469 D EGL_emulation: app_time_stats: avg=519.24ms min=496.87ms max=541.61ms count=2
+12-22 10:10:35.805  4391  4469 D EGL_emulation: app_time_stats: avg=496.95ms min=479.41ms max=525.34ms count=3
+12-22 10:10:37.296  4391  4469 D EGL_emulation: app_time_stats: avg=496.95ms min=467.61ms max=515.74ms count=3
+12-22 10:10:38.298  4391  4469 D EGL_emulation: app_time_stats: avg=500.66ms min=477.01ms max=524.31ms count=2
+12-22 10:10:39.803  4391  4469 D EGL_emulation: app_time_stats: avg=501.62ms min=478.65ms max=528.09ms count=3
+12-22 10:10:41.275  4391  4469 D EGL_emulation: app_time_stats: avg=490.63ms min=475.65ms max=509.00ms count=3
+12-22 10:10:42.280  4391  4469 D EGL_emulation: app_time_stats: avg=502.54ms min=484.97ms max=520.12ms count=2
+12-22 10:10:43.287  4391  4469 D EGL_emulation: app_time_stats: avg=503.45ms min=496.77ms max=510.12ms count=2
+12-22 10:10:44.813  4391  4469 D EGL_emulation: app_time_stats: avg=508.32ms min=482.92ms max=527.99ms count=3
+12-22 10:10:46.292  4391  4469 D EGL_emulation: app_time_stats: avg=493.14ms min=480.40ms max=515.02ms count=3
+12-22 10:10:47.776  4391  4469 D EGL_emulation: app_time_stats: avg=494.41ms min=484.34ms max=499.93ms count=3
+12-22 10:10:48.803  4391  4469 D EGL_emulation: app_time_stats: avg=513.24ms min=497.47ms max=529.00ms count=2
+12-22 10:10:50.276  4391  4469 D EGL_emulation: app_time_stats: avg=490.88ms min=469.86ms max=529.58ms count=3
+12-22 10:10:51.304  4391  4469 D EGL_emulation: app_time_stats: avg=514.01ms min=501.58ms max=526.44ms count=2
+12-22 10:10:52.781  4391  4469 D EGL_emulation: app_time_stats: avg=492.03ms min=483.22ms max=498.68ms count=3
+12-22 10:10:54.276  4391  4469 D EGL_emulation: app_time_stats: avg=498.23ms min=491.74ms max=504.71ms count=3

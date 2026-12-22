@@ -1,0 +1,39 @@
+# Digital Lung
+
+A digital lung that breathes your air and shares your smoking habits. Ten days pass for it every real day. Everything it shows is an estimate, not medical advice.
+
+- [CONTEXT.md](CONTEXT.md): glossary and design summary
+- [docs/lung-model.md](docs/lung-model.md): every formula and its source
+- [docs/adr/](docs/adr/): decisions
+
+## Run
+
+```
+flutter pub get
+flutter run -d chrome
+```
+
+Without server settings, debug builds call Open-Meteo directly and nothing is backed up. Release builds refuse to start without them.
+
+## Connect Supabase
+
+1. Create a project and turn on **anonymous sign-ins** (Authentication settings).
+2. With the Supabase CLI: `supabase link`, `supabase db push`, then `supabase functions deploy air`.
+3. Run with `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_KEY=...` (the publishable key).
+
+## Test
+
+```
+flutter test
+cd packages/lung_model && dart test
+node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts
+```
+
+The 3D lung is generated. After changing its shape in `tool/build_lung.dart`, run:
+
+```
+dart run tool/build_lung.dart
+```
+
+After changing a table in `lib/data/database.dart`: `dart run build_runner build`.
+After upgrading drift or sqlite3, rebuild `web/drift_worker.js` (see `web/drift_worker.dart`) and replace `web/sqlite3.wasm` with the one from the matching [sqlite3.dart release](https://github.com/simolus3/sqlite3.dart/releases). The wrong version stops the web app from loading.

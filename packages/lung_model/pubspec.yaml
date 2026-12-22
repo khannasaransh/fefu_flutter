@@ -1,0 +1,11 @@
+name: lung_model
+description: Deterministic digital lung simulation. No Flutter or database code.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  crypto: ^3.0.0
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^6.0.0

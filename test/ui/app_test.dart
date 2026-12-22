@@ -1,0 +1,607 @@
+import 'dart:async';
+
+import 'package:airapp_flutter/app.dart';
+import 'package:airapp_flutter/data/app_store.dart';
+import 'package:airapp_flutter/data/database.dart';
+import 'package:airapp_flutter/lung3d/lung_3d.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lung_model/lung_model.dart';
+
+import '../fakes.dart';
+
+void main() {
+  late AppDatabase db;
+  late DateTime now;
+  late FakeAir air;
+  late FakePlaces places;
+  late FakeReminders reminders;
+  late AppStore store;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    now = DateTime(2026, 3, 1, 9);
+    air = FakeAir();
+    places = FakePlaces();
+    reminders = FakeReminders();
+    store = AppStore(db: db, clock: () => now, air: air);
+  });
+  tearDown(() => db.close());
+
+  Future<void> open(WidgetTester tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      LungApp(
+        key: UniqueKey(),
+        services: Services(store: store, places: places, reminders: reminders),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    final target = find.text(text).last;
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> type(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pumpAndSettle();
+  }
+
+  /// The keyboard's own confirm button.
+  Future<void> done(WidgetTester tester) async {
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> toAge(WidgetTester tester) async {
+    await open(tester);
+    expect(find.textContaining('not medical advice'), findsOneWidget);
+    await tap(tester, 'I understand');
+    await type(tester, 'Puff');
+    await tap(tester, 'Continue');
+  }
+
+  group('onboarding', () {
+    testWidgets('takes a smoker from the disclaimer to a living lung', (
+      tester,
+    ) async {
+      await toAge(tester);
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Yes');
+      await type(tester, '5');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Use my location');
+      await tap(tester, 'Turn on reminders');
+      expect(find.text('Puff'), findsOneWidget);
+      expect(reminders.asked, 1);
+      expect(reminders.planned, isNotEmpty);
+      final s = await store.load();
+      expect(s.habits.baseline, 5);
+      expect(s.lung!.state.lungAge, closeTo(30, 0.01));
+      expect(s.place, delhi);
+    });
+
+    testWidgets('lets someone say they do not smoke after all', (tester) async {
+      await toAge(tester);
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Yes');
+      await tap(tester, 'I don’t smoke');
+      await tap(tester, 'Use my location');
+      expect((await store.load()).habits.smokes, isFalse);
+    });
+
+    testWidgets('offers no reminders where the device cannot send them', (
+      tester,
+    ) async {
+      reminders.available = false;
+      await toAge(tester);
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Yes');
+      await type(tester, '5');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Use my location');
+      expect(find.text('Log a cigarette'), findsOneWidget);
+      await tap(tester, 'Settings');
+      expect(find.text('Evening check-in'), findsNothing);
+    });
+
+    testWidgets('finishes even when notifications are broken', (tester) async {
+      reminders.broken = true;
+      await toAge(tester);
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Yes');
+      await type(tester, '5');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Use my location');
+      await tap(tester, 'Turn on reminders');
+      expect(find.text('Log a cigarette'), findsOneWidget);
+    });
+
+    testWidgets('stops anyone under 18', (tester) async {
+      await toAge(tester);
+      await type(tester, '17');
+      expect(find.textContaining('18 and over'), findsOneWidget);
+      await tap(tester, 'Continue');
+      expect(find.text('Do you smoke?'), findsNothing);
+    });
+
+    testWidgets('lets non-smokers pick a city when location is refused', (
+      tester,
+    ) async {
+      places.here = null;
+      await toAge(tester);
+      await type(tester, '40');
+      await tap(tester, 'Continue');
+      await tap(tester, 'No');
+      await tap(tester, 'Use my location');
+      expect(find.textContaining('Pick your city'), findsOneWidget);
+      await type(tester, 'Goa');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Goa');
+      expect(find.text('Puff'), findsOneWidget);
+      expect(reminders.asked, 0);
+      expect((await store.load()).place!.label, 'Goa');
+    });
+
+    testWidgets('can be typed through with the keyboard alone', (tester) async {
+      await toAge(tester);
+      await type(tester, '17');
+      await done(tester);
+      expect(find.text('Do you smoke?'), findsNothing);
+      await type(tester, '30');
+      await done(tester);
+      await tap(tester, 'Yes');
+      await type(tester, '5');
+      await done(tester);
+      expect(find.text('Where do you breathe?'), findsOneWidget);
+    });
+
+    testWidgets('says why location failed, and lets it be tried again', (
+      tester,
+    ) async {
+      places.here = null;
+      await toAge(tester);
+      await type(tester, '40');
+      await tap(tester, 'Continue');
+      await tap(tester, 'No');
+      await tap(tester, 'Use my location');
+      expect(find.textContaining('could not be found'), findsOneWidget);
+      places.here = delhi;
+      await tap(tester, 'Use my location');
+      expect(find.text('Puff'), findsOneWidget);
+    });
+  });
+
+  Future<void> live({double baseline = 5}) => store.completeOnboarding(
+    lungName: 'Puff',
+    age: 30,
+    baseline: baseline,
+    place: delhi,
+  );
+
+  group('home', () {
+    testWidgets('shows today in cigarettes, with the local AQI', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      expect(find.text('≈ 1 cigarette today'), findsOneWidget);
+      expect(find.textContaining('1.0 from air'), findsOneWidget);
+      expect(find.textContaining('AQI 37'), findsOneWidget); // NAQI at 22 µg/m³
+      expect(find.textContaining('Delhi'), findsOneWidget);
+      expect(
+        find.textContaining('Estimate, not medical advice'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shortens long place names', (tester) async {
+      await live();
+      await store.setPlace(
+        const Place(lat: 28.65, lon: 77.23, label: 'Delhi, NCT, India'),
+      );
+      await open(tester);
+      expect(find.text('Delhi'), findsOneWidget);
+    });
+
+    testWidgets('logging a cigarette counts it, and undo removes it', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Log a cigarette');
+      expect(find.text('≈ 2 cigarettes today'), findsOneWidget);
+      await tap(tester, 'Undo');
+      expect(find.text('≈ 1 cigarette today'), findsOneWidget);
+    });
+
+    testWidgets('a whole day can be entered at once', (tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Set today’s total');
+      await type(tester, '9');
+      await tap(tester, 'Save');
+      expect(find.text('≈ 10 cigarettes today'), findsOneWidget);
+    });
+
+    testWidgets('the keyboard can save a whole day', (tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Set today’s total');
+      await type(tester, '7');
+      await done(tester);
+      expect(find.textContaining('7 smoked'), findsOneWidget);
+    });
+
+    testWidgets('wearing an N95 lowers the air dose', (tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Wore an N95 outside');
+      expect(find.textContaining('0.9 from air'), findsOneWidget);
+    });
+
+    testWidgets('asks about a smoke-free day in the evening', (tester) async {
+      await live();
+      now = DateTime(2026, 3, 1, 19);
+      await open(tester);
+      expect(find.text('Smoke-free today?'), findsOneWidget);
+      await tap(tester, 'Yes, smoke-free');
+      expect(find.text('Smoke-free today?'), findsNothing);
+      expect((await store.load()).lung!.today.logged, 0);
+    });
+
+    testWidgets('says so when there is no air data yet', (tester) async {
+      air.offline = true;
+      await live();
+      await open(tester);
+      expect(find.textContaining('No air data'), findsOneWidget);
+    });
+  });
+
+  group('exploring the lung in 3D', () {
+    Future<void> explore(WidgetTester tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Explore in 3D');
+    }
+
+    /// Taps the lung at a fraction of its area.
+    Future<void> tapLung(WidgetTester tester, double x, double y) async {
+      final area = tester.getRect(find.byType(Lung3D));
+      await tester.tapAt(
+        area.topLeft + Offset(area.width * x, area.height * y),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tapping a part says what it is', (tester) async {
+      await explore(tester);
+      // The body's right lung is on the viewer's left.
+      await tapLung(tester, 0.3, 0.45);
+      expect(find.text('Right upper lobe'), findsOneWidget);
+      expect(find.textContaining('emphysema'), findsOneWidget);
+    });
+
+    testWidgets('pinching zooms in', (tester) async {
+      await explore(tester);
+      await tapLung(tester, 0.5, 0.18);
+      expect(find.text('Larynx (voice box)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      final centre = tester.getCenter(find.byType(Lung3D));
+      final a = await tester.startGesture(centre - const Offset(20, 0));
+      final b = await tester.startGesture(centre + const Offset(20, 0));
+      for (var i = 0; i < 10; i++) {
+        await a.moveBy(const Offset(-10, 0));
+        await b.moveBy(const Offset(10, 0));
+        await tester.pump();
+      }
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+      // The larynx is now far above the top of the view.
+      await tapLung(tester, 0.5, 0.18);
+      expect(find.text('Larynx (voice box)'), findsNothing);
+    });
+
+    testWidgets('a hidden part can be found from the list', (tester) async {
+      await explore(tester);
+      await tap(tester, 'All parts');
+      await tap(tester, 'Alveoli (air sacs)');
+      expect(
+        find.textContaining('Oxygen passes into the blood'),
+        findsOneWidget,
+      );
+      // It cannot be seen from the outside, so it is no longer selected there.
+      await tap(tester, 'Outside');
+      expect(find.textContaining('Oxygen passes into the blood'), findsNothing);
+    });
+
+    testWidgets('from below, one can look through the diaphragm', (
+      tester,
+    ) async {
+      await explore(tester);
+      await tap(tester, 'Inside');
+      await tester.drag(find.byType(Lung3D), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tapLung(tester, 0.45, 0.5);
+      expect(find.byTooltip('Close'), findsOneWidget);
+      expect(find.text('Diaphragm'), findsNothing);
+    });
+
+    testWidgets('a phone on its side still shows a large lung', (tester) async {
+      await explore(tester);
+      tester.view.physicalSize = const Size(851, 393);
+      await tester.pumpAndSettle();
+      final lung = tester.getRect(find.byType(Lung3D));
+      expect(lung.height, greaterThan(300));
+      for (final button in ['Zoom in', 'Start over']) {
+        final at = tester.getRect(find.byTooltip(button));
+        expect(lung.expandToInclude(at), lung, reason: button);
+      }
+      await tap(tester, 'All parts');
+      await tap(tester, 'Trachea (windpipe)');
+      expect(find.textContaining('Smoke and dirty air'), findsOneWidget);
+    });
+
+    testWidgets('the heart is not left hiding behind the lobes', (
+      tester,
+    ) async {
+      await explore(tester);
+      await tap(tester, 'All parts');
+      await tester.scrollUntilVisible(
+        find.text('Heart'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tap(tester, 'Heart');
+      final views = tester.widget<SegmentedButton<LungLayer>>(
+        find.byType(SegmentedButton<LungLayer>),
+      );
+      expect(views.selected, {LungLayer.seeThrough});
+    });
+
+    testWidgets('turning it half way round shows the other side', (
+      tester,
+    ) async {
+      await explore(tester);
+      await tester.drag(find.byType(Lung3D), const Offset(349, 0));
+      await tester.pumpAndSettle();
+      await tapLung(tester, 0.3, 0.55);
+      expect(find.text('Left lower lobe'), findsOneWidget);
+    });
+  });
+
+  group('the plan', () {
+    testWidgets('a smoker picks a way to stop and follows it', (tester) async {
+      await live(baseline: 10);
+      await open(tester);
+      await tap(tester, 'Plan');
+      expect(find.textContaining('10 cigarettes smoked'), findsOneWidget);
+      await tap(tester, 'Cut down over 4 weeks');
+      expect(find.text('Smoke 8 or fewer'), findsOneWidget);
+      expect(find.textContaining('1800-11-2356'), findsOneWidget); // India's.
+      await tap(tester, 'Lung');
+      expect(find.text('Today’s plan: 0 of 1 done'), findsOneWidget);
+      await tap(tester, 'Plan');
+      await tap(tester, 'Stop this goal');
+      expect(find.text('Smoke 8 or fewer'), findsNothing);
+    });
+
+    testWidgets('a non-smoker in dirty air is offered protection', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 125.4};
+      await live(baseline: 0);
+      await store.refreshAir();
+      await open(tester);
+      await tap(tester, 'Plan');
+      expect(find.text('Cut down over 4 weeks'), findsNothing);
+      expect(find.textContaining('1800-11-2356'), findsNothing);
+      await tap(tester, 'Run an air purifier at home');
+      expect((await store.load()).plan!.choices.also, {PlanAction.purifier});
+      // Ticking it off tells the lung about it.
+      await tap(tester, 'Get an air purifier for home');
+      expect((await store.load()).habits.purifier, isTrue);
+    });
+
+    testWidgets('says so when there is nothing to improve', (tester) async {
+      air.levels = {delhi.cell: 5};
+      await live(baseline: 0);
+      await store.refreshAir();
+      await open(tester);
+      await tap(tester, 'Plan');
+      expect(find.textContaining('already doing well'), findsOneWidget);
+    });
+  });
+
+  testWidgets('after days away, asks how much was smoked', (tester) async {
+    await live();
+    await store.load();
+    now = DateTime(2026, 3, 9, 9);
+    await open(tester);
+    expect(find.textContaining('Welcome back'), findsOneWidget);
+    expect(find.text('Log a cigarette'), findsNothing);
+    await type(tester, '12');
+    await tap(tester, 'Continue');
+    expect(find.text('Log a cigarette'), findsOneWidget);
+    expect((await store.load()).lung!.days[3].cigarettes, 12);
+  });
+
+  testWidgets('reopening does not wait for a slow position', (tester) async {
+    await live();
+    await open(tester);
+    final found = Completer<void>();
+    places.slow = found.future;
+    now = DateTime(2026, 3, 9, 9);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+    found.complete();
+    await tester.pumpAndSettle();
+  });
+
+  group('the country of the area being followed', () {
+    Place area(String? country, {double lat = 28.7}) =>
+        Place(lat: lat, lon: 77.2, label: 'Your area', country: country);
+
+    Future<void> liveIn(Place place) => store.completeOnboarding(
+      lungName: 'Puff',
+      age: 30,
+      baseline: 5,
+      place: place,
+    );
+
+    testWidgets('is put right when it was saved wrong', (tester) async {
+      air.levels = {area(null).cell: 22};
+      await liveIn(area('US'));
+      places.here = area('IN');
+      await open(tester);
+      expect(find.textContaining('AQI 37'), findsOneWidget); // NAQI, not US 75
+      await tap(tester, 'Plan');
+      expect(find.textContaining('1800-11-2356'), findsOneWidget);
+    });
+
+    testWidgets('is kept when it cannot be looked up after a move', (
+      tester,
+    ) async {
+      final moved = area(null, lat: 28.4);
+      air.levels = {area(null).cell: 22, moved.cell: 22};
+      await liveIn(area('IN'));
+      places.here = moved;
+      await open(tester);
+      final s = await store.load();
+      expect(s.place!.cell, moved.cell);
+      expect(s.place!.country, 'IN');
+      expect(s.aqiScale, AqiScale.india);
+    });
+  });
+
+  testWidgets('a death shows the memorial, then a new lung can be named', (
+    tester,
+  ) async {
+    air.levels = {delhi.cell: 0};
+    await live(baseline: 60);
+    await store.load();
+    now = DateTime(2026, 5, 29, 9);
+    await store.answerCatchUp(60);
+    await open(tester);
+    expect(find.text('Puff has died'), findsOneWidget);
+    expect(find.textContaining('crisis'), findsOneWidget);
+    expect(find.textContaining('60'), findsWidgets);
+    await type(tester, 'Second Wind');
+    await tap(tester, 'Start again');
+    expect(find.text('Second Wind'), findsOneWidget);
+    expect(find.text('Log a cigarette'), findsOneWidget);
+  });
+
+  group('trends and settings', () {
+    testWidgets('trends list the days and past lungs', (tester) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 60);
+      await store.load();
+      now = DateTime(2026, 5, 29, 9);
+      await store.answerCatchUp(60);
+      await store.refreshAir();
+      await store.load();
+      await store.startNewLung('Second Wind');
+      now = DateTime(2026, 5, 31, 12);
+      await open(tester);
+      await tap(tester, 'Trends');
+      await tap(tester, 'Show as table');
+      expect(find.text('29 May'), findsOneWidget);
+      expect(find.text('30 May'), findsOneWidget);
+      expect(find.text('Memorial wall'), findsOneWidget);
+      expect(find.textContaining('Puff'), findsOneWidget);
+    });
+
+    testWidgets('chart labels stay whole at the largest text size', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await live();
+      await open(tester);
+      for (final screen in ['Trends', 'Plan']) {
+        await tap(tester, screen);
+        // One line of 12 point text at double size.
+        expect(tester.getSize(find.text('100')).height, lessThan(40));
+      }
+    });
+
+    testWidgets('changing habits and the AQI scale takes effect', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Settings');
+      await tap(tester, 'Cigarettes on a typical day');
+      await type(tester, '2');
+      await tap(tester, 'Save');
+      await tap(tester, 'Home has an air purifier');
+      await tap(tester, 'AQI scale');
+      await tap(tester, 'US');
+      final s = await store.load();
+      expect(s.habits.baseline, 2);
+      expect(s.habits.purifier, isTrue);
+      expect(s.aqiScale, AqiScale.us);
+      await tap(tester, 'Lung');
+      expect(find.textContaining('AQI 75'), findsOneWidget); // US at 22 µg/m³
+    });
+
+    testWidgets('moving to another city by hand', (tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Settings');
+      await tap(tester, 'Location');
+      await type(tester, 'Goa');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Goa');
+      expect((await store.load()).place!.label, 'Goa');
+      expect((await store.load()).place!.manual, isTrue);
+    });
+
+    testWidgets('evening reminders can be switched off', (tester) async {
+      await live();
+      await open(tester);
+      expect(reminders.planned, isNotEmpty);
+      await tap(tester, 'Settings');
+      await tap(tester, 'Evening check-in');
+      expect(reminders.planned, isEmpty);
+    });
+
+    testWidgets('a wide window uses a side rail', (tester) async {
+      await live();
+      await open(tester);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      tester.view.physicalSize = const Size(1200, 900);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+    });
+  });
+}

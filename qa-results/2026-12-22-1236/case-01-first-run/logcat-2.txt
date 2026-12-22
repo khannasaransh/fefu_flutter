@@ -1,0 +1,285 @@
+12-22 10:11:55.860  8430  8430 I .airapp_flutter: Late-enabling -Xcheck:jni
+12-22 10:11:55.904  8430  8430 I .airapp_flutter: Using CollectorTypeCC GC.
+12-22 10:11:55.906  8430  8430 W .airapp_flutter: Unexpected CPU variant for x86: x86_64.
+12-22 10:11:55.906  8430  8430 W .airapp_flutter: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-22 10:11:56.066  8430  8430 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10193; state: ENABLED
+12-22 10:11:56.066  8430  8430 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10193; state: ENABLED
+12-22 10:11:56.095  8430  8430 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-22 10:11:56.095  8430  8430 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-22 10:11:56.095  8430  8430 W ziparchive: Unable to open '/data/app/~~HklwCYkf7VjLhdIIOGdN6A==/com.digitallung.airapp_flutter-umTNFCB2VBwBcTV3-KFbiw==/base.dm': No such file or directory
+12-22 10:11:56.096  8430  8430 W ziparchive: Unable to open '/data/app/~~HklwCYkf7VjLhdIIOGdN6A==/com.digitallung.airapp_flutter-umTNFCB2VBwBcTV3-KFbiw==/base.dm': No such file or directory
+12-22 10:11:56.270  8430  8430 D nativeloader: Configuring clns-6 for other apk /data/app/~~HklwCYkf7VjLhdIIOGdN6A==/com.digitallung.airapp_flutter-umTNFCB2VBwBcTV3-KFbiw==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~HklwCYkf7VjLhdIIOGdN6A==/com.digitallung.airapp_flutter-umTNFCB2VBwBcTV3-KFbiw==/lib/x86_64:/data/app/~~HklwCYkf7VjLhdIIOGdN6A==/com.digitallung.airapp_flutter-umTNFCB2VBwBcTV3-KFbiw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.digitallung.airapp_flutter
+12-22 10:11:56.289  8430  8430 V GraphicsEnvironment: Currently set values for:
+12-22 10:11:56.290  8430  8430 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-22 10:11:56.290  8430  8430 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-22 10:11:56.291  8430  8430 V GraphicsEnvironment: ANGLE GameManagerService for com.digitallung.airapp_flutter: false
+12-22 10:11:56.291  8430  8430 V GraphicsEnvironment: com.digitallung.airapp_flutter is not listed in per-application setting
+12-22 10:11:56.291  8430  8430 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-22 10:11:56.351  8430  8477 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-22 10:11:56.356  8430  8477 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-22 10:11:56.359  8430  8477 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-22 10:11:56.427  8430  8481 D FlutterJNI: Beginning load of flutter...
+12-22 10:11:56.435  8430  8481 D FlutterJNI: flutter (null) was loaded normally!
+12-22 10:11:56.440  8430  8486 D skia    : [SkFontMgr Android Parser] '/product/etc/fonts_customization.xml' could not be opened
+12-22 10:11:56.443  8430  8485 I ResourceExtractor: Resource version mismatch res_timestamp-1-1797914513400
+12-22 10:11:57.448  8430  8485 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/kernel_blob.bin
+12-22 10:11:57.449  8430  8485 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/vm_snapshot_data
+12-22 10:11:57.573  8430  8485 I ResourceExtractor: Extracted baseline resource assets/flutter_assets/isolate_snapshot_data
+12-22 10:11:57.660  8430  8430 W .airapp_flutter: type=1400 audit(0.0:24): avc:  denied  { read } for  name="max_map_count" dev="proc" ino=64923 scontext=u:r:untrusted_app:s0:c193,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tclass=file permissive=0 app=com.digitallung.airapp_flutter
+12-22 10:11:57.798  8430  8545 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-22 10:11:58.055  8430  8557 I flutter : The Dart VM service is listening on http://127.0.0.1:45563/_1K4Zb96fuY=/
+12-22 10:11:58.824  8430  8430 D FlutterGeolocator: Attaching Geolocator to activity
+12-22 10:11:58.961  8430  8430 W .airapp_flutter: Accessing hidden method Landroid/view/accessibility/AccessibilityNodeInfo;->getSourceNodeId()J (unsupported,test-api, reflection, allowed)
+12-22 10:11:58.962  8430  8430 W .airapp_flutter: Accessing hidden method Landroid/view/accessibility/AccessibilityRecord;->getSourceNodeId()J (unsupported, reflection, allowed)
+12-22 10:11:58.962  8430  8430 W .airapp_flutter: Accessing hidden field Landroid/view/accessibility/AccessibilityNodeInfo;->mChildNodeIds:Landroid/util/LongArray; (unsupported, reflection, allowed)
+12-22 10:11:58.963  8430  8430 W .airapp_flutter: Accessing hidden method Landroid/util/LongArray;->get(I)J (unsupported, reflection, allowed)
+12-22 10:11:58.979  8430  8430 D FlutterRenderer: Width is zero. 0,0
+12-22 10:11:58.994  8430  8430 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10193; state: DISABLED
+12-22 10:11:58.995  8430  8430 W OpenGLRenderer: Unknown dataspace 0
+12-22 10:12:00.181  8430  8430 I Choreographer: Skipped 229 frames!  The application may be doing too much work on its main thread.
+12-22 10:12:00.242  8430  8430 D FlutterRenderer: Width is zero. 0,0
+12-22 10:12:00.249  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:00.252  8430  8475 W OpenGLRenderer: Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-22 10:12:00.253  8430  8475 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-22 10:12:00.269  8430  8545 I Gralloc4: mapper 4.x is not supported
+12-22 10:12:00.435  8430  8475 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-22 10:12:00.799  8430  8430 D FlutterGeolocator: Creating service.
+12-22 10:12:00.885  8430  8430 D FlutterGeolocator: Binding to location service.
+12-22 10:12:00.964  8430  8430 I Choreographer: Skipped 42 frames!  The application may be doing too much work on its main thread.
+12-22 10:12:00.965  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:00.969  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:00.972  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:01.029  8430  8454 I OpenGLRenderer: Davey! duration=773ms; Flags=1, FrameTimelineVsyncId=21137, IntendedVsync=370247814574, Vsync=370947814546, InputEventId=0, HandleInputStart=370964597700, AnimationStart=370964619900, PerformTraversalsStart=370964649500, DrawStart=371001286100, FrameDeadline=370264481240, FrameInterval=370963944400, FrameStartTime=16666666, SyncQueued=371002558800, SyncStart=371002890100, IssueDrawCommandsStart=371003460000, SwapBuffers=371009516800, FrameCompleted=371021946100, DequeueBufferDuration=9851300, QueueBufferDuration=223500, GpuCompleted=371017975800, SwapBuffersCompleted=371021946100, DisplayPresentTime=0, CommandSubmissionCompleted=371009516800, 
+12-22 10:12:01.037  8430  8430 D FlutterGeolocator: Geolocator foreground service connected
+12-22 10:12:01.037  8430  8430 D FlutterGeolocator: Initializing Geolocator services
+12-22 10:12:01.037  8430  8430 D FlutterGeolocator: Flutter engine connected. Connected engine count 1
+12-22 10:12:01.090  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:01.660  8430  8430 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 10:12:01.660  8430  8430 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 10:12:04.721  8430  8475 D EGL_emulation: app_time_stats: avg=1841.37ms min=656.98ms max=3025.77ms count=2
+12-22 10:12:04.725  8430  8545 D EGL_emulation: app_time_stats: avg=508.64ms min=2.96ms max=3020.85ms count=7
+12-22 10:12:05.839  8430  8545 D EGL_emulation: app_time_stats: avg=1113.42ms min=1113.42ms max=1113.42ms count=1
+12-22 10:12:05.851  8430  8475 D EGL_emulation: app_time_stats: avg=1129.48ms min=1129.48ms max=1129.48ms count=1
+12-22 10:12:05.969  8430  8921 D ProfileInstaller: Installing profile for com.digitallung.airapp_flutter
+12-22 10:12:07.367  8430  8545 D EGL_emulation: app_time_stats: avg=1527.88ms min=1527.88ms max=1527.88ms count=1
+12-22 10:12:07.440  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:81b542f2: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:12:07.447  8430  8430 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{d6afc7 VFE...... .F....ID 0,0-1080,2340 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:12:07.452  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:320413c3: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:12:07.452  8430  8430 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{d6afc7 VFE...... .F....ID 0,0-1080,2340 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:12:07.455  8430  8475 D EGL_emulation: app_time_stats: avg=1603.33ms min=1603.33ms max=1603.33ms count=1
+12-22 10:12:07.684  8430  8430 D InsetsController: show(ime(), fromIme=true)
+12-22 10:12:07.687  8430  8430 D InsetsController: show(ime(), fromIme=true)
+12-22 10:12:07.688  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:320413c3: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-22 10:12:07.708  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.720  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.734  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.751  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.771  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.793  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.830  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.855  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.875  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.895  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.906  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.926  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.936  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.953  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:07.992  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:08.003  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:08.031  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:81b542f2: onShown
+12-22 10:12:08.032  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:08.035  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:08.439  8430  8545 D EGL_emulation: app_time_stats: avg=66.97ms min=26.04ms max=350.18ms count=16
+12-22 10:12:08.805  8430  8430 I TextInputPlugin: Composing region changed by the framework. Restarting the input method.
+12-22 10:12:08.810  8430  8430 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:12:08.817  8430  8430 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:12:08.818  8430  8430 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:12:08.852  8430  8430 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:12:08.864  8430  8430 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:12:08.971  8430  8430 I TextInputPlugin: Composing region changed by the framework. Restarting the input method.
+12-22 10:12:09.014  8430  8430 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:12:09.031  8430  8430 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:12:09.042  8430  8430 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:12:09.044  8430  8430 W RemoteInputConnectionImpl: getSurroundingText on inactive InputConnection
+12-22 10:12:09.045  8430  8430 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-22 10:12:09.608  8430  8545 D EGL_emulation: app_time_stats: avg=145.88ms min=25.76ms max=487.52ms count=8
+12-22 10:12:09.654  8430  8430 I TextInputPlugin: Composing region changed by the framework. Restarting the input method.
+12-22 10:12:09.659  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:37e2bc56: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-22 10:12:09.779  8430  8430 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@1520002 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@6ffd884
+12-22 10:12:09.796  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:bc695458: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:12:09.797  8430  8430 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{d6afc7 VFE...... .F...... 0,0-1080,2340 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:12:09.827  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:50bdd50c: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:12:09.828  8430  8430 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{d6afc7 VFE...... .F...... 0,0-1080,2340 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:12:09.832  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.835  8430  8475 D EGL_emulation: app_time_stats: avg=128.68ms min=3.86ms max=1787.24ms count=18
+12-22 10:12:09.908  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.911  8430  8430 D InsetsController: show(ime(), fromIme=true)
+12-22 10:12:09.912  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:37e2bc56: onCancelled at PHASE_CLIENT_ANIMATION_CANCEL
+12-22 10:12:09.914  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.919  8430  8430 D InsetsController: show(ime(), fromIme=true)
+12-22 10:12:09.919  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:50bdd50c: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-22 10:12:09.933  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.937  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.966  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.971  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:09.990  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.007  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.037  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.050  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.068  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.085  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.117  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.121  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.143  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.152  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.176  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.188  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.207  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.226  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.238  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:bc695458: onShown
+12-22 10:12:10.239  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.241  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.243  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:10.821  8430  8545 D EGL_emulation: app_time_stats: avg=74.20ms min=15.61ms max=521.28ms count=16
+12-22 10:12:11.900  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:340f2872: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-22 10:12:11.904  8430  8430 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@1520002 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@dc476dd
+12-22 10:12:11.919  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:11.928  8430  8475 D EGL_emulation: app_time_stats: avg=98.98ms min=1.25ms max=1671.81ms count=20
+12-22 10:12:11.955  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:11.960  8430  8545 D EGL_emulation: app_time_stats: avg=126.42ms min=20.88ms max=496.81ms count=9
+12-22 10:12:11.971  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:11.983  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.002  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.016  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.043  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.052  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.073  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.089  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.100  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.118  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.142  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.157  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.176  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.183  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.206  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.216  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.236  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.257  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:303ddfdc: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-22 10:12:12.258  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:340f2872: onHidden
+12-22 10:12:12.263  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.264  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:12.268  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:14.138  8430  8475 D EGL_emulation: app_time_stats: avg=102.03ms min=1.00ms max=1864.78ms count=20
+12-22 10:12:14.142  8430  8545 D EGL_emulation: app_time_stats: avg=196.40ms min=2.35ms max=1847.36ms count=11
+12-22 10:12:15.188  8430  8545 D EGL_emulation: app_time_stats: avg=1045.58ms min=1045.58ms max=1045.58ms count=1
+12-22 10:12:15.202  8430  8475 D EGL_emulation: app_time_stats: avg=1063.42ms min=1063.42ms max=1063.42ms count=1
+12-22 10:12:16.393  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:29c97443: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:12:16.393  8430  8430 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{d6afc7 VFE...... .F...... 0,0-1080,2340 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:12:16.396  8430  8545 D EGL_emulation: app_time_stats: avg=1207.93ms min=1207.93ms max=1207.93ms count=1
+12-22 10:12:16.398  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:dc9aa4cc: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-22 10:12:16.398  8430  8430 D InputMethodManager: showSoftInput() view=io.flutter.embedding.android.FlutterView{d6afc7 VFE...... .F...... 0,0-1080,2340 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-22 10:12:16.508  8430  8430 D InsetsController: show(ime(), fromIme=true)
+12-22 10:12:16.511  8430  8430 D InsetsController: show(ime(), fromIme=true)
+12-22 10:12:16.512  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:dc9aa4cc: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-22 10:12:16.522  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.527  8430  8475 D EGL_emulation: app_time_stats: avg=1325.31ms min=1325.31ms max=1325.31ms count=1
+12-22 10:12:16.548  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.554  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.578  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.609  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.641  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.650  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.675  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.687  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.712  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.723  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.733  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.752  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.781  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.792  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.801  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.829  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.849  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:29c97443: onShown
+12-22 10:12:16.850  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:16.860  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:17.413  8430  8545 D EGL_emulation: app_time_stats: avg=66.95ms min=13.74ms max=475.18ms count=15
+12-22 10:12:18.290  8430  8430 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.digitallung.airapp_flutter>
+12-22 10:12:18.573  8430  8545 D EGL_emulation: app_time_stats: avg=114.33ms min=12.67ms max=497.67ms count=10
+12-22 10:12:18.700  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:cc19d71a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-22 10:12:18.713  8430  8430 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@1520002 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@8cf4481
+12-22 10:12:18.732  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.744  8430  8475 D EGL_emulation: app_time_stats: avg=119.25ms min=1.52ms max=1878.98ms count=18
+12-22 10:12:18.814  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.822  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.838  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.860  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.868  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.895  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.905  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.932  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.941  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.970  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:18.994  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.044  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.053  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.075  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.085  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.104  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:c9a776e3: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-22 10:12:19.107  8430  8430 I ImeTracker: com.digitallung.airapp_flutter:cc19d71a: onHidden
+12-22 10:12:19.107  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.110  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:19.113  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:20.496  8430  8430 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.digitallung.airapp_flutter>
+12-22 10:12:20.548  8430  8475 D EGL_emulation: app_time_stats: avg=99.07ms min=1.84ms max=1426.20ms count=17
+12-22 10:12:20.559  8430  8545 D EGL_emulation: app_time_stats: avg=248.09ms min=25.11ms max=1436.15ms count=8
+12-22 10:12:21.589  8430  8545 D EGL_emulation: app_time_stats: avg=1030.67ms min=1030.67ms max=1030.67ms count=1
+12-22 10:12:21.607  8430  8475 D EGL_emulation: app_time_stats: avg=1059.05ms min=1059.05ms max=1059.05ms count=1
+12-22 10:12:22.531  8430  8430 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@com.digitallung.airapp_flutter>
+12-22 10:12:22.812  8430  8545 D EGL_emulation: app_time_stats: avg=1222.10ms min=1222.10ms max=1222.10ms count=1
+12-22 10:12:25.016  8430  8475 D EGL_emulation: app_time_stats: avg=3408.62ms min=3408.62ms max=3408.62ms count=1
+12-22 10:12:25.022  8430  8545 D EGL_emulation: app_time_stats: avg=80.71ms min=2.89ms max=1599.03ms count=25
+12-22 10:12:26.033  8430  8475 D EGL_emulation: app_time_stats: avg=1016.62ms min=1016.62ms max=1016.62ms count=1
+12-22 10:12:27.098  8430  8430 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.digitallung.airapp_flutter>
+12-22 10:12:27.138  8430  8430 D CompatibilityChangeReporter: Compat change id reported: 78294732; UID 10193; state: ENABLED
+12-22 10:12:27.306  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:27.341  8430  8545 D EGL_emulation: app_time_stats: avg=2318.60ms min=2318.60ms max=2318.60ms count=1
+12-22 10:12:29.373  8430  8430 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@com.digitallung.airapp_flutter>
+12-22 10:12:29.423  8430  8475 D EGL_emulation: app_time_stats: avg=3389.06ms min=3389.06ms max=3389.06ms count=1
+12-22 10:12:29.431  8430  8545 D EGL_emulation: app_time_stats: avg=2090.67ms min=2090.67ms max=2090.67ms count=1
+12-22 10:12:30.476  8430  8475 D EGL_emulation: app_time_stats: avg=1053.75ms min=1053.75ms max=1053.75ms count=1
+12-22 10:12:30.477  8430  8545 D EGL_emulation: app_time_stats: avg=1045.07ms min=1045.07ms max=1045.07ms count=1
+12-22 10:12:32.866  8430  8475 D EGL_emulation: app_time_stats: avg=2389.21ms min=2389.21ms max=2389.21ms count=1
+12-22 10:12:32.868  8430  8545 D EGL_emulation: app_time_stats: avg=1177.08ms min=13.42ms max=2340.73ms count=2
+12-22 10:12:33.926  8430  8545 D EGL_emulation: app_time_stats: avg=1055.66ms min=1055.66ms max=1055.66ms count=1
+12-22 10:12:33.938  8430  8475 D EGL_emulation: app_time_stats: avg=1071.63ms min=1071.63ms max=1071.63ms count=1
+12-22 10:12:35.987  8430  8545 D EGL_emulation: app_time_stats: avg=1028.67ms min=15.73ms max=2041.62ms count=2
+12-22 10:12:36.270  8430  8475 D EGL_emulation: app_time_stats: avg=2331.98ms min=2331.98ms max=2331.98ms count=1
+12-22 10:12:37.332  8430  8475 D EGL_emulation: app_time_stats: avg=1061.86ms min=1061.86ms max=1061.86ms count=1
+12-22 10:12:37.351  8430  8545 D EGL_emulation: app_time_stats: avg=681.91ms min=285.29ms max=1078.52ms count=2
+12-22 10:12:50.245  8430  8475 D EGL_emulation: app_time_stats: avg=12912.87ms min=12912.87ms max=12912.87ms count=1
+12-22 10:12:50.268  8430  8545 D EGL_emulation: app_time_stats: avg=12916.96ms min=12916.96ms max=12916.96ms count=1
+12-22 10:12:51.287  8430  8545 D EGL_emulation: app_time_stats: avg=1018.96ms min=1018.96ms max=1018.96ms count=1
+12-22 10:12:51.303  8430  8475 D EGL_emulation: app_time_stats: avg=1057.35ms min=1057.35ms max=1057.35ms count=1
+12-22 10:12:52.496  8430  8545 D EGL_emulation: app_time_stats: avg=604.23ms min=31.06ms max=1177.40ms count=2
+12-22 10:12:55.481  8430  8475 D EGL_emulation: app_time_stats: avg=4177.71ms min=4177.71ms max=4177.71ms count=1
+12-22 10:12:55.496  8430  8545 D EGL_emulation: app_time_stats: avg=141.40ms min=8.26ms max=2465.02ms count=21
+12-22 10:12:56.551  8430  8475 D EGL_emulation: app_time_stats: avg=1070.44ms min=1070.44ms max=1070.44ms count=1
+12-22 10:12:57.782  8430  8430 D FlutterJNI: Sending viewport metrics to the engine.
+12-22 10:12:58.011  8430  8545 D EGL_emulation: app_time_stats: avg=2515.42ms min=2515.42ms max=2515.42ms count=1
+12-22 10:12:58.401  8430  8430 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10193; state: ENABLED
+12-22 10:12:58.823  8430  8430 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-22 10:12:58.823  8430  8430 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-22 10:12:59.209  8430  8545 D EGL_emulation: app_time_stats: avg=399.04ms min=83.53ms max=742.37ms count=3
+12-22 10:13:00.223  8430  8545 D EGL_emulation: app_time_stats: avg=29.61ms min=7.80ms max=86.17ms count=30
+12-22 10:13:01.313  8430  8545 D EGL_emulation: app_time_stats: avg=50.25ms min=10.36ms max=121.31ms count=21
+12-22 10:13:02.313  8430  8545 D EGL_emulation: app_time_stats: avg=18.47ms min=5.82ms max=59.18ms count=41
+12-22 10:13:03.338  8430  8545 D EGL_emulation: app_time_stats: avg=21.11ms min=5.21ms max=44.03ms count=42
+12-22 10:13:04.348  8430  8545 D EGL_emulation: app_time_stats: avg=17.36ms min=5.63ms max=62.25ms count=44
+12-22 10:13:04.868  8430  8475 D EGL_emulation: app_time_stats: avg=8316.60ms min=8316.60ms max=8316.60ms count=1
+12-22 10:13:05.371  8430  8545 D EGL_emulation: app_time_stats: avg=22.14ms min=5.30ms max=64.00ms count=41
+12-22 10:13:05.958  8430  8475 D EGL_emulation: app_time_stats: avg=1088.88ms min=1088.88ms max=1088.88ms count=1
+12-22 10:13:06.385  8430  8545 D EGL_emulation: app_time_stats: avg=18.79ms min=5.80ms max=41.51ms count=43
+12-22 10:13:07.398  8430  8545 D EGL_emulation: app_time_stats: avg=15.67ms min=5.03ms max=40.55ms count=47
+12-22 10:13:08.409  8430  8545 D EGL_emulation: app_time_stats: avg=15.04ms min=4.72ms max=62.03ms count=49
+12-22 10:13:09.422  8430  8545 D EGL_emulation: app_time_stats: avg=19.98ms min=6.06ms max=42.50ms count=45
+12-22 10:13:10.422  8430  8545 D EGL_emulation: app_time_stats: avg=16.65ms min=5.60ms max=47.36ms count=47

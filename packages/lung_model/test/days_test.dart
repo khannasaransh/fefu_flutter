@@ -1,0 +1,144 @@
+import 'package:lung_model/lung_model.dart';
+import 'package:test/test.dart';
+
+/// All tests use a lung born at midnight on 1 March, seen at noon on 4 March,
+/// so days 0 to 2 are complete and day 3 is today.
+final born = DateTime(2026, 3, 1);
+final now = DateTime(2026, 3, 4, 12);
+
+DateTime at(int day, [int hour = 10]) => DateTime(2026, 3, 1 + day, hour);
+int d(int day) => dayOf(at(day));
+
+List<ResolvedDay> resolve(
+  List<LungEvent> events, {
+  Map<int, double> pm = const {},
+  DateTime? bornAt,
+}) => resolveDays(
+  bornAt: bornAt ?? born,
+  now: now,
+  events: events,
+  pm25ByDay: {for (final e in pm.entries) d(e.key): e.value},
+);
+
+HabitsChanged smoker(double perDay) =>
+    HabitsChanged(at(0, 0), d(0), baseline: perDay);
+
+void main() {
+  test('logged cigarettes count; days without a log use the baseline', () {
+    final days = resolve([
+      smoker(5),
+      Smoked(at(1), d(1)),
+      Smoked(at(1, 12), d(1)),
+    ]);
+    expect(days.take(3).map((x) => x.cigarettes), [5, 2, 5]);
+    expect(days.take(3).map((x) => x.logged), [null, 2, null]);
+  });
+
+  test('a daily total replaces earlier taps and later taps add to it', () {
+    final days = resolve([
+      smoker(5),
+      Smoked(at(0, 9), d(0)),
+      SmokeTotal(at(0, 12), d(0), 7),
+      Smoked(at(0, 20), d(0)),
+    ]);
+    expect(days.first.logged, 8);
+  });
+
+  test('a smoke-free confirmation counts as zero, not as the baseline', () {
+    final days = resolve([smoker(5), SmokeTotal(at(1, 21), d(1), 0)]);
+    expect(days[1].cigarettes, 0);
+    expect(days[1].logged, 0);
+  });
+
+  test('a catch-up answer replaces the baseline but not real logs', () {
+    final days = resolve([
+      smoker(5),
+      Smoked(at(1), d(1)),
+      CatchUp(at(3), d(3), from: d(0), to: d(1), perDay: 12),
+    ]);
+    expect(days.take(3).map((x) => x.cigarettes), [12, 1, 5]);
+  });
+
+  test('new habits apply from their own day onward', () {
+    final days = resolve([smoker(5), HabitsChanged(at(1), d(1), baseline: 2)]);
+    expect(days.take(3).map((x) => x.cigarettes), [5, 2, 2]);
+  });
+
+  test('habits set before this lung was born still apply', () {
+    final days = resolve([
+      HabitsChanged(at(-30), d(-30), baseline: 4),
+      Smoked(at(-30), d(-30)),
+    ]);
+    expect(days.take(3).map((x) => x.cigarettes), [4, 4, 4]);
+  });
+
+  group('air', () {
+    test('adds one cigarette-equivalent per 22 µg/m³ for a typical day', () {
+      final days = resolve([smoker(5)], pm: {0: 22, 1: 125.4});
+      expect(days[0].airDose, closeTo(1, 1e-9));
+      expect(days[1].dose, closeTo(10.7, 0.01));
+    });
+
+    test('an N95 cuts a typical day by 13% and a purifier by 39%', () {
+      final days = resolve(
+        [
+          N95Worn(at(0), d(0), true),
+          HabitsChanged(at(1), d(1), purifier: true),
+        ],
+        pm: {0: 22, 1: 22},
+      );
+      expect(days[0].airDose, closeTo(0.87, 0.005));
+      expect(days[1].airDose, closeTo(0.61, 0.005));
+      expect(days[0].n95, isTrue);
+      expect(days[1].n95, isFalse);
+    });
+
+    test('an N95 can be un-logged', () {
+      final days = resolve(
+        [N95Worn(at(0, 9), d(0), true), N95Worn(at(0, 10), d(0), false)],
+        pm: {0: 22},
+      );
+      expect(days[0].airDose, closeTo(1, 1e-9));
+    });
+
+    test('more hours outside means a higher dose', () {
+      final days = resolve(
+        [HabitsChanged(at(0), d(0), hoursOutside: 24)],
+        pm: {0: 22},
+      );
+      // Fully outdoors: 1 / 0.5625 of the typical person's dose.
+      expect(days[0].airDose, closeTo(1.78, 0.005));
+    });
+
+    test('missing days reuse the last known value and say so', () {
+      final days = resolve([], pm: {-1: 44, 1: 22});
+      expect(days.map((x) => x.pm25), [44, 22, 22, 22]);
+      expect(days.map((x) => x.airEstimated), [true, false, true, true]);
+    });
+  });
+
+  group('part days', () {
+    test('today has only the sim days that have passed by now', () {
+      final days = resolve([]);
+      expect(days.map((x) => x.input.steps), [10, 10, 10, 5]);
+    });
+
+    test('the birth day starts at the hour of birth', () {
+      final days = resolve([], bornAt: DateTime(2026, 3, 1, 18));
+      expect(days.first.input.steps, 3); // 18:00 is 7.5 steps in
+    });
+
+    test('a lung born moments ago has not aged', () {
+      final days = resolve([], bornAt: now);
+      expect(days.single.input.steps, 0);
+    });
+
+    test(
+      'today builds up the baseline by the hour until something is logged',
+      () {
+        expect(resolve([smoker(6)]).last.cigarettes, 3);
+        expect(resolve([smoker(6), Smoked(at(3), d(3))]).last.cigarettes, 1);
+      },
+    );
+  });
+}

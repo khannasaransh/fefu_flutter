@@ -1,0 +1,501 @@
+import 'package:airapp_flutter/data/app_store.dart';
+import 'package:airapp_flutter/data/database.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lung_model/lung_model.dart';
+
+import '../fakes.dart';
+
+class FakeCloud implements RecordCloud {
+  final rows = <String, RecordRow>{};
+  bool offline = false;
+
+  @override
+  Future<void> push(List<RecordRow> records) async {
+    if (offline) throw Exception('offline');
+    for (final r in records) {
+      rows.putIfAbsent(r.id, () => r);
+    }
+  }
+
+  @override
+  Future<List<RecordRow>> pull() async {
+    if (offline) throw Exception('offline');
+    return rows.values.toList();
+  }
+}
+
+void main() {
+  late FakeAir air;
+  late AppDatabase db;
+  late DateTime now;
+
+  AppStore open() => AppStore(db: db, clock: () => now, air: air);
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    now = DateTime(2026, 3, 1);
+    air = FakeAir();
+  });
+  tearDown(() => db.close());
+
+  Future<AppStore> onboarded({double baseline = 5}) async {
+    final store = open();
+    await store.completeOnboarding(
+      lungName: 'Puff',
+      age: 30,
+      baseline: baseline,
+      place: delhi,
+    );
+    return store;
+  }
+
+  test('a new install starts at onboarding', () async {
+    expect((await open().load()).phase, AppPhase.onboarding);
+  });
+
+  test('onboarding brings a healthy, named lung to life', () async {
+    final s = await (await onboarded()).load();
+    expect(s.phase, AppPhase.alive);
+    expect(s.lung!.name, 'Puff');
+    expect(s.lung!.state.health, 100);
+    expect(s.lung!.state.lungAge, 30);
+    expect(s.place, delhi);
+    expect(s.habits.baseline, 5);
+  });
+
+  group('logging', () {
+    test('taps are counted, and undo takes one back', () async {
+      final store = await onboarded();
+      now = DateTime(2026, 3, 1, 12);
+      await store.logCigarette();
+      await store.logCigarette();
+      expect((await store.load()).lung!.today.logged, 2);
+      await store.undoCigarette();
+      expect((await store.load()).lung!.today.logged, 1);
+    });
+
+    test('undoing the only tap is not a smoke-free day', () async {
+      final store = await onboarded();
+      await store.logCigarette();
+      await store.undoCigarette();
+      expect((await store.load()).lung!.today.logged, isNull);
+    });
+
+    test('undo with nothing logged does nothing', () async {
+      final store = await onboarded();
+      await store.undoCigarette();
+      expect((await store.load()).lung!.today.logged, isNull);
+    });
+
+    test('undo keeps every earlier record', () async {
+      final store = await onboarded();
+      await store.logCigarette();
+      final before = await db.select(db.records).get();
+      await store.undoCigarette();
+      final after = await db.select(db.records).get();
+      expect(after, containsAll(before));
+      expect(after.length, before.length + 1);
+    });
+
+    test('a daily total can be set directly', () async {
+      final store = await onboarded();
+      await store.setTodayTotal(9);
+      expect((await store.load()).lung!.today.logged, 9);
+    });
+
+    test('everything survives a restart', () async {
+      final store = await onboarded();
+      await store.logCigarette();
+      await store.setN95(true);
+      await store.updateHabits(baseline: 3, hoursOutside: 6, purifier: true);
+      final s = await open().load();
+      expect(s.lung!.today.logged, 1);
+      expect(s.lung!.today.n95, isTrue);
+      expect(s.habits.baseline, 3);
+      expect(s.habits.hoursOutside, 6);
+      expect(s.habits.purifier, isTrue);
+    });
+  });
+
+  group('evening smoke-free check', () {
+    test('is asked from 18:00 when a smoker has logged nothing', () async {
+      final store = await onboarded();
+      now = DateTime(2026, 3, 1, 17, 59);
+      expect((await store.load()).askSmokeFree, isFalse);
+      now = DateTime(2026, 3, 1, 18);
+      expect((await store.load()).askSmokeFree, isTrue);
+      await store.confirmSmokeFree();
+      final s = await store.load();
+      expect(s.askSmokeFree, isFalse);
+      expect(s.lung!.today.cigarettes, 0);
+    });
+
+    test('is never asked of non-smokers', () async {
+      final store = await onboarded(baseline: 0);
+      now = DateTime(2026, 3, 1, 20);
+      expect((await store.load()).askSmokeFree, isFalse);
+    });
+  });
+
+  group('air quality', () {
+    test('is fetched for where the user is and feeds the lung', () async {
+      final store = await onboarded(baseline: 0);
+      expect((await store.load()).lung!.today.airEstimated, isTrue);
+      await store.refreshAir();
+      final today = (await store.load()).lung!.today;
+      expect(today.airEstimated, isFalse);
+      expect(today.airDose, closeTo(1, 1e-9));
+    });
+
+    test('is backfilled for days the app was closed', () async {
+      final store = await onboarded(baseline: 0);
+      await store.refreshAir();
+      now = DateTime(2026, 3, 11);
+      air.levels = {delhi.cell: 44};
+      await store.refreshAir();
+      final days = (await store.load()).lung!.days;
+      expect(days.any((d) => d.airEstimated), isFalse);
+      expect(days[5].airDose, closeTo(2, 1e-9));
+    });
+
+    test('follows the user from one city to the next', () async {
+      air.levels[goa.cell] = 220;
+      final store = await onboarded(baseline: 0);
+      now = DateTime(2026, 3, 3);
+      await store.setPlace(goa);
+      now = DateTime(2026, 3, 4, 12);
+      await store.refreshAir();
+      final s = await store.load();
+      expect(s.place, goa);
+      expect(s.lung!.days.map((d) => d.pm25.round()), [22, 22, 220, 220]);
+    });
+
+    test('is not fetched again within three hours', () async {
+      final store = await onboarded();
+      await store.refreshAir();
+      now = now.add(const Duration(hours: 2));
+      await store.refreshAir();
+      expect(air.calls, hasLength(1));
+      now = now.add(const Duration(hours: 2));
+      await store.refreshAir();
+      expect(air.calls, hasLength(2));
+    });
+
+    test('being offline keeps the app working and is retried', () async {
+      air.offline = true;
+      final store = await onboarded();
+      expect(await store.refreshAir(), isFalse);
+      expect((await store.load()).phase, AppPhase.alive);
+      air.offline = false;
+      expect(await store.refreshAir(), isTrue);
+      expect((await store.load()).lung!.today.airEstimated, isFalse);
+    });
+  });
+
+  group('coming back after an absence', () {
+    test('of 3 days asks one question, whose answer fills the gap', () async {
+      final store = await onboarded();
+      await store.load();
+      now = DateTime(2026, 3, 6, 9);
+      expect((await store.load()).phase, AppPhase.catchUp);
+      expect((await open().load()).phase, AppPhase.catchUp);
+      await store.answerCatchUp(12);
+      final s = await store.load();
+      expect(s.phase, AppPhase.alive);
+      expect(s.lung!.days.take(5).map((d) => d.cigarettes), [
+        5,
+        12,
+        12,
+        12,
+        12,
+      ]);
+    });
+
+    test('of 2 days asks nothing', () async {
+      final store = await onboarded();
+      await store.load();
+      now = DateTime(2026, 3, 3, 9);
+      expect((await store.load()).phase, AppPhase.alive);
+    });
+
+    test('asks non-smokers nothing', () async {
+      final store = await onboarded(baseline: 0);
+      await store.load();
+      now = DateTime(2026, 3, 20);
+      expect((await store.load()).phase, AppPhase.alive);
+    });
+  });
+
+  group('death', () {
+    /// 60 a day in clean air kills every lung within 90 days (model spec).
+    Future<AppStore> neglected() async {
+      air.levels = {delhi.cell: 0};
+      final store = await onboarded(baseline: 60);
+      await store.load();
+      now = DateTime(2026, 5, 29, 9);
+      return store;
+    }
+
+    test('waits for the catch-up answer', () async {
+      final store = await neglected();
+      await store.refreshAir();
+      expect((await store.load()).phase, AppPhase.catchUp);
+      await store.answerCatchUp(0);
+      expect((await store.load()).phase, AppPhase.alive);
+    });
+
+    test('is not final while air data is missing', () async {
+      final store = await neglected();
+      await store.answerCatchUp(60);
+      final waiting = await store.load();
+      expect(waiting.phase, AppPhase.alive);
+      expect(waiting.lung!.state.isCritical, isTrue);
+      await store.refreshAir();
+      expect((await store.load()).phase, AppPhase.dead);
+    });
+
+    test('puts the lung on the memorial wall for good', () async {
+      final store = await neglected();
+      await store.refreshAir();
+      await store.answerCatchUp(60);
+      final s = await store.load();
+      expect(s.phase, AppPhase.dead);
+      final m = s.memorials.single;
+      expect(m.name, 'Puff');
+      expect(m.cause, DeathCause.crisis);
+      expect(m.bornDay, dayOf(DateTime(2026, 3, 1)));
+      expect(m.diedDay, inExclusiveRange(m.bornDay, dayOf(now)));
+      expect(m.age, inExclusiveRange(30, 33));
+      expect(m.averageDose, closeTo(60, 1));
+      // Loading again, or on another day, must not add a second death.
+      now = DateTime(2026, 5, 30);
+      final again = await open().load();
+      expect(again.memorials, hasLength(1));
+      expect(again.memorials.single.diedDay, m.diedDay);
+    });
+
+    test('is followed by a healthy new lung at the current real age', () async {
+      final store = await neglected();
+      await store.refreshAir();
+      await store.answerCatchUp(60);
+      await store.load();
+      now = DateTime(2027, 3, 1);
+      await store.startNewLung('Second Wind');
+      final s = await store.load();
+      expect(s.phase, AppPhase.alive);
+      expect(s.lung!.name, 'Second Wind');
+      expect(s.lung!.state.health, 100);
+      expect(s.lung!.state.lungAge, closeTo(31, 0.01));
+      expect(s.habits.baseline, 60);
+      expect(s.place, delhi);
+      expect(s.memorials, hasLength(1));
+    });
+  });
+
+  group('cloud backup', () {
+    test('restores the same lung on an empty device', () async {
+      final cloud = FakeCloud();
+      final store = await onboarded();
+      await store.logCigarette();
+      expect(await store.sync(cloud), isTrue);
+
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      final restored = AppStore(db: other, clock: () => now, air: air);
+      await restored.sync(cloud);
+      final s = await restored.load();
+      expect(s.lung!.id, (await store.load()).lung!.id);
+      expect(s.lung!.today.logged, 1);
+    });
+
+    test('syncing twice changes nothing', () async {
+      final cloud = FakeCloud();
+      final store = await onboarded();
+      await store.logCigarette();
+      await store.sync(cloud);
+      final count = cloud.rows.length;
+      await store.sync(cloud);
+      expect(cloud.rows, hasLength(count));
+      expect((await store.load()).lung!.today.logged, 1);
+    });
+
+    test('offline changes are sent on the next sync', () async {
+      final cloud = FakeCloud()..offline = true;
+      final store = await onboarded();
+      expect(await store.sync(cloud), isFalse);
+      cloud.offline = false;
+      expect(await store.sync(cloud), isTrue);
+      expect(cloud.rows, isNotEmpty);
+    });
+  });
+
+  group('preferences', () {
+    test('the AQI scale follows the place until the user picks one', () async {
+      final store = await onboarded();
+      expect((await store.load()).aqiScale, AqiScale.india);
+      await store.updatePrefs(aqiScale: AqiScale.us);
+      expect((await store.load()).aqiScale, AqiScale.us);
+      await store.updatePrefs(eveningCheck: false);
+      expect((await store.load()).aqiScale, AqiScale.us);
+      await store.updatePrefs(autoAqiScale: true);
+      expect((await store.load()).aqiScale, AqiScale.india);
+    });
+  });
+
+  group('evening reminders', () {
+    List<DateTime> evenings(int from, int count) => [
+      for (var i = 0; i < count; i++) DateTime(2026, 3, from + i, 20),
+    ];
+
+    test('cover the next week and skip a day already answered', () async {
+      final store = await onboarded();
+      now = DateTime(2026, 3, 1, 9);
+      expect((await store.load()).reminders, evenings(1, 7));
+      await store.logCigarette();
+      expect((await store.load()).reminders, evenings(2, 6));
+    });
+
+    test('stop when switched off, and never go to non-smokers', () async {
+      final store = await onboarded();
+      await store.updatePrefs(eveningCheck: false);
+      expect((await store.load()).reminders, isEmpty);
+      await store.updatePrefs(eveningCheck: true);
+      await store.updateHabits(baseline: 0);
+      expect((await store.load()).reminders, isEmpty);
+    });
+  });
+
+  group('the plan', () {
+    Future<LungPlan> plan(AppStore store) async => (await store.load()).plan!;
+
+    test('shows a smoker what quitting would do', () async {
+      air.levels = {delhi.cell: 0};
+      final store = await onboarded();
+      await store.refreshAir();
+      final p = await plan(store);
+      expect(p.smoked, 5);
+      expect(p.asNow.health.last, closeTo(77, 1)); // From docs/lung-model.md.
+      final quit = p.options.first;
+      expect(quit.action, PlanAction.quit);
+      expect(quit.healthGain, closeTo(23, 1));
+      expect(quit.yearsGain, closeTo(80 - 76.8, 0.2));
+    });
+
+    test('ranks what helps a non-smoker in dirty air', () async {
+      air.levels = {delhi.cell: 125.4};
+      final store = await onboarded(baseline: 0);
+      await store.refreshAir();
+      final p = await plan(store);
+      expect(p.air, closeTo(5.7, 0.05));
+      expect(p.asNow.health.last, closeTo(74, 1));
+      expect(
+        [for (final o in p.options) o.action],
+        [PlanAction.purifier, PlanAction.mask],
+      );
+    });
+
+    test('has nothing to suggest when all is well', () async {
+      air.levels = {delhi.cell: 5};
+      final store = await onboarded(baseline: 0);
+      await store.refreshAir();
+      expect((await plan(store)).options, isEmpty);
+    });
+
+    test('cutting down lowers the daily limit week by week to zero', () async {
+      final store = await onboarded(baseline: 10);
+      await store.planSmoking(PlanAction.cutDown);
+      final limits = <int?>[];
+      for (final day in [1, 7, 8, 15, 22, 29, 40]) {
+        now = DateTime(2026, 3, day, 9);
+        await store.setTodayTotal(0); // Being here keeps it from being away.
+        limits.add((await plan(store)).limitToday);
+      }
+      expect(limits, [8, 8, 6, 4, 2, 0, 0]);
+    });
+
+    test('quitting sets the limit to zero, and can be called off', () async {
+      final store = await onboarded(baseline: 10);
+      expect((await plan(store)).limitToday, isNull);
+      await store.planSmoking(PlanAction.quit);
+      expect((await plan(store)).goal, PlanAction.quit);
+      expect((await plan(store)).limitToday, 0);
+      await store.planSmoking(null);
+      expect((await plan(store)).goal, isNull);
+      expect((await plan(store)).limitToday, isNull);
+    });
+
+    test('compares with the old habit, even after it is gone', () async {
+      air.levels = {delhi.cell: 0};
+      final store = await onboarded();
+      await store.planSmoking(PlanAction.quit);
+      for (var day = 1; day <= 10; day++) {
+        now = DateTime(2026, 3, day, 22);
+        await store.setTodayTotal(0);
+        await store.load();
+      }
+      final p = await plan(store);
+      expect(p.asNow.health.last, closeTo(77, 1));
+      expect(p.withPlan!.health.last, closeTo(100, 0.5));
+      expect(p.smokeFreeDays, 10);
+    });
+
+    test('counts the days that kept to the limit', () async {
+      final store = await onboarded(baseline: 10);
+      await store.planSmoking(PlanAction.cutDown);
+      for (final (i, count) in [8, 9, 3].indexed) {
+        now = DateTime(2026, 3, 1 + i, 22);
+        await store.setTodayTotal(count);
+        await store.load();
+      }
+      now = DateTime(2026, 3, 5, 9); // Nothing logged on the 4th.
+      final p = await plan(store);
+      expect(p.keptDays, 2);
+      expect(p.loggedDays, 3);
+    });
+
+    test('lists what is left to do today', () async {
+      air.levels = {delhi.cell: 125.4};
+      final store = await onboarded(baseline: 10);
+      await store.planSmoking(PlanAction.cutDown);
+      await store.planAlso(PlanAction.mask, true);
+      await store.planAlso(PlanAction.purifier, true);
+      Future<Map<PlanAction, PlanStepState>> today() async => {
+        for (final s in (await plan(store)).today) s.action: s.state,
+      };
+      expect(await today(), {
+        PlanAction.cutDown: PlanStepState.open,
+        PlanAction.mask: PlanStepState.open,
+        PlanAction.purifier: PlanStepState.open,
+      });
+      await store.setN95(true);
+      await store.updateHabits(purifier: true);
+      await store.setTodayTotal(9);
+      expect(await today(), {
+        PlanAction.cutDown: PlanStepState.missed,
+        PlanAction.mask: PlanStepState.done,
+        PlanAction.purifier: PlanStepState.done,
+      });
+      await store.planAlso(PlanAction.mask, false);
+      expect((await today()).keys, isNot(contains(PlanAction.mask)));
+    });
+
+    test('finds the cleanest hours left today', () async {
+      final store = await onboarded();
+      now = DateTime(2026, 3, 1, 9);
+      // Clean from 14:00 to 17:00, and even cleaner at night.
+      air.shape = (h) {
+        final local = DateTime.fromMillisecondsSinceEpoch(h * 3600000).hour;
+        return switch (local) {
+          14 || 15 || 16 => 0.4,
+          < 6 || > 21 => 0.1,
+          _ => 1.5,
+        };
+      };
+      await store.refreshAir();
+      expect((await plan(store)).cleanestHour, 14);
+      now = DateTime(2026, 3, 1, 18);
+      expect((await plan(store)).cleanestHour, isNull); // All the same by now.
+    });
+  });
+}
