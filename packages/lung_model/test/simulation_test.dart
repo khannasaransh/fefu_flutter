@@ -233,6 +233,23 @@ void main() {
     expect(after(5).health, inExclusiveRange(after(10).health, 100));
   });
 
+  test('without infections, only the dose decides', () {
+    List<LungState> run(String id) => simulate(
+      lungId: id,
+      startAge: 30,
+      days: List.filled(90, const DayInput(dose: 60)),
+      infections: false,
+    );
+    final s = run('one');
+    // 100, less 60 that settles at this dose and 4.2 of scarring. With
+    // infections, no lung lives through this.
+    expect(s, hasLength(90));
+    expect(s.last.death, isNull);
+    expect(s.last.health, closeTo(35.8, 0.1));
+    expect(s.any((d) => d.infectionStarted), isFalse);
+    expect(run('two').last.health, s.last.health);
+  });
+
   test('refuses a model version it does not know', () {
     expect(
       () => simulate(

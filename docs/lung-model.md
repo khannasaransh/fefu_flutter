@@ -145,6 +145,7 @@ Simulated with 60 runs per row, using a constant dose and a 30-year-old user. He
 - Pure Dart in `packages/lung_model`. The same inputs always give the same output.
 - Today's result is provisional until the local day ends.
 - **Each lung keeps the model version it was born with.** Otherwise a formula change could kill or revive a lung after the fact.
+- The [comparison](adr/0032-comparison.md) runs the model without infections. The living lung always has them.
 - A recorded death is final, even if older records arrive later.
 - Tests reproduce the tables above, within a small tolerance for the infection rows.
 

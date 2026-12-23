@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_state.dart';
@@ -65,6 +66,18 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             'Today is not over yet.',
           ),
           const SizedBox(height: 20),
+          Card(
+            child: Builder(
+              builder: (context) => ListTile(
+                leading: const Icon(Icons.compare_arrows),
+                title: const Text('What if?'),
+                subtitle: Text('${lung.name} with fewer or more cigarettes'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/compare', extra: openFrom(context)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           if (_table)
             Card(
               child: Padding(
@@ -210,7 +223,7 @@ class Legend extends StatelessWidget {
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
-            Text(label),
+            Flexible(child: Text(label)),
           ],
         ),
     ],
@@ -256,6 +269,12 @@ FlTitlesData _titles(BuildContext context, List<_Day> days, double step) {
           final shown = v == i && i >= 0 && i < days.length && i % every == 0;
           return SideTitleWidget(
             meta: meta,
+            // The last date would be cut off at the edge.
+            fitInside: SideTitleFitInsideData.fromTitleMeta(
+              meta,
+              distanceFromEdge: 0,
+              enabled: i == days.length - 1,
+            ),
             child: Text(shown ? shortDate(days[i].day) : '', style: style),
           );
         },

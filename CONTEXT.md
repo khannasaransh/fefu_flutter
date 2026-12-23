@@ -38,6 +38,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
 | **Daily limit** | The most cigarettes for a day under the smoking goal. |
+| **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, beside the days as they were. No infections, and today is left out. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
 | **Primary device** | The phone. Only it contributes location samples. |
 | **Grid cell** | A coarse map square. Air quality is fetched and cached per cell by a Supabase server function. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) |
 
@@ -64,7 +65,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
 - **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
 - **Plan:** actions ranked by what the lung model says they would do for this user. ([ADR-0026](docs/adr/0026-personal-plan.md))
-- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md))
+- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer and the comparison. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
 - **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
 

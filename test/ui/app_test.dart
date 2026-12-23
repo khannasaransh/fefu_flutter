@@ -1037,6 +1037,146 @@ void main() {
     });
   });
 
+  group('the comparison', () {
+    /// Lives ten days at [perDay] and opens the comparison on the 11th.
+    Future<void> compare(WidgetTester tester, {required int perDay}) async {
+      await live(baseline: perDay.toDouble());
+      for (var day = 1; day <= 10; day++) {
+        now = DateTime(2026, 3, day, 21);
+        await store.setTodayTotal(perDay);
+        await store.refreshAir();
+      }
+      now = DateTime(2026, 3, 11, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+    }
+
+    Finder lungs() => find.byType(LungCharacter);
+    List<double> health(WidgetTester tester) => [
+      for (final l in tester.widgetList<LungCharacter>(lungs())) l.health,
+    ];
+
+    testWidgets('shows a smoker their lung beside one that never smoked', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 0};
+      await store.updatePrefs(look: CharacterLook.sprout);
+      await compare(tester, perDay: 10);
+      expect(lungs(), findsNWidgets(2));
+      for (final l in tester.widgetList<LungCharacter>(lungs())) {
+        expect(l.look, CharacterLook.sprout);
+      }
+      final [real, other] = health(tester);
+      expect(other, 100);
+      expect(real, lessThan(75));
+      expect(find.text('80.0 years'), findsOneWidget);
+      expect(
+        find.text(
+          'Without cigarettes, Puff’s health would be '
+          '${100 - real.round()} points higher and its lifespan '
+          '6.1 years longer.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('not medical advice'), findsOneWidget);
+      expect(find.textContaining('can differ'), findsOneWidget);
+    });
+
+    testWidgets('changes with the amount, and adds no records', (tester) async {
+      await compare(tester, perDay: 2);
+      final records = (await db.select(db.records).get()).length;
+      await tester.tap(find.byTooltip('One more a day'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('One more a day'));
+      await tester.pumpAndSettle();
+      final [real, same] = health(tester);
+      expect(same, real);
+      expect(find.textContaining('about the same'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Type an amount'));
+      await tester.pumpAndSettle();
+      await type(tester, '20');
+      await tap(tester, 'Save');
+      expect(health(tester).last, lessThan(real - 20));
+      expect(find.textContaining('points lower'), findsOneWidget);
+      expect(find.textContaining('years shorter'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Memorial wall'), findsOneWidget);
+      expect(await db.select(db.records).get(), hasLength(records));
+      expect((await store.load()).lung!.today.logged, isNull);
+    });
+
+    testWidgets('lets someone who does not smoke ask too', (tester) async {
+      await compare(tester, perDay: 0);
+      expect(find.textContaining('With 5 a day'), findsWidgets);
+      expect(find.textContaining('points lower'), findsOneWidget);
+    });
+
+    testWidgets('asks to come back when the lung was born today', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      expect(find.text('Come back tomorrow'), findsOneWidget);
+      expect(lungs(), findsNothing);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Memorial wall'), findsOneWidget);
+    });
+
+    testWidgets('says calmly when the other lung would have died', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 0};
+      await store.completeOnboarding(
+        lungName: 'Puff',
+        age: 79,
+        baseline: 0,
+        place: delhi,
+      );
+      now = DateTime(2027, 1, 10, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      await tester.tap(find.byTooltip('Type an amount'));
+      await tester.pumpAndSettle();
+      await type(tester, '60');
+      await tap(tester, 'Save');
+      expect(
+        find.text(
+          'With 60 a day, Puff would have died on 24 Dec 2026, at the age of '
+          '87.2.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final (size, words) in const [
+      (Size(320, 568), 1.0),
+      (Size(320, 568), 2.0),
+      (Size(851, 393), 1.0),
+      (Size(1200, 800), 1.0),
+    ]) {
+      testWidgets('fits in $size with text at $words', (tester) async {
+        await compare(tester, perDay: 5);
+        tester.platformDispatcher.textScaleFactorTestValue = words;
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final [real, other] = [
+          for (final e in lungs().evaluate())
+            tester.getRect(find.byWidget(e.widget)),
+        ];
+        expect(real.top, other.top);
+        expect(real.right, lessThan(other.left));
+      });
+    }
+  });
+
   group('look', () {
     testWidgets('is chosen on its own screen and kept', (tester) async {
       await live();

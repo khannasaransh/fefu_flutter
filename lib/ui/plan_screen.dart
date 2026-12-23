@@ -1,13 +1,13 @@
 import 'dart:math';
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import 'health_chart.dart';
 import 'theme.dart';
-import 'trends_screen.dart' show ChartCard, labelSpace, seriesColours;
+import 'trends_screen.dart' show ChartCard, seriesColours;
 import 'words.dart';
 
 /// What would help this lung most, and what was agreed for today (ADR-0026).
@@ -406,91 +406,22 @@ class _ForecastChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), scheme = theme.colorScheme;
     final colours = seriesColours(context);
     final lines = [
-      ('With your plan', then.health, colours.air),
-      ('If nothing changes', now.health, colours.smoked),
+      HealthLine('With your plan', then.health, colours.air),
+      HealthLine('If nothing changes', now.health, colours.smoked),
     ];
-    Widget label(double v, TitleMeta meta) => SideTitleWidget(
-      meta: meta,
-      child: Text(
-        '${v.round()}',
-        style: theme.textTheme.bodySmall,
-        softWrap: false,
-      ),
-    );
     return ChartCard(
       title: 'Health ${then.health.last.round()} of 100 with your plan',
       note: '${now.health.last.round()} if nothing changes',
-      legend: [for (final l in lines) (l.$1, l.$3)],
+      legend: [for (final l in lines) (l.name, l.colour)],
       height: 170,
-      chart: LineChart(
-        LineChartData(
-          minY: 0,
-          maxY: 100,
-          minX: 0,
-          maxX: planDays.toDouble(),
-          borderData: FlBorderData(show: false),
-          gridData: FlGridData(
-            drawVerticalLine: false,
-            horizontalInterval: 25,
-            getDrawingHorizontalLine: (_) =>
-                FlLine(color: scheme.outlineVariant, strokeWidth: 1),
-          ),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: labelSpace(context, 36),
-                interval: 25,
-                getTitlesWidget: label,
-              ),
-            ),
-            bottomTitles: AxisTitles(
-              axisNameSize: labelSpace(context, 16),
-              axisNameWidget: Text(
-                'Days from now',
-                style: theme.textTheme.bodySmall,
-              ),
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: labelSpace(context, 26),
-                interval: 10,
-                getTitlesWidget: label,
-              ),
-            ),
-          ),
-          lineTouchData: LineTouchData(
-            touchTooltipData: LineTouchTooltipData(
-              fitInsideHorizontally: true,
-              fitInsideVertically: true,
-              getTooltipColor: (_) => scheme.inverseSurface,
-              getTooltipItems: (spots) => [
-                for (final s in spots)
-                  LineTooltipItem(
-                    '${lines[s.barIndex].$1}: ${s.y.round()}',
-                    TextStyle(color: scheme.onInverseSurface),
-                  ),
-              ],
-            ),
-          ),
-          lineBarsData: [
-            for (final (_, health, colour) in lines)
-              LineChartBarData(
-                spots: [
-                  for (final (i, h) in health.indexed) FlSpot(i.toDouble(), h),
-                ],
-                color: colour,
-                barWidth: 2,
-                dotData: FlDotData(
-                  checkToShowDot: (spot, _) => spot.x == planDays,
-                ),
-              ),
-          ],
-        ),
+      chart: HealthChart(
+        lines: lines,
+        days: planDays,
+        every: 10,
+        dayName: (day) => '$day',
+        axisName: 'Days from now',
       ),
     );
   }

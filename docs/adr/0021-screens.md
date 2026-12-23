@@ -1,6 +1,6 @@
 # ADR-0021: Three main screens
 
-**Status:** Accepted · 2026-12-22 · A Plan screen was added in ADR-0026 · The home screen and phone tabs were changed in ADR-0028
+**Status:** Accepted · 2026-12-22 · A Plan screen was added in ADR-0026 · The home screen and phone tabs were changed in ADR-0028 · A comparison screen was added in ADR-0032
 
 ## Decision
 - **Lung** (home): avatar, today's cigarette-equivalents, metrics, log-cigarette button, N95 toggle.

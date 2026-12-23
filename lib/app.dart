@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'app_controller.dart';
 import 'data/app_state.dart';
 import 'ui/catch_up_screen.dart';
+import 'ui/compare_screen.dart';
 import 'ui/explore_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/looks_screen.dart';
@@ -82,6 +83,10 @@ class _AppState extends ConsumerState<_App> {
       GoRoute(
         path: '/looks',
         pageBuilder: (_, state) => circlePage(state, const LooksScreen()),
+      ),
+      GoRoute(
+        path: '/compare',
+        pageBuilder: (_, state) => circlePage(state, const CompareScreen()),
       ),
       StatefulShellRoute(
         pageBuilder: (_, state, tabs) => fadePage(state, Shell(tabs: tabs)),

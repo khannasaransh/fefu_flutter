@@ -96,11 +96,15 @@ double _seeded(String lungId, int simDay, String purpose) {
 }
 
 /// Returns the state at the end of each day, stopping at the day of death.
+///
+/// Without [infections] nothing is left to chance, so two lungs differ only by
+/// their doses. The living lung always has them.
 List<LungState> simulate({
   required String lungId,
   required double startAge,
   required List<DayInput> days,
   int modelVersion = currentModelVersion,
+  bool infections = true,
 }) {
   if (modelVersion != currentModelVersion) {
     throw ArgumentError.value(modelVersion, 'modelVersion', 'unknown');
@@ -122,7 +126,8 @@ List<LungState> simulate({
       i += (iTarget - i) * (1 - exp(-1 / 14));
       final weakness = max(0.0, (50 - i) / 50);
       a *= exp(-1 / (14 + 60 * weakness));
-      if (weakness > 0 &&
+      if (infections &&
+          weakness > 0 &&
           step - lastInfection >= _infectionGap &&
           _seeded(lungId, step, 'infection') < 0.06 * weakness) {
         a += 15 + 80 * weakness * _seeded(lungId, step, 'severity');
