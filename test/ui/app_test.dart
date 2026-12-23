@@ -5,7 +5,8 @@ import 'package:airapp_flutter/app.dart';
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
-import 'package:airapp_flutter/ui/mochi_lung.dart';
+import 'package:airapp_flutter/ui/lung_character.dart';
+import 'package:airapp_flutter/ui/open_sky.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -233,6 +234,27 @@ void main() {
       expect(find.text('Where do you breathe?'), findsOneWidget);
     });
 
+    testWidgets('Enter right after the last key answers each question', (
+      tester,
+    ) async {
+      /// Types into whatever has the keyboard, as someone at a computer does,
+      /// and presses Enter before the screen is drawn again.
+      Future<void> answer(String text) async {
+        tester.testTextInput.enterText(text);
+        await done(tester);
+      }
+
+      await open(tester);
+      await tap(tester, 'I understand');
+      await answer('Puff');
+      expect(find.text('How old are you?'), findsOneWidget);
+      await answer('30');
+      expect(find.text('Do you smoke?'), findsOneWidget);
+      await tap(tester, 'Yes');
+      await answer('5');
+      expect(find.text('Where do you breathe?'), findsOneWidget);
+    });
+
     testWidgets('says why location failed, and lets it be tried again', (
       tester,
     ) async {
@@ -264,7 +286,7 @@ void main() {
       await open(tester);
       expect(find.text('Today Puff has breathed'), findsOneWidget);
       expect(find.text('≈ 1 cigarette'), findsOneWidget);
-      expect(find.text('1.0 from the air'), findsOneWidget);
+      expect(find.text('1 from the air'), findsOneWidget);
       expect(find.text('0 smoked'), findsOneWidget);
       expect(find.textContaining('AQI 37'), findsOneWidget); // NAQI at 22 µg/m³
       expect(find.textContaining('Delhi'), findsOneWidget);
@@ -274,12 +296,32 @@ void main() {
       );
     });
 
+    for (final (pm25, dose) in const [
+      (15.4, '0.7'),
+      (0.5, '0'),
+      (22.4, '1'),
+      (57.2, '2.6'),
+      (125.4, '5.7'),
+      (264.0, '12'),
+    ]) {
+      testWidgets('with only air at $pm25 µg/m³, both numbers say $dose', (
+        tester,
+      ) async {
+        air.levels = {delhi.cell: pm25};
+        await live(baseline: 0);
+        await open(tester);
+        final word = dose == '1' ? 'cigarette' : 'cigarettes';
+        expect(find.text('≈ $dose $word'), findsOneWidget);
+        expect(find.text('$dose from the air'), findsOneWidget);
+      });
+    }
+
     testWidgets('shows Mochi, and the 3D lung behind the 3D button', (
       tester,
     ) async {
       await live();
       await open(tester);
-      expect(find.byType(MochiLung), findsOneWidget);
+      expect(find.byType(LungCharacter), findsOneWidget);
       expect(find.byType(Lung3D), findsNothing);
       expect(
         find.bySemanticsLabel(RegExp('Puff: .*health 100')),
@@ -370,6 +412,19 @@ void main() {
       expect(find.textContaining('7 smoked'), findsOneWidget);
     });
 
+    testWidgets('Enter right after the last key saves what was typed', (
+      tester,
+    ) async {
+      await live();
+      await store.setTodayTotal(3);
+      await open(tester);
+      await tester.tap(find.byTooltip('Set today’s total'));
+      await tester.pumpAndSettle();
+      tester.testTextInput.enterText('12');
+      await done(tester);
+      expect((await store.load()).lung!.today.logged, 12);
+    });
+
     testWidgets('wearing an N95 lowers the air dose', (tester) async {
       await live();
       await open(tester);
@@ -387,6 +442,17 @@ void main() {
       await tester.tap(find.byTooltip('What these numbers mean'));
       await tester.pumpAndSettle();
       expect(find.textContaining('ages ten days'), findsOneWidget);
+    });
+
+    testWidgets('no half-cut link shows under the figures', (tester) async {
+      const bar = FakeViewPadding(top: 50, bottom: 34);
+      tester.view.padding = bar;
+      tester.view.viewPadding = bar;
+      await live();
+      await open(tester);
+      expect(find.text('Lifespan').hitTestable(), findsOneWidget);
+      final link = find.text('Trends', skipOffstage: false);
+      expect(tester.getTopLeft(link).dy, greaterThanOrEqualTo(900));
     });
 
     testWidgets('a city is found while its name is typed', (tester) async {
@@ -484,7 +550,7 @@ void main() {
         // Anything that does not fit throws, and fails the test.
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
-        final lung = tester.getSize(find.byType(MochiLung));
+        final lung = tester.getSize(find.byType(LungCharacter));
         expect(lung.height, greaterThanOrEqualTo(150));
         expect(lung.width, greaterThanOrEqualTo(150));
         await tester.ensureVisible(find.text('Hold to log one'));
@@ -507,7 +573,10 @@ void main() {
         tester.getRect(find.text('Hold to log one')).bottom,
         lessThanOrEqualTo(348),
       );
-      expect(tester.getSize(find.byType(MochiLung)).height, greaterThan(150));
+      expect(
+        tester.getSize(find.byType(LungCharacter)).height,
+        greaterThan(150),
+      );
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
       expect(ring.width, ring.height);
     });
@@ -706,6 +775,19 @@ void main() {
     expect((await store.load()).lung!.days[3].cigarettes, 12);
   });
 
+  testWidgets('Enter right after the last key answers for the days away', (
+    tester,
+  ) async {
+    await live();
+    await store.load();
+    now = DateTime(2026, 3, 9, 9);
+    await open(tester);
+    await type(tester, '1');
+    tester.testTextInput.enterText('12');
+    await done(tester);
+    expect((await store.load()).lung!.days[3].cigarettes, 12);
+  });
+
   testWidgets('reopening does not wait for a slow position', (tester) async {
     await live();
     await open(tester);
@@ -782,6 +864,23 @@ void main() {
     expect(find.text('Hold to log one'), findsOneWidget);
   });
 
+  testWidgets('Enter right after the last key names the new lung', (
+    tester,
+  ) async {
+    air.levels = {delhi.cell: 0};
+    await live(baseline: 60);
+    await store.load();
+    now = DateTime(2026, 5, 29, 9);
+    await store.answerCatchUp(60);
+    await open(tester);
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('Second Wind');
+    await done(tester);
+    expect(find.text('Today Second Wind has breathed'), findsOneWidget);
+  });
+
   group('trends and settings', () {
     testWidgets('trends list the days and past lungs', (tester) async {
       air.levels = {delhi.cell: 0};
@@ -801,6 +900,75 @@ void main() {
       expect(find.text('Memorial wall'), findsOneWidget);
       expect(find.textContaining('Puff'), findsOneWidget);
     });
+
+    testWidgets('whole counts have no decimals', (tester) async {
+      await live();
+      await store.setTodayTotal(0);
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(
+        find.text('Today so far: 0 smoked and 1 from the air'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('trends say that today is not over yet', (tester) async {
+      await live();
+      now = DateTime(2026, 3, 2, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.text('Last 2 days. Today is not over yet.'), findsOneWidget);
+      await tap(tester, 'Show as table');
+      expect(find.text('1 Mar'), findsOneWidget);
+      expect(find.text('Today so far'), findsOneWidget);
+      expect(find.text('2 Mar'), findsNothing);
+    });
+
+    for (final (size, last) in const [
+      (Size(320, 568), 'handle'),
+      (Size(400, 900), 'figures'),
+    ]) {
+      testWidgets('the sheet’s $last can be seen above the system’s bar on '
+          '${size.width.round()} by ${size.height.round()}', (tester) async {
+        const bar = FakeViewPadding(top: 24, bottom: 34);
+        tester.view.padding = bar;
+        tester.view.viewPadding = bar;
+        await live();
+        await open(tester);
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final shown = last == 'handle'
+            ? find.byTooltip('More about Puff')
+            : find.text('Estimate, not medical advice');
+        expect(
+          tester.getRect(shown).bottom,
+          lessThanOrEqualTo(size.height - bar.bottom),
+        );
+      });
+    }
+
+    for (final size in const [Size(320, 568), Size(400, 900)]) {
+      testWidgets('the raised sheet leaves no gap for the system’s bar on '
+          '${size.width.round()} by ${size.height.round()}', (tester) async {
+        /// How far the link to Trends is below the sheet's handle.
+        Future<double> depth(FakeViewPadding bar) async {
+          await open(tester);
+          tester.view.physicalSize = size;
+          tester.view.padding = bar;
+          tester.view.viewPadding = bar;
+          await tester.pumpAndSettle();
+          final handle = find.byTooltip('More about Puff');
+          await tester.tap(handle);
+          await tester.pumpAndSettle();
+          return tester.getTopLeft(find.text('Trends')).dy -
+              tester.getBottomLeft(handle).dy;
+        }
+
+        await live();
+        final plain = await depth(FakeViewPadding.zero);
+        expect(await depth(const FakeViewPadding(top: 50, bottom: 34)), plain);
+      });
+    }
 
     testWidgets('chart labels stay whole at the largest text size', (
       tester,
@@ -867,5 +1035,92 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
     });
+  });
+
+  group('look', () {
+    testWidgets('is chosen on its own screen and kept', (tester) async {
+      await live();
+      await open(tester);
+      await tester.tap(find.byTooltip('Change the look'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mochi'), findsOneWidget);
+      await tester.tap(find.byTooltip('Next lung'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sprout'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Coast background'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Use this look');
+
+      final lung = find.byType(LungCharacter);
+      expect(tester.widget<LungCharacter>(lung).look, CharacterLook.sprout);
+      final sky = tester.widget<OpenSky>(find.byType(OpenSky));
+      expect(sky.backdrop, Backdrop.coast);
+
+      final again = await AppStore(db: db, clock: () => now, air: air).load();
+      expect(
+        (again.look, again.backdrop),
+        (CharacterLook.sprout, Backdrop.coast),
+      );
+    });
+
+    testWidgets('does not change when the screen is closed', (tester) async {
+      await live();
+      await open(tester);
+      await tester.tap(find.byTooltip('Change the look'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Next lung'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close without changing'));
+      await tester.pumpAndSettle();
+      final lung = find.byType(LungCharacter);
+      expect(tester.widget<LungCharacter>(lung).look, CharacterLook.mochi);
+    });
+
+    for (final (size, words) in const [
+      (Size(320, 568), 1.0),
+      (Size(320, 568), 2.0),
+      (Size(568, 320), 1.0),
+      (Size(851, 393), 2.0),
+      (Size(1200, 800), 1.0),
+    ]) {
+      testWidgets('fits in $size with text at $words', (tester) async {
+        await live();
+        await open(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = words;
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byTooltip('Change the look'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Change the look'));
+        await tester.pumpAndSettle();
+        await tap(tester, 'Use this look');
+        expect(find.byTooltip('Change the look'), findsOneWidget);
+      });
+    }
+  });
+
+  testWidgets('everything arrives when animations are on', (tester) async {
+    await live();
+    await open(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    Future<void> wait() async {
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await tester.tap(find.byIcon(Icons.checklist));
+    await wait();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.tap(find.text('Lung'));
+    await wait();
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.byTooltip('Change the look'));
+    await wait();
+    await tester.tap(find.text('Use this look'));
+    await wait();
+    expect(find.byTooltip('Change the look').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

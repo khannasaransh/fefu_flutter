@@ -28,17 +28,35 @@ class Shell extends StatelessWidget {
     if (MediaQuery.sizeOf(context).width < 720) {
       return Scaffold(
         resizeToAvoidBottomInset: false,
-        body: tabs,
-        bottomNavigationBar: tabs.currentIndex == 0
-            ? null
-            : NavigationBar(
-                selectedIndex: tabs.currentIndex,
-                onDestinationSelected: tabs.goBranch,
-                destinations: [
-                  for (final t in _tabs)
-                    NavigationDestination(icon: Icon(t.icon), label: t.label),
-                ],
-              ),
+        // Scaffold hides the system's bar from the body, because the tabs cover
+        // it. The lung's screen has no tabs and has to stay clear of it itself.
+        body: Builder(
+          builder: (body) => MediaQuery(
+            data: MediaQuery.of(tabs.currentIndex == 0 ? context : body),
+            child: tabs,
+          ),
+        ),
+        bottomNavigationBar: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (bar, up) => SizeTransition(
+            sizeFactor: up,
+            alignment: Alignment.topCenter,
+            child: bar,
+          ),
+          child: tabs.currentIndex == 0
+              ? const SizedBox(width: double.infinity)
+              : NavigationBar(
+                  selectedIndex: tabs.currentIndex,
+                  onDestinationSelected: tabs.goBranch,
+                  destinations: [
+                    for (final t in _tabs)
+                      NavigationDestination(icon: Icon(t.icon), label: t.label),
+                  ],
+                ),
+        ),
       );
     }
     return Scaffold(

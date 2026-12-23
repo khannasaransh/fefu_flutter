@@ -14,14 +14,17 @@ class CatchUpScreen extends ConsumerStatefulWidget {
 class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
   int? _perDay;
 
+  /// Enter can come before the last key is drawn, so this looks again.
+  void _answer() {
+    if (_perDay case final perDay?) {
+      ref
+          .read(appProvider.notifier)
+          .run((s) => s.answerCatchUp(perDay.toDouble()));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final perDay = _perDay;
-    final answer = perDay == null
-        ? null
-        : () => ref
-              .read(appProvider.notifier)
-              .run((s) => s.answerCatchUp(perDay.toDouble()));
     return Scaffold(
       body: PageBody(
         children: [
@@ -45,10 +48,13 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
             ],
             decoration: const InputDecoration(labelText: 'Cigarettes a day'),
             onChanged: (v) => setState(() => _perDay = int.tryParse(v)),
-            onSubmitted: (_) => answer?.call(),
+            onSubmitted: (_) => _answer(),
           ),
           const SizedBox(height: 24),
-          FilledButton(onPressed: answer, child: const Text('Continue')),
+          FilledButton(
+            onPressed: _perDay == null ? null : _answer,
+            child: const Text('Continue'),
+          ),
         ],
       ),
     );

@@ -139,9 +139,13 @@ class AppStore {
     AqiScale? aqiScale,
     bool autoAqiScale = false,
     bool? eveningCheck,
+    CharacterLook? look,
+    Backdrop? backdrop,
   }) => _add('prefs', {
     if (aqiScale != null || autoAqiScale) 'aqiScale': aqiScale?.name,
     'eveningCheck': ?eveningCheck,
+    'look': ?look?.name,
+    'backdrop': ?backdrop?.name,
   });
 
   Future<void> setPlace(Place place) => _add('place', place.toJson());
@@ -311,6 +315,8 @@ class AppStore {
     final dead = <String>{};
     AqiScale? pickedScale;
     var eveningCheck = true;
+    var look = CharacterLook.mochi;
+    var backdrop = Backdrop.sky;
     var choices = const PlanChoices();
     final events = <LungEvent>[];
     for (final r in rows) {
@@ -367,6 +373,9 @@ class AppStore {
             pickedScale = name == null ? null : AqiScale.values.byName(name);
           }
           eveningCheck = p['eveningCheck'] as bool? ?? eveningCheck;
+          // A newer version, backed up from another phone, may know more looks.
+          look = CharacterLook.values.asNameMap()[p['look']] ?? look;
+          backdrop = Backdrop.values.asNameMap()[p['backdrop']] ?? backdrop;
         case 'plan':
           final newGoal = p.containsKey('goal');
           final goal = p['goal'] as String?;
@@ -451,6 +460,8 @@ class AppStore {
       aqiScale: pickedScale ?? AqiScale.forCountry(place?.country),
       aqiScaleIsAuto: pickedScale == null,
       eveningCheck: eveningCheck,
+      look: look,
+      backdrop: backdrop,
       reminders: [
         if (habits.smokes && eveningCheck)
           for (var i = answered ? 1 : 0; i < 7; i++)

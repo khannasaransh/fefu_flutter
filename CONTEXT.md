@@ -17,7 +17,8 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 |---|---|
 | **Breathkin** | The app. |
 | **Digital Lung** | The user's avatar. Its state is derived entirely from exposure history. |
-| **Mochi** | How the digital lung is drawn on the home screen. Not its name: the user picks that. ([ADR-0029](docs/adr/0029-mochi.md)) |
+| **Look** | Which of six characters the lung is drawn as on the home screen: Mochi (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the user picks that. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-mochi.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
+| **Backdrop** | The land the lung stands in on the home screen: open sky, meadow, mountains, coast, city or aurora. The air in front of it is always today’s PM2.5. ([ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
 | **Daily dose** | Total CE for one real day = cigarettes smoked + CE from air breathed. |
 | **Smoking baseline** | The user's typical cigarettes/day, entered at onboarding. Used for days with no logged data. ([ADR-0003](docs/adr/0003-smoking-input.md)) |

@@ -1,0 +1,14 @@
+# 27: iPhone build and test
+
+**What to build:** Breathkin runs on a real iPhone with real air. This needs a Mac, and an Apple developer account to share test builds.
+
+**Blocked by:** [14: Connect Supabase](14-connect-supabase.md), [18: Confirm the app ID, name and icon](18-confirm-id-name-icon.md)
+
+**Status:** ready-for-human
+
+- [ ] The app builds on a Mac and runs on a real iPhone
+- [ ] Onboarding, location, logging, the 3D lung and evening check-ins work
+- [ ] The permission questions are in plain words, and match what the app does
+- [ ] Swiping back works on every screen
+- [ ] It is possible to share a test build with others
+- [ ] Each problem found has its own ticket

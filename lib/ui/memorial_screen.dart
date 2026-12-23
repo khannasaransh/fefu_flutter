@@ -22,15 +22,17 @@ class MemorialScreen extends ConsumerStatefulWidget {
 class _MemorialScreenState extends ConsumerState<MemorialScreen> {
   var _name = '';
 
+  /// Enter can come before the last key is drawn, so this looks again.
+  void _start() {
+    if (_name.isEmpty) return;
+    ref.read(appProvider.notifier).run((s) => s.startNewLung(_name));
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = ref.watch(appProvider).value?.memorials.firstOrNull;
     if (m == null) return const Scaffold();
     final text = Theme.of(context).textTheme;
-    final start = _name.isEmpty
-        ? null
-        : () =>
-              ref.read(appProvider.notifier).run((s) => s.startNewLung(_name));
     return Scaffold(
       body: PageBody(
         children: [
@@ -69,10 +71,13 @@ class _MemorialScreenState extends ConsumerState<MemorialScreen> {
             maxLength: 20,
             decoration: const InputDecoration(labelText: 'Name it'),
             onChanged: (v) => setState(() => _name = v.trim()),
-            onSubmitted: (_) => start?.call(),
+            onSubmitted: (_) => _start(),
           ),
           const SizedBox(height: 12),
-          FilledButton(onPressed: start, child: const Text('Start again')),
+          FilledButton(
+            onPressed: _name.isEmpty ? null : _start,
+            child: const Text('Start again'),
+          ),
         ],
       ),
     );

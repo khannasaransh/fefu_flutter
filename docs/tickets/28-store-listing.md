@@ -1,0 +1,15 @@
+# 28: Store pictures, texts and forms
+
+**What to build:** Everything both stores ask for is ready and matches the app. The current pictures are from before the look button on Home, and show none of the new features.
+
+**Blocked by:** [01: Four small fixes](01-small-fixes.md), [04: What if I lived in another city?](04-compare-city.md), [09: 30-day milestone and final goal](09-milestone-and-goal.md), [10: Automatic background from your location](10-auto-backdrop.md), [18: Confirm the app ID, name and icon](18-confirm-id-name-icon.md), [25: Privacy policy](25-privacy-policy.md)
+
+**Status:** ready-for-agent
+
+- [ ] The pictures for both stores are made again, and show the comparison and the weekly step
+- [ ] The App Store pictures come from a real iPhone and iPad build, or it is written down why not
+- [ ] The texts describe the new features and make no medical promises
+- [ ] The quitline numbers in the app and the texts are checked at their official sources
+- [ ] Draft answers are ready for the data safety, privacy and health app forms, for the owner to submit
+- [ ] The privacy policy link works
+- [ ] The chosen icon is used everywhere

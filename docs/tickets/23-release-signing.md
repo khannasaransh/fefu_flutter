@@ -1,0 +1,15 @@
+# 23: Sign release builds
+
+**What to build:** A release build for Android is signed with a real key, so that it can be uploaded to Google Play. Today it uses the debug key, which the store does not accept.
+
+**Needs from the owner:** create the key with a password only they know, and keep a safe copy. Losing it makes future updates difficult.
+
+**Blocked by:** [18: Confirm the app ID, name and icon](18-confirm-id-name-icon.md)
+
+**Status:** ready-for-agent
+
+- [ ] The release build is signed with the owner's key and produces a file Google Play accepts
+- [ ] The key and its passwords are not in the repository
+- [ ] Without the key, a release build stops with a clear message instead of using the debug key
+- [ ] Development builds work without the key
+- [ ] The README explains the steps, including where to keep the backup

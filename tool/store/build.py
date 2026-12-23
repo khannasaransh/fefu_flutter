@@ -33,7 +33,7 @@ SHOTS = [
      "Hold the button to log a cigarette. No lectures.",
      ("#cdd8d0", "#86a3a0"), "#142c2b"),
     ("plan", "See what would help most",
-     "Quit, cut down, mask up or filter the air: compared for you.",
+     "Quit, cut down or filter the air: compared for you.",
      ("#9fdcc4", "#e3f6ec"), "#0c3b34"),
     ("trends", "Cut down, and watch it heal",
      "Ten days pass for your lung every real day.",

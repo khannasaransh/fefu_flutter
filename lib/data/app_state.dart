@@ -5,6 +5,12 @@ import 'plan.dart';
 /// What the app has to show first.
 enum AppPhase { onboarding, catchUp, alive, dead }
 
+/// How the lung is drawn. It never changes how the lung lives (ADR-0031).
+enum CharacterLook { mochi, sprout, duo, nova, frost, bumble }
+
+/// What the lung stands in. The air decides its colours (ADR-0031).
+enum Backdrop { sky, meadow, mountains, coast, city, aurora }
+
 /// A lung that has died.
 class Memorial {
   const Memorial({
@@ -133,12 +139,17 @@ class AppSnapshot {
     this.aqiScale = AqiScale.us,
     this.aqiScaleIsAuto = true,
     this.eveningCheck = true,
+    this.look = CharacterLook.mochi,
+    this.backdrop = Backdrop.sky,
     this.reminders = const [],
   });
   final AppPhase phase;
 
   final AqiScale aqiScale;
   final bool aqiScaleIsAuto;
+
+  final CharacterLook look;
+  final Backdrop backdrop;
 
   /// Whether the user wants the evening notification.
   final bool eveningCheck;

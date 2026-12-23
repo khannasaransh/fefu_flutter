@@ -3,16 +3,20 @@ import 'package:lung_model/lung_model.dart';
 /// The name people see. The systems' own files repeat it (docs/adr/0027).
 const appName = 'Breathkin';
 
-/// "≈ 4 cigarettes", rounded to a half below 3 so small doses stay visible.
+/// "≈ 4.2 cigarettes". Rounded like [count], so that a dose reads the same
+/// everywhere.
 String cigarettes(double dose) {
-  final n = dose < 3 ? (dose * 2).round() / 2 : dose.roundToDouble();
-  final text = n == n.roundToDouble() ? '${n.round()}' : n.toStringAsFixed(1);
-  return '≈ $text ${n == 1 ? 'cigarette' : 'cigarettes'}';
+  final n = count(dose);
+  return '≈ $n ${n == '1' ? 'cigarette' : 'cigarettes'}';
 }
 
 /// "0", "2.5" or "12": no decimals that say nothing.
-String count(double n) =>
-    n < 10 && n != n.roundToDouble() ? n.toStringAsFixed(1) : '${n.round()}';
+String count(double n) {
+  final tenths = (n * 10).round();
+  return tenths < 100 && tenths % 10 != 0
+      ? (tenths / 10).toStringAsFixed(1)
+      : '${n.round()}';
+}
 
 String moodLine(String name, Mood mood) => switch (mood) {
   Mood.critical => '$name is critical and needs clean air now.',

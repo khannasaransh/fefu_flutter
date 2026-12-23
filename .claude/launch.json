@@ -12,18 +12,6 @@
         "build/web"
       ],
       "port": 8377
-    },
-    {
-      "name": "designs",
-      "runtimeExecutable": "python",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8378",
-        "--directory",
-        "build/lung-prototype"
-      ],
-      "port": 8378
     }
   ]
 }

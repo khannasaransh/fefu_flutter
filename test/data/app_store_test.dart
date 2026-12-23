@@ -366,6 +366,38 @@ void main() {
     });
   });
 
+  group('the look', () {
+    test('is Mochi in the open sky, until something else is picked', () async {
+      final store = await onboarded();
+      var s = await store.load();
+      expect((s.look, s.backdrop), (CharacterLook.mochi, Backdrop.sky));
+      final before = s.lung!.state.health;
+      await store.updatePrefs(look: CharacterLook.nova);
+      await store.updatePrefs(backdrop: Backdrop.aurora);
+      s = await open().load();
+      expect((s.look, s.backdrop), (CharacterLook.nova, Backdrop.aurora));
+      expect(s.lung!.state.health, before);
+    });
+
+    test('from a newer version is ignored', () async {
+      final store = await onboarded();
+      await store.updatePrefs(look: CharacterLook.duo);
+      await db
+          .into(db.records)
+          .insert(
+            RecordsCompanion.insert(
+              id: 'newer',
+              kind: 'prefs',
+              at: now.millisecondsSinceEpoch + 1,
+              day: dayOf(now),
+              payload: '{"look": "dragon", "backdrop": "moon"}',
+            ),
+          );
+      final s = await store.load();
+      expect((s.look, s.backdrop), (CharacterLook.duo, Backdrop.sky));
+    });
+  });
+
   group('the plan', () {
     Future<LungPlan> plan(AppStore store) async => (await store.load()).plan!;
 

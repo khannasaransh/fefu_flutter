@@ -49,6 +49,16 @@ class _NumberDialogState extends State<_NumberDialog> {
     _text.value = _shown(_value);
   });
 
+  bool get _ready => switch (_value) {
+    final n? => n <= widget.max,
+    null => false,
+  };
+
+  /// Enter can come before the last key is drawn, so this looks again.
+  void _save() {
+    if (_ready) Navigator.pop(context, _value);
+  }
+
   @override
   void dispose() {
     _text.dispose();
@@ -59,9 +69,6 @@ class _NumberDialogState extends State<_NumberDialog> {
   Widget build(BuildContext context) {
     final value = _value;
     final tooHigh = value != null && value > widget.max;
-    final save = value == null || tooHigh
-        ? null
-        : () => Navigator.pop(context, value);
     return AlertDialog(
       title: Text(widget.title),
       content: Row(
@@ -88,7 +95,7 @@ class _NumberDialogState extends State<_NumberDialog> {
                 errorText: tooHigh ? 'At most ${widget.max}' : null,
               ),
               onChanged: (v) => setState(() => _value = int.tryParse(v)),
-              onSubmitted: (_) => save?.call(),
+              onSubmitted: (_) => _save(),
             ),
           ),
           IconButton.filledTonal(
@@ -103,7 +110,10 @@ class _NumberDialogState extends State<_NumberDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: save, child: const Text('Save')),
+        FilledButton(
+          onPressed: _ready ? _save : null,
+          child: const Text('Save'),
+        ),
       ],
     );
   }

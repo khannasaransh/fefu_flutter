@@ -10,7 +10,9 @@ import 'data/app_state.dart';
 import 'ui/catch_up_screen.dart';
 import 'ui/explore_screen.dart';
 import 'ui/home_screen.dart';
+import 'ui/looks_screen.dart';
 import 'ui/memorial_screen.dart';
+import 'ui/motion.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/plan_screen.dart';
 import 'ui/settings_screen.dart';
@@ -61,12 +63,30 @@ class _AppState extends ConsumerState<_App> {
     },
     routes: [
       GoRoute(path: '/loading', builder: (_, _) => const _Loading()),
-      GoRoute(path: '/welcome', builder: (_, _) => const OnboardingScreen()),
-      GoRoute(path: '/catch-up', builder: (_, _) => const CatchUpScreen()),
-      GoRoute(path: '/memorial', builder: (_, _) => const MemorialScreen()),
-      GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, tabs) => Shell(tabs: tabs),
+      GoRoute(
+        path: '/welcome',
+        pageBuilder: (_, state) => fadePage(state, const OnboardingScreen()),
+      ),
+      GoRoute(
+        path: '/catch-up',
+        pageBuilder: (_, state) => fadePage(state, const CatchUpScreen()),
+      ),
+      GoRoute(
+        path: '/memorial',
+        pageBuilder: (_, state) => fadePage(state, const MemorialScreen()),
+      ),
+      GoRoute(
+        path: '/explore',
+        pageBuilder: (_, state) => circlePage(state, const ExploreScreen()),
+      ),
+      GoRoute(
+        path: '/looks',
+        pageBuilder: (_, state) => circlePage(state, const LooksScreen()),
+      ),
+      StatefulShellRoute(
+        pageBuilder: (_, state, tabs) => fadePage(state, Shell(tabs: tabs)),
+        navigatorContainerBuilder: (_, tabs, children) =>
+            TabSwitch(index: tabs.currentIndex, children: children),
         branches: [
           for (final (path, screen) in [
             ('/', const HomeScreen()),

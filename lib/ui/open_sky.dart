@@ -1,14 +1,35 @@
 import 'dart:math';
+import 'dart:ui' show VertexMode, Vertices;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// The air around the lung. Fine particles turn the sky from blue to brown and
-/// fill it with specks. A picture of the PM2.5, not a measurement.
+import '../data/app_state.dart' show Backdrop;
+
+part 'backdrops.dart';
+
+/// The air around the lung, and the land it stands in. Fine particles turn the
+/// sky from blue to brown, hide what is far away and fill the air with specks.
+/// A picture of the PM2.5, not a measurement.
 class OpenSky extends StatefulWidget {
-  const OpenSky({super.key, required this.pm25});
+  const OpenSky({
+    super.key,
+    required this.pm25,
+    this.backdrop = Backdrop.sky,
+    this.lift,
+    this.still = false,
+  });
 
   /// µg/m³. Zero, as when there is no air data, shows a clear sky.
   final double pm25;
+  final Backdrop backdrop;
+
+  /// From 0 to 1, as something slides up in front. Near land moves more than
+  /// far land.
+  final ValueListenable<double>? lift;
+
+  /// For small pictures of it, which need not move and have no room for specks.
+  final bool still;
 
   @override
   State<OpenSky> createState() => _OpenSkyState();
@@ -23,7 +44,9 @@ class _OpenSkyState extends State<OpenSky> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    MediaQuery.disableAnimationsOf(context) ? _flow.stop() : _flow.repeat();
+    widget.still || MediaQuery.disableAnimationsOf(context)
+        ? _flow.stop()
+        : _flow.repeat();
   }
 
   @override
@@ -44,25 +67,48 @@ class _OpenSkyState extends State<OpenSky> with SingleTickerProviderStateMixin {
     Color mix(int clean, int dirty) =>
         Color.lerp(Color(clean), Color(dirty), dirt)!;
     final night = Theme.of(context).brightness == Brightness.dark;
+    final (dayHigh, dayLow, nightHigh, nightLow) = _skies[widget.backdrop]!;
+    final high = night ? mix(nightHigh, 0xff2a2014) : mix(dayHigh, 0xffcdb184);
+    final low = night ? mix(nightLow, 0xff4a3a20) : mix(dayLow, 0xfff0e4cb);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: night
-              ? [mix(0xff0b2433, 0xff2a2014), mix(0xff1d4351, 0xff4a3a20)]
-              : [mix(0xff8fd3f4, 0xffcdb184), mix(0xffe9f8fd, 0xfff0e4cb)],
+          colors: [high, low],
         ),
       ),
-      child: RepaintBoundary(
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _Specks(
-            _flow,
-            (widget.pm25 * 2.2).round().clamp(0, 220),
-            night ? mix(0xffa9ccd9, 0xffd9b98a) : mix(0xff5d7f8d, 0xff6e4a1f),
-          ),
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (widget.backdrop != Backdrop.sky)
+            RepaintBoundary(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _Land(
+                  widget.backdrop,
+                  _flow,
+                  widget.lift,
+                  dirt: dirt,
+                  night: night,
+                  haze: low,
+                ),
+              ),
+            ),
+          if (!widget.still)
+            RepaintBoundary(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _Specks(
+                  _flow,
+                  (widget.pm25 * 2.2).round().clamp(0, 220),
+                  night
+                      ? mix(0xffa9ccd9, 0xffd9b98a)
+                      : mix(0xff5d7f8d, 0xff6e4a1f),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

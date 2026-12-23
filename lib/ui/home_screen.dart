@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,8 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 
 import 'hold_to_log.dart';
-import 'mochi_lung.dart';
+import 'lung_character.dart';
+import 'motion.dart';
 import 'number_dialog.dart';
 import 'open_sky.dart';
 import 'place_sheet.dart';
@@ -68,7 +70,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final app = ref.watch(appProvider).value;
     final lung = app?.lung;
     if (app == null || lung == null) return const Scaffold();
-    final sky = OpenSky(pm25: lung.today.pm25);
+    Widget sky([ValueListenable<double>? lift]) =>
+        OpenSky(pm25: lung.today.pm25, backdrop: app.backdrop, lift: lift);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -82,7 +85,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      sky,
+                      sky(),
                       SafeArea(child: _stage(app, lung)),
                     ],
                   ),
@@ -115,10 +118,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               370 + scaler.scale(190);
           final peek = _handleHeight + (roomy ? figures : 0) + inset;
           final low = min(peek / box.maxHeight, 0.5);
+          final lift = _Lift(_sheet, low);
           return Stack(
             fit: StackFit.expand,
             children: [
-              sky,
+              sky(lift),
               SafeArea(
                 bottom: false,
                 child: Padding(
@@ -130,14 +134,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 controller: _sheet,
                 initialChildSize: low,
                 minChildSize: low,
-                maxChildSize: 0.6,
+                maxChildSize: _raised,
                 snap: true,
                 builder: (context, scroll) => _Sheet(
                   scroll: scroll,
                   handle: IconButton(
                     tooltip: 'More about ${lung.name}',
                     onPressed: () => _sheet.animateTo(
-                      _sheet.size > low + 0.05 ? low : 0.6,
+                      _sheet.size > low + 0.05 ? low : _raised,
                       duration: const Duration(milliseconds: 260),
                       curve: Curves.easeOut,
                     ),
@@ -151,9 +155,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                   children: [
-                    // Keeps the figures out of sight behind the system's bar.
-                    if (!roomy) SizedBox(height: inset),
-                    ..._details(lung, gap: roomy ? inset : 0),
+                    // Whatever comes next stays out of sight behind the
+                    // system's bar: the figures, or the links below them.
+                    if (!roomy) _BarGap(lift: lift, height: inset),
+                    ..._details(
+                      lung,
+                      gap: roomy ? _BarGap(lift: lift, height: inset) : null,
+                    ),
                   ],
                 ),
               ),
@@ -171,7 +179,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onSetTotal: () => _setTotal(lung.today.logged ?? 0),
       onUndo: () => _run((s) => s.undoCigarette()),
     );
-    final view = _LungView(lung: lung, coughs: _coughs);
+    final view = _LungView(lung: lung, look: app.look, coughs: _coughs);
     final evening = app.askSmokeFree
         ? _EveningCard(
             onYes: () => _run((s) => s.confirmSmokeFree()),
@@ -239,14 +247,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                       child: Column(
                         children: [
-                          top,
+                          Reveal(
+                            order: 2,
+                            from: const Offset(0, -14),
+                            child: top,
+                          ),
                           const SizedBox(height: 4),
-                          tally,
-                          if (evening != null) ...[
-                            const SizedBox(height: 8),
-                            evening,
-                            const SizedBox(height: 8),
-                          ],
+                          Reveal(order: 3, child: tally),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 380),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (card, open) => FadeTransition(
+                              opacity: open,
+                              child: SizeTransition(
+                                sizeFactor: open,
+                                child: card,
+                              ),
+                            ),
+                            child: evening == null
+                                ? const SizedBox(width: double.infinity)
+                                : Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: evening,
+                                  ),
+                          ),
                           Expanded(child: view),
                         ],
                       ),
@@ -257,7 +284,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: actions,
+              child: Reveal(
+                order: 5,
+                from: const Offset(0, 26),
+                child: actions,
+              ),
             ),
           ],
         );
@@ -266,7 +297,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   /// [gap] keeps the links out of sight while only the figures show.
-  List<Widget> _details(Lung lung, {required double gap}) {
+  List<Widget> _details(Lung lung, {Widget? gap}) {
     Widget link(IconData icon, String title, String detail, String path) =>
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -278,7 +309,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         );
     return [
       _Figures(state: lung.state, onExplain: _explain),
-      SizedBox(height: 12 + gap),
+      const SizedBox(height: 12),
+      ?gap,
       link(Icons.show_chart, 'Trends', 'Day by day, and past lungs', '/trends'),
       link(
         Icons.settings,
@@ -304,6 +336,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 const _handleHeight = 40.0;
+
+/// How much of the screen the sheet covers when it is up.
+const _raised = 0.6;
+
+/// How far the sheet has come up from [low], from 0 to 1.
+class _Lift implements ValueListenable<double> {
+  _Lift(this.sheet, this.low);
+  final DraggableScrollableController sheet;
+  final double low;
+
+  @override
+  void addListener(VoidCallback listener) => sheet.addListener(listener);
+  @override
+  void removeListener(VoidCallback listener) => sheet.removeListener(listener);
+
+  @override
+  double get value => sheet.isAttached
+      ? ((sheet.size - low) / (_raised - low)).clamp(0.0, 1.0)
+      : 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Lift && other.sheet == sheet && other.low == low;
+  @override
+  int get hashCode => Object.hash(sheet, low);
+}
+
+/// Room for the system's bar while the sheet is down. It closes as the sheet
+/// comes up, where the bar covers nothing any more.
+class _BarGap extends StatelessWidget {
+  const _BarGap({required this.lift, required this.height});
+  final ValueListenable<double> lift;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: lift,
+    builder: (_, up, _) => SizedBox(height: height * (1 - up)),
+  );
+}
 
 /// Where the air is from, and what the official index calls it.
 class _TopRow extends StatelessWidget {
@@ -398,7 +470,7 @@ class _Tally extends StatelessWidget {
         ),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
+          child: RollingText(
             cigarettes(logged + today.airDose),
             style: text.displaySmall?.copyWith(fontWeight: FontWeight.w700),
           ),
@@ -411,7 +483,7 @@ class _Tally extends StatelessWidget {
             Text(
               noAir
                   ? 'No air data yet'
-                  : '${today.airDose.toStringAsFixed(1)} from the air',
+                  : '${count(today.airDose)} from the air',
             ),
             Tooltip(
               message: 'Set today’s total',
@@ -449,8 +521,13 @@ class _Tally extends StatelessWidget {
 }
 
 class _LungView extends StatelessWidget {
-  const _LungView({required this.lung, required this.coughs});
+  const _LungView({
+    required this.lung,
+    required this.look,
+    required this.coughs,
+  });
   final Lung lung;
+  final CharacterLook look;
   final int coughs;
 
   @override
@@ -470,22 +547,50 @@ class _LungView extends StatelessWidget {
                   label:
                       '${lung.name}: ${state.mood.name}, '
                       'health ${state.health.round()} of 100',
-                  child: MochiLung(
-                    health: state.health,
-                    mood: state.mood,
-                    coughs: coughs,
+                  child: Reveal(
+                    order: 1,
+                    from: const Offset(0, 30),
+                    scale: 0.82,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 500),
+                      switchInCurve: Curves.easeOutBack,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (lung, turn) =>
+                          ScaleTransition(scale: turn, child: lung),
+                      child: LungCharacter(
+                        key: ValueKey(look),
+                        look: look,
+                        health: state.health,
+                        mood: state.mood,
+                        coughs: coughs,
+                      ),
+                    ),
                   ),
                 ),
                 Align(
                   alignment: Alignment.topRight,
-                  child: IconButton.filledTonal(
-                    tooltip: 'Explore in 3D',
-                    style: IconButton.styleFrom(
-                      backgroundColor: colors.surface.withValues(alpha: 0.8),
-                      foregroundColor: colors.primary,
-                    ),
-                    onPressed: () => context.push('/explore'),
-                    icon: const Icon(Icons.threed_rotation),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (tip, icon, path) in const [
+                        ('Explore in 3D', Icons.threed_rotation, '/explore'),
+                        ('Change the look', Icons.palette_outlined, '/looks'),
+                      ])
+                        Builder(
+                          builder: (context) => IconButton.filledTonal(
+                            tooltip: tip,
+                            style: IconButton.styleFrom(
+                              backgroundColor: colors.surface.withValues(
+                                alpha: 0.8,
+                              ),
+                              foregroundColor: colors.primary,
+                            ),
+                            onPressed: () =>
+                                context.push(path, extra: openFrom(context)),
+                            icon: Icon(icon),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -606,17 +711,26 @@ class _RoundAction extends StatelessWidget {
         toggled: on,
         child: Column(
           children: [
-            Material(
-              color: lit ? colors.primary : colors.surface,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                child: SizedBox.square(
-                  dimension: 58,
-                  child: Icon(
-                    icon,
-                    color: lit ? colors.onPrimary : colors.primary,
+            Springy(
+              child: Material(
+                color: lit ? colors.primary : colors.surface,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onTap,
+                  child: SizedBox.square(
+                    dimension: 58,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutBack,
+                      transitionBuilder: (icon, turn) =>
+                          ScaleTransition(scale: turn, child: icon),
+                      child: Icon(
+                        icon,
+                        key: ValueKey(icon),
+                        color: lit ? colors.onPrimary : colors.primary,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -755,14 +869,14 @@ class _Figures extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (label, value) in [
-              ('Health', '${state.health.round()}'),
-              ('Immunity', '${state.immunity.round()}'),
-              ('Lung age', state.lungAge.toStringAsFixed(1)),
-              ('Lifespan', state.projectedLifespan.toStringAsFixed(1)),
+            for (final (label, value, digits) in [
+              ('Health', state.health, 0),
+              ('Immunity', state.immunity, 0),
+              ('Lung age', state.lungAge, 1),
+              ('Lifespan', state.projectedLifespan, 1),
             ])
               Expanded(
-                child: _Figure(label: label, value: value),
+                child: _Figure(label: label, value: value, digits: digits),
               ),
           ],
         ),
@@ -800,9 +914,14 @@ class _Figures extends StatelessWidget {
 }
 
 class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value});
+  const _Figure({
+    required this.label,
+    required this.value,
+    required this.digits,
+  });
   final String label;
-  final String value;
+  final double value;
+  final int digits;
 
   @override
   Widget build(BuildContext context) {
@@ -812,8 +931,9 @@ class _Figure extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
+            child: CountingText(
               value,
+              (v) => v.toStringAsFixed(digits),
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),

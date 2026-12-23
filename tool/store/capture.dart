@@ -13,7 +13,7 @@ import 'package:airapp_flutter/app.dart';
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
-import 'package:airapp_flutter/ui/mochi_lung.dart';
+import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -125,11 +125,13 @@ final _smoking = _Life(
   smoked: (left) => 11 + _wobble(left, 2).round(),
   today: 4,
 );
-/// No plan yet, so the screen compares everything that could help.
+
+/// No plan yet, so the screen compares what could help. A mask is not among it:
+/// next to this much smoking it gains less than the app thinks worth showing.
 final _undecided = _Life(
-  place: _mumbai,
+  place: _delhi,
   days: 34,
-  pm: (left) => 55 + _wobble(left, 12),
+  pm: (left) => 110 + _wobble(left, 15),
   smoked: (left) => 10 + _wobble(left, 2).round(),
   today: 2,
 );
@@ -207,7 +209,7 @@ void main() {
                 key: frame,
                 child: SizedBox.square(
                   dimension: 610,
-                  child: MochiLung(health: health, mood: mood),
+                  child: LungCharacter(health: health, mood: mood),
                 ),
               ),
             ),

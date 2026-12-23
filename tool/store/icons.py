@@ -23,7 +23,7 @@ INK = "#45212f"
 
 # -- Shapes -----------------------------------------------------------------
 def slice_at(t):
-    """Middle and half width of a lobe, as in lib/ui/mochi_lung.dart."""
+    """Middle and half width of a lobe, as Mochi in lib/ui/lung_styles.dart."""
     z = abs(2 * t - 1)
     r = 65 * max(0, 1 - z * z) ** 0.39 * (0.67 + 0.58 * t)
     return max(50 + 29 * t, r + 1), r

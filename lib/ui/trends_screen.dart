@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_controller.dart';
 import '../data/app_state.dart';
 import 'memorial_screen.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -59,7 +60,10 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               ),
             ],
           ),
-          Text('Last ${days.length == 1 ? 'day' : '${days.length} days'}'),
+          Text(
+            '${days.length == 1 ? 'First day' : 'Last ${days.length} days'}. '
+            'Today is not over yet.',
+          ),
           const SizedBox(height: 20),
           if (_table)
             Card(
@@ -72,8 +76,8 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ChartCard(
               title: 'Cigarettes a day',
               note:
-                  'Today: ${count(days.last.smoked)} smoked and '
-                  '${days.last.air.toStringAsFixed(1)} from the air',
+                  '$_todaySoFar: ${count(days.last.smoked)} smoked and '
+                  '${count(days.last.air)} from the air',
               legend: [('From air', colours.air), ('Smoked', colours.smoked)],
               chart: _DoseChart(days: days),
             ),
@@ -117,6 +121,12 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
     );
   }
 }
+
+const _todaySoFar = 'Today so far';
+
+/// The date, except for today: the last day, and the only unfinished one.
+String _dayName(List<_Day> days, int i) =>
+    i == days.length - 1 ? _todaySoFar : shortDate(days[i].day);
 
 List<_Day> _daysOf(Lung lung) => [
   for (final (i, s) in lung.states.indexed)
@@ -167,7 +177,10 @@ class ChartCard extends StatelessWidget {
                 child: Legend(legend),
               ),
             const SizedBox(height: 16),
-            SizedBox(height: height, child: chart),
+            SizedBox(
+              height: height,
+              child: DrawnIn(child: chart),
+            ),
           ],
         ),
       ),
@@ -275,6 +288,16 @@ class _DoseChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colours = seriesColours(context);
+    // Today is an outline, faintly filled: it can still grow.
+    BarChartRodStackItem part(int i, double from, double to, Color colour) =>
+        i == days.length - 1
+        ? BarChartRodStackItem(
+            from,
+            to,
+            colour.withValues(alpha: 0.35),
+            borderSide: BorderSide(color: colour, width: 1.5),
+          )
+        : BarChartRodStackItem(from, to, colour);
     final top = days.map((d) => d.air + d.smoked).reduce(max);
     final step = _step(top);
     final high = max(step, (top / step).ceil() * step);
@@ -294,9 +317,9 @@ class _DoseChart extends StatelessWidget {
                 fitInsideVertically: true,
                 getTooltipColor: (_) => scheme.inverseSurface,
                 getTooltipItem: (_, i, _, _) => BarTooltipItem(
-                  '${shortDate(days[i].day)}\n'
-                  '${days[i].air.toStringAsFixed(1)} from air\n'
-                  '${days[i].smoked.toStringAsFixed(1)} smoked',
+                  '${_dayName(days, i)}\n'
+                  '${count(days[i].air)} from air\n'
+                  '${count(days[i].smoked)} smoked',
                   TextStyle(color: scheme.onInverseSurface),
                 ),
               ),
@@ -314,9 +337,10 @@ class _DoseChart extends StatelessWidget {
                         top: Radius.circular(4),
                       ),
                       rodStackItems: [
-                        BarChartRodStackItem(0, d.air, colours.air),
+                        part(i, 0, d.air, colours.air),
                         if (d.smoked > gap)
-                          BarChartRodStackItem(
+                          part(
+                            i,
                             d.air > 0 ? d.air + gap : 0,
                             d.air + d.smoked,
                             colours.smoked,
@@ -333,6 +357,8 @@ class _DoseChart extends StatelessWidget {
   }
 }
 
+const _unseen = Colors.transparent;
+
 class _LineChart extends StatelessWidget {
   const _LineChart({
     required this.days,
@@ -348,6 +374,9 @@ class _LineChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final colour = seriesColours(context).air;
+    final today = days.length - 1;
+    FlSpot spot(int i) => FlSpot(i.toDouble(), value(days[i]));
     final values = days.map(value);
     final least = values.reduce(min), most = values.reduce(max);
     final step = low != null && high != null
@@ -365,29 +394,62 @@ class _LineChart extends StatelessWidget {
         gridData: _grid(context, step),
         borderData: FlBorderData(show: false),
         lineTouchData: LineTouchData(
+          getTouchedSpotIndicator: (line, spots) => [
+            for (final _ in spots)
+              line.color == _unseen
+                  ? TouchedSpotIndicatorData(
+                      FlLine(color: colour, strokeWidth: 2),
+                      FlDotData(
+                        getDotPainter: (_, _, _, _) =>
+                            FlDotCirclePainter(radius: 6, color: colour),
+                      ),
+                    )
+                  : null,
+          ],
           touchTooltipData: LineTouchTooltipData(
             fitInsideHorizontally: true,
             fitInsideVertically: true,
             getTooltipColor: (_) => scheme.inverseSurface,
             getTooltipItems: (spots) => [
               for (final s in spots)
-                LineTooltipItem(
-                  '${shortDate(days[s.x.round()].day)}\n'
-                  '${s.y.toStringAsFixed(1)}',
-                  TextStyle(color: scheme.onInverseSurface),
-                ),
+                s.bar.color == _unseen
+                    ? LineTooltipItem(
+                        '${_dayName(days, s.x.round())}\n'
+                        '${s.y.toStringAsFixed(1)}',
+                        TextStyle(color: scheme.onInverseSurface),
+                      )
+                    : null,
             ],
           ),
         ),
         lineBarsData: [
+          // Only this one answers to touch. The two lines that are drawn meet
+          // at yesterday, and would each answer with a day of their own.
           LineChartBarData(
-            spots: [
-              for (final (i, d) in days.indexed) FlSpot(i.toDouble(), value(d)),
-            ],
-            color: seriesColours(context).air,
+            spots: [for (var i = 0; i <= today; i++) spot(i)],
+            color: _unseen,
+            dotData: const FlDotData(show: false),
+          ),
+          LineChartBarData(
+            spots: [for (var i = 0; i < today; i++) spot(i)],
+            color: colour,
             barWidth: 2,
+            dotData: const FlDotData(show: false),
+          ),
+          // Dashes and an open dot: today can still change.
+          LineChartBarData(
+            spots: [if (today > 0) spot(today - 1), spot(today)],
+            color: colour,
+            barWidth: 2,
+            dashArray: const [4, 4],
             dotData: FlDotData(
-              checkToShowDot: (spot, _) => spot.x == days.length - 1,
+              checkToShowDot: (spot, _) => spot.x == today,
+              getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+                radius: 4,
+                color: scheme.surface,
+                strokeColor: colour,
+                strokeWidth: 2,
+              ),
             ),
           ),
         ],
@@ -414,10 +476,10 @@ class _DayTable extends StatelessWidget {
         DataColumn(label: Text('Lifespan'), numeric: true),
       ],
       rows: [
-        for (final d in days.reversed)
+        for (final (i, d) in days.indexed.toList().reversed)
           DataRow(
             cells: [
-              DataCell(Text(shortDate(d.day))),
+              DataCell(Text(_dayName(days, i))),
               DataCell(Text(d.air.toStringAsFixed(1))),
               DataCell(Text(d.smoked.toStringAsFixed(1))),
               DataCell(Text('${d.health.round()}')),

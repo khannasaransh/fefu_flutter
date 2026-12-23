@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -21,8 +23,7 @@ class HoldToLog extends StatefulWidget {
   State<HoldToLog> createState() => _HoldToLogState();
 }
 
-class _HoldToLogState extends State<HoldToLog>
-    with SingleTickerProviderStateMixin {
+class _HoldToLogState extends State<HoldToLog> with TickerProviderStateMixin {
   late final AnimationController _fill =
       AnimationController(
         vsync: this,
@@ -32,9 +33,15 @@ class _HoldToLogState extends State<HoldToLog>
       )..addStatusListener((s) {
         if (s != AnimationStatus.completed) return;
         HapticFeedback.mediumImpact();
-        widget.onDone();
+        _logged();
         _fill.value = 0;
       });
+
+  /// Smoke, going up from the button to the lung.
+  late final _smoke = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  );
   var _focused = false;
 
   static final _keys = {
@@ -42,6 +49,11 @@ class _HoldToLogState extends State<HoldToLog>
     LogicalKeyboardKey.numpadEnter,
     LogicalKeyboardKey.space,
   };
+
+  void _logged() {
+    widget.onDone();
+    if (!MediaQuery.disableAnimationsOf(context)) _smoke.forward(from: 0);
+  }
 
   void _press() => _fill.forward();
 
@@ -64,6 +76,7 @@ class _HoldToLogState extends State<HoldToLog>
   @override
   void dispose() {
     _fill.dispose();
+    _smoke.dispose();
     super.dispose();
   }
 
@@ -73,7 +86,7 @@ class _HoldToLogState extends State<HoldToLog>
     return Semantics(
       button: true,
       label: 'Log one cigarette',
-      onTap: widget.onDone,
+      onTap: _logged,
       excludeSemantics: true,
       child: Focus(
         onKeyEvent: _onKey,
@@ -92,7 +105,13 @@ class _HoldToLogState extends State<HoldToLog>
               dimension: 92,
               child: Stack(
                 alignment: Alignment.center,
+                clipBehavior: Clip.none,
                 children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(painter: _Smoke(_smoke)),
+                    ),
+                  ),
                   SizedBox.square(
                     dimension: 85,
                     child: CircularProgressIndicator(
@@ -122,4 +141,36 @@ class _HoldToLogState extends State<HoldToLog>
       ),
     );
   }
+}
+
+class _Smoke extends CustomPainter {
+  _Smoke(this.rise) : super(repaint: rise);
+  final Animation<double> rise;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!rise.isAnimating) return;
+    final random = Random(6);
+    for (var i = 0; i < 11; i++) {
+      final start = i * 0.035;
+      final t = ((rise.value - start) / (1 - 0.35)).clamp(0.0, 1.0);
+      final side = random.nextDouble() * 2 - 1, wide = random.nextDouble();
+      if (t == 0 || t == 1) continue;
+      final up = Curves.easeOutCubic.transform(t);
+      final at = Offset(
+        size.width / 2 + side * 34 * up + sin(t * 5 + i) * 7,
+        size.height * 0.3 - up * (120 + wide * 70),
+      );
+      canvas.drawCircle(
+        at,
+        5 + (9 + wide * 13) * up,
+        Paint()
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
+          ..color = const Color(0xff77797f).withValues(alpha: 0.42 * (1 - t)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Smoke old) => old.rise != rise;
 }

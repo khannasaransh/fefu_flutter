@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import 'looks_screen.dart';
+import 'motion.dart';
 import 'number_dialog.dart';
 import 'place_sheet.dart';
 import 'theme.dart';
@@ -82,6 +85,20 @@ class SettingsScreen extends ConsumerWidget {
         child: PageBody(
           children: [
             const PageTitle('Settings'),
+            const SectionTitle('Appearance'),
+            _Group([
+              Builder(
+                builder: (context) => ListTile(
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('Lung and background'),
+                  subtitle: Text(
+                    '${lookWords(app.look).$1}, ${backdropName(app.backdrop)}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/looks', extra: openFrom(context)),
+                ),
+              ),
+            ]),
             const SectionTitle('Habits'),
             _Group([
               ListTile(

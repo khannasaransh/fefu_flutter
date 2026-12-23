@@ -195,7 +195,7 @@ String _situation(String name, LungPlan plan) {
   final n = count(plan.smoked);
   return '${plan.goal == null ? 'A usual day' : 'A usual day before the plan'}: '
       '$n ${n == '1' ? 'cigarette' : 'cigarettes'} smoked, and air as harmful '
-      'as ${plan.air.toStringAsFixed(1)} more.'
+      'as ${count(plan.air)} more.'
       '${plan.withPlan == null ? ' At this rate, $name’s health will be '
                 '${plan.asNow.health.last.round()} of 100 in $planDays days.' : ''}';
 }

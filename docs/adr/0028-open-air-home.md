@@ -1,6 +1,6 @@
 # ADR-0028: Open Air as the home screen
 
-**Status:** Accepted by the owner · 2026-12-22 · Changes the home screen and the phone tabs of ADR-0021 · Details changed in ADR-0030
+**Status:** Accepted by the owner · 2026-12-22 · Changes the home screen and the phone tabs of ADR-0021 · Details changed in ADR-0030 · Backdrops added in ADR-0031
 
 ## Context
 Six home screens were tried in the design study (`docs/prototypes/README.md`). The owner chose D, Open Air.
@@ -17,5 +17,5 @@ Six home screens were tried in the design study (`docs/prototypes/README.md`). T
 - Whether Trends should use the path from design F.
 
 ## Consequences
-- The code is in `lib/ui/home_screen.dart`, `open_sky.dart` and `hold_to_log.dart`. The study keeps its own copy in `lib/ui/prototype` and can be deleted once nothing in it is needed.
+- The code is in `lib/ui/home_screen.dart`, `open_sky.dart` and `hold_to_log.dart`. The study's own code was removed on 2026-12-23. Its pictures stay in `docs/prototypes`.
 - Trends and Settings are one step further away on phones.

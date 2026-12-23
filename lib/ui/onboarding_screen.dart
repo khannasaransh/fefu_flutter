@@ -6,7 +6,7 @@ import 'package:lung_model/lung_model.dart';
 import '../app_controller.dart';
 import '../data/app_state.dart';
 import 'city_picker.dart';
-import 'mochi_lung.dart';
+import 'lung_character.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -81,9 +81,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: back,
-        title: LinearProgressIndicator(
-          value: (_step.index + 1) / _Step.values.length,
-          semanticsLabel: 'Setup progress',
+        title: TweenAnimationBuilder<double>(
+          tween: Tween(end: (_step.index + 1) / _Step.values.length),
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          builder: (_, done, _) => LinearProgressIndicator(
+            value: done,
+            borderRadius: BorderRadius.circular(4),
+            semanticsLabel: 'Setup progress',
+          ),
         ),
       ),
       body: PageBody(
@@ -101,7 +107,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const ExcludeSemantics(
               child: SizedBox(
                 height: 230,
-                child: MochiLung(health: 100, mood: Mood.happy),
+                child: LungCharacter(health: 100, mood: Mood.happy),
               ),
             ),
             const SizedBox(height: 12),
@@ -130,7 +136,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onChanged: (v) => _name = v,
               maxLength: 20,
             ),
-            ready: _name.trim().isNotEmpty,
+            ready: () => _name.trim().isNotEmpty,
             next: () => _go(_Step.age),
           ),
           _Step.age => _question(
@@ -146,7 +152,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             problem: _age.length >= 2 && (int.parse(_age) < 18)
                 ? 'This app is for people aged 18 and over.'
                 : null,
-            ready: switch (int.tryParse(_age)) {
+            ready: () => switch (int.tryParse(_age)) {
               final age? => age >= 18 && age <= 110,
               null => false,
             },
@@ -179,7 +185,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         onChanged: (v) => _perDay = v,
                         digits: 3,
                       ),
-                      ready: (int.tryParse(_perDay) ?? 0) > 0,
+                      ready: () => (int.tryParse(_perDay) ?? 0) > 0,
                       next: () => _go(_Step.place),
                     ),
                     TextButton(
@@ -250,18 +256,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
+  /// [ready] is asked again when Enter is pressed. That can be before the last
+  /// key has been drawn, and the button still shows the answer before it.
   List<Widget> _question({
     required String title,
     String? detail,
-    required Widget Function(VoidCallback? onDone) field,
+    required Widget Function(VoidCallback onDone) field,
     String? problem,
-    required bool ready,
+    required bool Function() ready,
     required VoidCallback next,
   }) => [
     Text(title, style: Theme.of(context).textTheme.headlineSmall),
     if (detail != null) ...[const SizedBox(height: 12), Text(detail)],
     const SizedBox(height: 24),
-    field(ready ? next : null),
+    field(() {
+      if (ready()) next();
+    }),
     if (problem != null)
       Padding(
         padding: const EdgeInsets.only(top: 12),
@@ -271,14 +281,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
       ),
     const SizedBox(height: 24),
-    FilledButton(onPressed: ready ? next : null, child: const Text('Continue')),
+    FilledButton(
+      onPressed: ready() ? next : null,
+      child: const Text('Continue'),
+    ),
   ];
 
   Widget _field({
     required String label,
     required String value,
     required ValueChanged<String> onChanged,
-    required VoidCallback? onDone,
+    required VoidCallback onDone,
     int? digits,
     int? maxLength,
   }) => TextFormField(
@@ -286,7 +299,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     autofocus: true,
     maxLength: maxLength,
     onChanged: (v) => setState(() => onChanged(v)),
-    onFieldSubmitted: (_) => onDone?.call(),
+    onFieldSubmitted: (_) => onDone(),
     keyboardType: digits == null ? null : TextInputType.number,
     inputFormatters: digits == null
         ? null

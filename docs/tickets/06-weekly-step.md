@@ -1,0 +1,24 @@
+# 06: One clear step a week
+
+**What to build:** The Plan gives a smoker one small step for this week, such as "9 or fewer cigarettes on 5 of 7 days", with progress. It is chosen from what they have really been smoking and how their lung is doing now.
+
+**Decisions**
+- Goals count **actions** (cigarettes, days), not health points. Smoking one fewer a day for a week adds only about 0.7 health in the model, too little to notice.
+- If the lung is in poor health, the kind of step that helps most comes first.
+- Stopping at once stays on offer as an equal choice at any time (ADR-0026).
+- A slip is met with encouragement, never blame.
+
+First kinds of step: a lower daily limit on most days, one smoke-free day, and no cigarette before a set time. This extends ADR-0026, so update it or add a new one.
+
+**Blocked by:** None (can start immediately)
+
+**Status:** ready-for-agent
+
+- [ ] A smoker sees one step for the week, why it was chosen, and progress such as "3 of 5 days"
+- [ ] The step depends on their last days of smoking and on lung health; the same history always gives the same step
+- [ ] The user can accept the step, swap it for another, or choose to stop at once
+- [ ] A day without a log or a smoke-free answer is not counted as a success
+- [ ] The time-of-day step counts only logged cigarettes that have a time, and is not offered to people who enter daily totals
+- [ ] The accepted step is stored as a record and survives a restart
+- [ ] A plan someone already has (stopping, cutting down, N95, purifier) keeps working
+- [ ] Tests cover light and heavy smokers, poor health, and a day over the limit

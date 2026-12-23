@@ -1,4 +1,8 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+
+import 'motion.dart';
 
 ThemeData lungTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -88,7 +92,11 @@ class PageBody extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+            children: [
+              // One after the other, down to what is out of sight anyway.
+              for (final (i, child) in children.indexed)
+                Reveal(order: min(i, 14) * 0.6, child: child),
+            ],
           ),
         ),
       ),
