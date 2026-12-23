@@ -21,11 +21,15 @@ const _infectionGap = 14;
 
 /// One real day of exposure, in cigarette-equivalents.
 class DayInput {
-  const DayInput({required this.dose, this.steps = stepsPerDay});
+  const DayInput({required this.dose, this.steps = stepsPerDay, this.wholeDay});
   final double dose;
 
   /// Below [stepsPerDay] for the birth day and for today.
   final int steps;
+
+  /// The dose a whole day would have, for the birth day, which is only a part.
+  /// It moves the projection and nothing else.
+  final double? wholeDay;
 }
 
 enum DeathCause { lifespan, crisis }
@@ -41,6 +45,7 @@ class LungState {
     required this.immunity,
     required this.lungAge,
     required this.projectedLifespan,
+    required this.projectedYearsLost,
     required this.mood,
     this.death,
   });
@@ -60,8 +65,11 @@ class LungState {
   final double immunity;
   final double lungAge;
 
-  /// Age at death if the last 7 days' average dose continues.
+  /// Age at death if the average dose of the last 7 finished days continues.
   final double projectedLifespan;
+
+  /// How far [projectedLifespan] falls short of a full life in clean air.
+  final double projectedYearsLost;
 
   final Mood mood;
 
@@ -111,6 +119,7 @@ List<LungState> simulate({
   }
   final base = max(80.0, startAge + 15);
   final states = <LungState>[];
+  final finished = <double>[];
   var s = 0.0, r = 0.0, i = 100.0, yearsLost = 0.0;
   var a = 0.0;
   var step = 0, criticalSteps = 0, lastInfection = -_infectionGap;
@@ -146,8 +155,18 @@ List<LungState> simulate({
       }
     }
     final age = startAge + step / 365;
-    final recent = days.sublist(max(0, day - 6), day + 1);
-    final weekDose = recent.fold(0.0, (sum, x) => sum + x.dose) / recent.length;
+    // A part day after the birth day is today. Its dose is still growing, so it
+    // would make the projection look better every morning.
+    if (day == 0) {
+      finished.add(days[day].wholeDay ?? d);
+    } else if (days[day].steps == stepsPerDay) {
+      finished.add(d);
+    }
+    final week = finished.skip(max(0, finished.length - 7));
+    final weekDose = week.reduce((a, b) => a + b) / week.length;
+    final lifespan = death != null
+        ? age
+        : age + (base - age - yearsLost) / (1 + weekDose / 72);
     states.add(
       LungState(
         scarring: s,
@@ -156,9 +175,8 @@ List<LungState> simulate({
         infectionStarted: infected,
         immunity: i,
         lungAge: age,
-        projectedLifespan: death != null
-            ? age
-            : age + (base - age - yearsLost) / (1 + weekDose / 72),
+        projectedLifespan: lifespan,
+        projectedYearsLost: base - lifespan,
         mood: _mood(
           health: _health(s, r, a),
           before: day < 3 ? 100 : states[day - 3].health,

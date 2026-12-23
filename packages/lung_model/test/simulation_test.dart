@@ -101,6 +101,61 @@ void main() {
     expect(s.last.projectedLifespan, closeTo(79.77, 0.01));
   });
 
+  test('today counts towards the projection only once it is over', () {
+    LungState after(double dose, int steps) => simulate(
+      lungId: 'lung',
+      startAge: 30,
+      days: [
+        ...List.filled(9, const DayInput(dose: 10)),
+        DayInput(dose: dose, steps: steps),
+      ],
+    ).last;
+    final yesterday = steady(10, 9).last.projectedYearsLost;
+    expect(after(0, 0).projectedYearsLost, yesterday);
+    for (final dose in [0.0, 10.0, 40.0]) {
+      expect(after(dose, 9).projectedYearsLost, closeTo(yesterday, 0.02));
+    }
+    expect(after(0, 10).projectedYearsLost, lessThan(yesterday - 0.5));
+    expect(after(40, 10).projectedYearsLost, greaterThan(yesterday + 0.5));
+  });
+
+  test('a new lung goes by its birth day, though that is a part day', () {
+    final s = simulate(
+      lungId: 'lung',
+      startAge: 30,
+      days: const [DayInput(dose: 10, steps: 4), DayInput(dose: 0, steps: 5)],
+    );
+    final expected = steady(10, 1).last.projectedYearsLost;
+    expect(s.first.projectedYearsLost, closeTo(expected, 0.02));
+    expect(s.last.projectedYearsLost, closeTo(expected, 0.02));
+  });
+
+  test('the whole day given for a birth day moves only the projection', () {
+    LungState born({double? wholeDay}) => simulate(
+      lungId: 'lung',
+      startAge: 30,
+      days: [DayInput(dose: 2, steps: 3, wholeDay: wholeDay)],
+    ).last;
+    final usual = born(wholeDay: 10);
+    expect(
+      usual.projectedYearsLost,
+      closeTo(steady(10, 1).last.projectedYearsLost, 0.02),
+    );
+    expect(born().projectedYearsLost, lessThan(2));
+    expect(usual.health, born().health);
+    expect(usual.immunity, born().immunity);
+  });
+
+  test('the years lost are what is missing from a full life', () {
+    expect(steady(0, 1).last.projectedYearsLost, closeTo(0, 0.01));
+    expect(steady(5.7, 1).last.projectedYearsLost, closeTo(80 - 76.3, 0.1));
+    // At 78 a full life is 93, not 80.
+    expect(steady(0, 1, age: 78).last.projectedYearsLost, closeTo(0, 0.01));
+    final died = steady(10.7, 3000).last;
+    expect(died.death, isNotNull);
+    expect(died.projectedYearsLost, closeTo(80 - died.lungAge, 1e-9));
+  });
+
   test('a lung in clean air dies of old age at 80 and the run stops there', () {
     final s = steady(0, 3000);
     expect(s.last.death, DeathCause.lifespan);

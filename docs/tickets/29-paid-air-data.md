@@ -1,6 +1,6 @@
 # 29: Paid air data before earning money
 
-**What to build:** The free air data is only for apps that make no money (ADR-0011). Before Breathkin has ads, sales or subscriptions, it needs a paid plan or another provider. This is not needed for a free launch.
+**What to build:** The free air data is only for apps that make no money (ADR-0011). Before FeFu has ads, sales or subscriptions, it needs a paid plan or another provider. This is not needed for a free launch.
 
 **Blocked by:** None (can start immediately)
 

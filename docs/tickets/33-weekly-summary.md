@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] The summary shows the change in health, cigarettes smoked, the dose from the air, and the best day
+- [ ] The summary shows the change in years lost (ADR-0033), cigarettes smoked, the dose from the air, and the best day
 - [ ] It says fairly what caused a change, so a week of bad air is not blamed on the user
 - [ ] A week with too little data says so instead of guessing
 - [ ] Earlier weeks can be looked back on

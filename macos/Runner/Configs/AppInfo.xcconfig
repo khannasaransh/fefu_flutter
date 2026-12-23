@@ -8,7 +8,7 @@
 PRODUCT_NAME = airapp_flutter
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.digitallung.airappFlutter
+PRODUCT_BUNDLE_IDENTIFIER = com.app.fefu
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.digitallung. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 FeFu. All rights reserved.

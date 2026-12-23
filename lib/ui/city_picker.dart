@@ -6,9 +6,58 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_controller.dart';
 import '../data/app_state.dart';
 
+/// Asks for a city, without following it. Null when the sheet is closed.
+Future<Place?> askCity(BuildContext context, {required String title}) =>
+    showModalBottomSheet<Place>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => PlaceSheetBody(
+        title: title,
+        children: [
+          CityPicker(
+            label: 'Search for a city',
+            onPicked: (place) => Navigator.pop(context, place),
+          ),
+        ],
+      ),
+    );
+
+/// What is in a sheet with a [CityPicker], kept clear of the keyboard.
+class PlaceSheetBody extends StatelessWidget {
+  const PlaceSheetBody({
+    super.key,
+    required this.title,
+    required this.children,
+  });
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
 /// Finds a city while its name is typed.
 class CityPicker extends ConsumerStatefulWidget {
-  const CityPicker({super.key, required this.onPicked});
+  const CityPicker({
+    super.key,
+    this.label = 'Search for your city',
+    required this.onPicked,
+  });
+  final String label;
   final ValueChanged<Place> onPicked;
 
   @override
@@ -71,9 +120,9 @@ class _CityPickerState extends ConsumerState<CityPicker> {
         textInputAction: TextInputAction.search,
         onChanged: _typed,
         onSubmitted: _search,
-        decoration: const InputDecoration(
-          labelText: 'Search for your city',
-          prefixIcon: Icon(Icons.search),
+        decoration: InputDecoration(
+          labelText: widget.label,
+          prefixIcon: const Icon(Icons.search),
         ),
       ),
       if (_busy)

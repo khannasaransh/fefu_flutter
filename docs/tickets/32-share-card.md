@@ -1,6 +1,6 @@
 # 32: Share card for progress and achievements
 
-**What to build:** The user can share a good-looking picture of their progress ("Day 21: health up from 62 to 78") or of an achievement ("7 smoke-free days"), with their own lung in its look and backdrop. It opens the phone's normal share menu, so they choose where it goes.
+**What to build:** The user can share a good-looking picture of their progress ("Day 21: from 6.1 to 2.4 years lost at this rate") or of an achievement ("7 smoke-free days"), with their own lung in its look and backdrop. It opens the phone's normal share menu, so they choose where it goes.
 
 **Decisions**
 - Smoking is private. The user sees the picture first, and only what they choose is on it.
@@ -15,9 +15,9 @@
 - [ ] There are two kinds of card: progress over a chosen time, and an achievement from the milestones
 - [ ] It can be shared from Trends and from a reached milestone
 - [ ] A preview shows the exact picture before sharing, with switches for city, cigarettes and name, all off at first
-- [ ] The numbers match those in the app, with "estimate, not medical advice" and the name Breathkin on the card
+- [ ] The numbers match those in the app, with "estimate, not medical advice" and the name FeFu on the card
 - [ ] It is offered in a tall size for stories and a square size, and is readable in both
 - [ ] All six looks and six backdrops are readable on the card
-- [ ] If health went down, the app does not suggest sharing it as progress
+- [ ] If the years lost went up, the app does not suggest sharing it as progress
 - [ ] Where there is no share menu, as in some browsers, the picture can be saved
 - [ ] Tests cover the hidden details and the numbers on the card

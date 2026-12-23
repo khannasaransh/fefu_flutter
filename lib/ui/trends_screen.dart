@@ -24,8 +24,8 @@ typedef _Day = ({
   int day,
   double air,
   double smoked,
+  double yearsLost,
   double health,
-  double lifespan,
 });
 
 class TrendsScreen extends ConsumerStatefulWidget {
@@ -71,7 +71,9 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               builder: (context) => ListTile(
                 leading: const Icon(Icons.compare_arrows),
                 title: const Text('What if?'),
-                subtitle: Text('${lung.name} with fewer or more cigarettes'),
+                subtitle: Text(
+                  '${lung.name} with other cigarettes, or in another city',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/compare', extra: openFrom(context)),
               ),
@@ -87,6 +89,16 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             )
           else ...[
             ChartCard(
+              title: 'Years lost',
+              note: '${timeSpan(days.last.yearsLost)}, at this rate',
+              chart: _LineChart(
+                days: days,
+                value: (d) => d.yearsLost,
+                say: timeSpan,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ChartCard(
               title: 'Cigarettes a day',
               note:
                   '$_todaySoFar: ${count(days.last.smoked)} smoked and '
@@ -101,15 +113,9 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               chart: _LineChart(
                 days: days,
                 value: (d) => d.health,
-                low: 0,
+                say: (health) => '${health.round()} of 100',
                 high: 100,
               ),
-            ),
-            const SizedBox(height: 12),
-            ChartCard(
-              title: 'Projected lifespan',
-              note: 'Now ${days.last.lifespan.toStringAsFixed(1)} years',
-              chart: _LineChart(days: days, value: (d) => d.lifespan),
             ),
           ],
           const SectionTitle('Memorial wall'),
@@ -147,8 +153,8 @@ List<_Day> _daysOf(Lung lung) => [
       day: lung.days[i].day,
       air: lung.days[i].airDose,
       smoked: lung.days[i].cigarettes,
+      yearsLost: s.projectedYearsLost,
       health: s.health,
-      lifespan: s.projectedLifespan,
     ),
 ];
 
@@ -251,11 +257,7 @@ FlTitlesData _titles(BuildContext context, List<_Day> days, double step) {
         interval: step,
         getTitlesWidget: (v, meta) => SideTitleWidget(
           meta: meta,
-          child: Text(
-            v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1),
-            style: style,
-            softWrap: false,
-          ),
+          child: Text(axisNumber(v), style: style, softWrap: false),
         ),
       ),
     ),
@@ -292,8 +294,11 @@ FlGridData _grid(BuildContext context, double step) => FlGridData(
   ),
 );
 
+String axisNumber(double v) =>
+    v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+
 /// A round step that gives about four grid lines.
-double _step(double range) {
+double roundStep(double range) {
   final rough = max(range, 0.4) / 4;
   final unit = pow(10, (log(rough) / ln10).floor()).toDouble();
   return [1, 2, 5, 10].map((m) => m * unit).firstWhere((s) => s >= rough);
@@ -318,7 +323,7 @@ class _DoseChart extends StatelessWidget {
           )
         : BarChartRodStackItem(from, to, colour);
     final top = days.map((d) => d.air + d.smoked).reduce(max);
-    final step = _step(top);
+    final step = roundStep(top);
     final high = max(step, (top / step).ceil() * step);
     final gap = high * 2 / 150; // 2 px between the stacked parts
     return LayoutBuilder(
@@ -382,12 +387,16 @@ class _LineChart extends StatelessWidget {
   const _LineChart({
     required this.days,
     required this.value,
-    this.low,
+    required this.say,
     this.high,
   });
   final List<_Day> days;
   final double Function(_Day) value;
-  final double? low;
+
+  /// A value in words.
+  final String Function(double) say;
+
+  /// The top of the scale, or null for what the values need.
   final double? high;
 
   @override
@@ -396,16 +405,12 @@ class _LineChart extends StatelessWidget {
     final colour = seriesColours(context).air;
     final today = days.length - 1;
     FlSpot spot(int i) => FlSpot(i.toDouble(), value(days[i]));
-    final values = days.map(value);
-    final least = values.reduce(min), most = values.reduce(max);
-    final step = low != null && high != null
-        ? (high! - low!) / 4
-        : _step(max(2, most - least));
-    final bottom = low ?? ((least / step).floor() - 0.0) * step;
-    final top = high ?? max(bottom + step, (most / step).ceil() * step);
+    final most = days.map(value).reduce(max);
+    final step = high == null ? roundStep(max(1, most)) : high! / 4;
+    final top = high ?? max(1, (most / step).ceil()) * step;
     return LineChart(
       LineChartData(
-        minY: bottom,
+        minY: 0,
         maxY: top,
         minX: 0,
         maxX: max(1, days.length - 1).toDouble(),
@@ -434,7 +439,7 @@ class _LineChart extends StatelessWidget {
                 s.bar.color == _unseen
                     ? LineTooltipItem(
                         '${_dayName(days, s.x.round())}\n'
-                        '${s.y.toStringAsFixed(1)}',
+                        '${say(s.y)}',
                         TextStyle(color: scheme.onInverseSurface),
                       )
                     : null,
@@ -491,8 +496,8 @@ class _DayTable extends StatelessWidget {
         DataColumn(label: Text('Day')),
         DataColumn(label: Text('Air'), numeric: true),
         DataColumn(label: Text('Smoked'), numeric: true),
+        DataColumn(label: Text('Years lost'), numeric: true),
         DataColumn(label: Text('Health'), numeric: true),
-        DataColumn(label: Text('Lifespan'), numeric: true),
       ],
       rows: [
         for (final (i, d) in days.indexed.toList().reversed)
@@ -501,8 +506,8 @@ class _DayTable extends StatelessWidget {
               DataCell(Text(_dayName(days, i))),
               DataCell(Text(d.air.toStringAsFixed(1))),
               DataCell(Text(d.smoked.toStringAsFixed(1))),
+              DataCell(Text(d.yearsLost.toStringAsFixed(1))),
               DataCell(Text('${d.health.round()}')),
-              DataCell(Text(d.lifespan.toStringAsFixed(1))),
             ],
           ),
       ],

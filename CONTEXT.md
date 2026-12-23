@@ -1,4 +1,4 @@
-# Breathkin — Context
+# FeFu — Context
 
 A cross-platform Flutter app with a **digital lung** avatar that the user tries to keep alive and healthy. The lung reacts to two real-world inputs: the user's **smoking** and the **air quality** where they are. App time runs at **10x** real time, so habits show their long-term effects within weeks.
 
@@ -15,9 +15,9 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 
 | Term | Meaning |
 |---|---|
-| **Breathkin** | The app. |
+| **FeFu** | The app. Also its first character: see Look. |
 | **Digital Lung** | The user's avatar. Its state is derived entirely from exposure history. |
-| **Look** | Which of six characters the lung is drawn as on the home screen: Mochi (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the user picks that. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-mochi.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
+| **Look** | Which of six characters the lung is drawn as on the home screen: FeFu (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the user picks that. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-fefu.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Backdrop** | The land the lung stands in on the home screen: open sky, meadow, mountains, coast, city or aurora. The air in front of it is always today’s PM2.5. ([ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
 | **Daily dose** | Total CE for one real day = cigarettes smoked + CE from air breathed. |
@@ -31,14 +31,15 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Lung health** | 0–100: 100 minus reversible damage, capped by scarring. ([ADR-0008](docs/adr/0008-metric-set.md)) |
 | **Immunity** | 0–100, fast-moving. When low, there is a chance of **infection events** (deterministic, seeded). |
 | **Mood** | A label driven by the trend (improving = happy), not by the health level. |
-| **Projected lifespan** | The sim age at which the lung would fail if the last 7 real days' average dose continued. |
+| **Projected lifespan** | The sim age at which the lung would fail if the average dose of the last 7 finished real days continued. |
+| **Years lost** | The one headline number for how the lung is doing: a full life in clean air minus the projected lifespan. Always said with "at this rate", and in months below one year. ([ADR-0033](docs/adr/0033-years-lost.md)) |
 | **Crisis** | Health staying at 10 or below for 2 real days. It kills the lung. ([ADR-0022](docs/adr/0022-crisis-death.md)) |
 | **Death / Memorial** | From reaching the lifespan or from a crisis: a memorial screen with stats, then a new lung. |
 | **Smoke-free check** | The evening "Smoke-free today?" prompt for smokers. If unanswered and nothing was logged, the day counts at the baseline. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md)) |
 | **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
 | **Daily limit** | The most cigarettes for a day under the smoking goal. |
-| **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, beside the days as they were. No infections, and today is left out. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
+| **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, in another city’s air, or both, beside the days as they were. No infections, and today is left out. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
 | **Primary device** | The phone. Only it contributes location samples. |
 | **Grid cell** | A coarse map square. Air quality is fetched and cached per cell by a Supabase server function. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) |
 
@@ -56,7 +57,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Avatar:** a cute but honest cartoon lung with a face. Damage shows on the body, mood in the face. ([ADR-0013](docs/adr/0013-avatar-style.md))
 - **Mitigations:** an N95 log reduces the outdoor dose; an air-purifier setting reduces the indoor dose; a "hours outside" setting splits each day between the two. ([ADR-0014](docs/adr/0014-mitigation-actions.md))
 - **Notifications:** check-in, bad-air alerts, milestones, lung-health warnings. At most 2 a day. ([ADR-0015](docs/adr/0015-notifications.md))
-- **Display:** cigarette-equivalents as the headline; local AQI (US / European / India scale) shown smaller. ([ADR-0016](docs/adr/0016-aqi-display.md))
+- **Display:** cigarette-equivalents as today's headline; local AQI (US / European / India scale) shown smaller. ([ADR-0016](docs/adr/0016-aqi-display.md)) How the lung is doing is one number, the years lost. ([ADR-0033](docs/adr/0033-years-lost.md))
 - **Onboarding:** disclaimer → name your lung → age (18+) → smoking baseline → location → notifications → the lung is born. ([ADR-0017](docs/adr/0017-onboarding.md))
 - **Absence and death:** after 3+ days away, one catch-up question. Dead lungs go on the **memorial wall**; the new lung starts fresh. ([ADR-0018](docs/adr/0018-absence-and-rebirth.md))
 

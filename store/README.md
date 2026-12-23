@@ -18,7 +18,7 @@ Needs Chrome, Pillow, and Cooper Black (it comes with Microsoft Office).
 
 ## Before you upload
 
-- Search for "Breathkin" as a trademark (ADR-0027).
+- Search for "FeFu" as a trademark (ADR-0027).
 - Both stores ask for a privacy policy link and for what data is collected. This app handles rough location and smoking records.
 - Google Play also has a health apps declaration.
 - Check the quitline numbers in the description again (ADR-0026).

@@ -109,11 +109,11 @@ def specks(w, h, count, colour, seed=3, box=(0, 0, 1, 1), clear=None):
     )
 
 
-def mochi(mood, x, floor, size):
+def fefu(mood, x, floor, size):
     """Standing on [floor], with [x] its middle. It fills 89% of its picture's
     width, and its feet are 85% of the way down."""
     return (
-        f'<img class="a" src="{(RAW / f"mochi-{mood}.png").as_uri()}" '
+        f'<img class="a" src="{(RAW / f"fefu-{mood}.png").as_uri()}" '
         f'style="width:{size:.0f}px;left:{x - size / 2:.0f}px;top:{floor - size * .85:.0f}px">'
     )
 
@@ -178,7 +178,7 @@ def portrait(i, w, h, kind, units):
         )
     elif shot == "trends":
         for mood, at in (("sick", .24), ("uneasy", .5), ("happy", .76)):
-            back += mochi(mood, w * at, top + 4, w * (.225 if phone else .17))
+            back += fefu(mood, w * at, top + 4, w * (.225 if phone else .17))
     return back + text + device(shot, kind, units, left, top, wide)[0] + front
 
 
@@ -194,10 +194,10 @@ def landscape(i, w, h, kind, units):
     elif shot == "smog":
         back = specks(w, h, 150, "#5f411a", clear=(.02, .16, .34, .56))
     elif shot == "plan":
-        front = mochi("content", w * .165, h * .93, w * .22)
+        front = fefu("content", w * .165, h * .93, w * .22)
     elif shot == "trends":
         for mood, at, size in (("sick", .072, .092), ("uneasy", .165, .1), ("happy", .264, .108)):
-            front += mochi(mood, w * at, h * .9, w * size)
+            front += fefu(mood, w * at, h * .9, w * size)
     text = words(headline, line, ink, w * .035, text_top, w * .29, w * .0425, "left")
     return back + text + device(shot, kind, units, left, top, wide)[0] + front
 
@@ -213,11 +213,11 @@ def feature():
         sky
         + specks(w, h, 60, "#5f411a", 21, (.76, 0, 1, 1))
         + clouds(w, h, .74, 9, .5)
-        + mochi("sad", 916, 436, 224)
-        + mochi("happy", 626, 452, 430)
+        + fefu("sad", 916, 436, 224)
+        + fefu("happy", 626, 452, 430)
         + clouds(w, h, .86, 5)
         + '<div class="a" style="left:52px;top:118px;width:420px;color:#0c2f40">'
-        '<h1 style="font-size:78px">Breathkin</h1>'
+        '<h1 style="font-size:78px">FeFu</h1>'
         '<p style="font-size:29px;margin-top:14px;width:330px">The little lung that breathes your air</p></div>'
     )
 

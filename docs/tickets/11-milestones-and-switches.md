@@ -8,7 +8,9 @@
 
 - [ ] Settings has a switch for each type of notification that exists, and a switch only appears once its type works
 - [ ] No more than 2 notifications arrive on one day, whatever the types; the more important ones win
-- [ ] Milestones cover smoke-free days in a row and a longer projected lifespan
+- [ ] Milestones cover all smoke-free days, smoke-free days in a row, and fewer years lost (ADR-0033)
+- [ ] A slip never takes away the total: the app says "11 smoke-free days this month", not "0 days in a row"
+- [ ] No notification mentions a craving or a slip, because others can read it on a locked phone
 - [ ] Each milestone is announced once, and is also kept in the app
 - [ ] A logged cigarette is never celebrated, and no message makes the user feel guilty
 - [ ] The evening check-in keeps working as before

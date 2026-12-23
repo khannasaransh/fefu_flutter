@@ -1,4 +1,4 @@
-# Breathkin
+# FeFu
 
 A digital lung that breathes your air and shares your smoking habits. Ten days pass for it every real day. Everything it shows is an estimate, not medical advice.
 

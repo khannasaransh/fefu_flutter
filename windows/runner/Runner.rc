@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.digitallung" "\0"
-            VALUE "FileDescription", "Breathkin" "\0"
+            VALUE "CompanyName", "FeFu" "\0"
+            VALUE "FileDescription", "FeFu" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "airapp_flutter" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.digitallung. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 FeFu. All rights reserved." "\0"
             VALUE "OriginalFilename", "airapp_flutter.exe" "\0"
-            VALUE "ProductName", "Breathkin" "\0"
+            VALUE "ProductName", "FeFu" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

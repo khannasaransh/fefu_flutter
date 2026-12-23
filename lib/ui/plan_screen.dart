@@ -196,8 +196,8 @@ String _situation(String name, LungPlan plan) {
   return '${plan.goal == null ? 'A usual day' : 'A usual day before the plan'}: '
       '$n ${n == '1' ? 'cigarette' : 'cigarettes'} smoked, and air as harmful '
       'as ${count(plan.air)} more.'
-      '${plan.withPlan == null ? ' At this rate, $name’s health will be '
-                '${plan.asNow.health.last.round()} of 100 in $planDays days.' : ''}';
+      '${plan.withPlan == null ? ' At this rate, $name loses '
+                '${timeSpan(plan.asNow.yearsLost.last)}.' : ''}';
 }
 
 String? _progress(LungPlan plan) {
@@ -310,15 +310,16 @@ class _SmokingStep extends StatelessWidget {
   }
 }
 
-/// What an action would add in [planDays] days.
+/// The time an action wins back when it is kept up for [planDays] days.
 class _Gains extends StatelessWidget {
   const _Gains(this.option);
   final PlanOption option;
 
   @override
   Widget build(BuildContext context) => Text(
-    '+${option.healthGain.round()} health · '
-    '+${option.yearsGain.toStringAsFixed(1)} years lifespan',
+    // Late in life even a real gain can be under a month.
+    'Get back '
+    '${option.yearsGain * 12 < 0.5 ? 'a few days' : timeSpan(option.yearsGain)}',
     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
       color: Theme.of(context).colorScheme.primary,
       fontWeight: FontWeight.w600,
@@ -408,15 +409,15 @@ class _ForecastChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final colours = seriesColours(context);
     final lines = [
-      HealthLine('With your plan', then.health, colours.air),
-      HealthLine('If nothing changes', now.health, colours.smoked),
+      YearsLine('With your plan', then.yearsLost, colours.air),
+      YearsLine('If nothing changes', now.yearsLost, colours.smoked),
     ];
     return ChartCard(
-      title: 'Health ${then.health.last.round()} of 100 with your plan',
-      note: '${now.health.last.round()} if nothing changes',
+      title: '${timeSpan(then.yearsLost.last)} lost with your plan',
+      note: '${timeSpan(now.yearsLost.last)} if nothing changes',
       legend: [for (final l in lines) (l.name, l.colour)],
       height: 170,
-      chart: HealthChart(
+      chart: YearsChart(
         lines: lines,
         days: planDays,
         every: 10,

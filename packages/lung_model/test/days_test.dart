@@ -44,6 +44,21 @@ void main() {
     expect(days.first.logged, 8);
   });
 
+  test('a part birth day stands for a usual day, or for more if smoked', () {
+    double first(List<LungEvent> events, {int hour = 18}) =>
+        resolve([smoker(5), ...events], bornAt: at(0, hour)).first.wholeDay;
+    expect(first([]), 5);
+    expect(first([SmokeTotal(at(0, 20), d(0), 1)]), 5);
+    expect(first([SmokeTotal(at(0, 20), d(0), 9)]), 9);
+    expect(first([CatchUp(at(3), d(3), from: d(0), to: d(0), perDay: 12)]), 12);
+    // Born at midnight, the day was whole.
+    expect(first([SmokeTotal(at(0, 20), d(0), 1)], hour: 0), 1);
+    expect(
+      resolve([smoker(5), Smoked(at(1), d(1))], bornAt: at(0, 18))[1].wholeDay,
+      1,
+    );
+  });
+
   test('a smoke-free confirmation counts as zero, not as the baseline', () {
     final days = resolve([smoker(5), SmokeTotal(at(1, 21), d(1), 0)]);
     expect(days[1].cigarettes, 0);
@@ -108,6 +123,14 @@ void main() {
       );
       // Fully outdoors: 1 / 0.5625 of the typical person's dose.
       expect(days[0].airDose, closeTo(1.78, 0.005));
+    });
+
+    test('a day keeps the habits it was lived with', () {
+      final days = resolve([
+        HabitsChanged(at(1), d(1), hoursOutside: 8, purifier: true),
+      ]);
+      expect(days.map((x) => x.hoursOutside), [3, 8, 8, 8]);
+      expect(days.map((x) => x.purifier), [false, true, true, true]);
     });
 
     test('missing days reuse the last known value and say so', () {

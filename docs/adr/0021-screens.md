@@ -4,6 +4,6 @@
 
 ## Decision
 - **Lung** (home): avatar, today's cigarette-equivalents, metrics, log-cigarette button, N95 toggle.
-- **Trends**: charts of dose, health and lifespan, plus the memorial wall.
+- **Trends**: charts of years lost, dose and health, plus the memorial wall.
 - **Settings**: baseline, city, mitigations, notifications, AQI scale, disclaimer.
 - Bottom tabs on phones, a side rail on desktop and wide web.

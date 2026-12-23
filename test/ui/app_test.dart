@@ -5,6 +5,7 @@ import 'package:airapp_flutter/app.dart';
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
+import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:airapp_flutter/ui/open_sky.dart';
 import 'package:drift/native.dart';
@@ -131,7 +132,7 @@ void main() {
   group('onboarding', () {
     testWidgets('opens with the name of the app', (tester) async {
       await open(tester);
-      expect(find.text('Breathkin'), findsOneWidget);
+      expect(find.text('FeFu'), findsOneWidget);
       expect(find.text('Look after a digital lung'), findsOneWidget);
     });
 
@@ -316,7 +317,7 @@ void main() {
       });
     }
 
-    testWidgets('shows Mochi, and the 3D lung behind the 3D button', (
+    testWidgets('shows FeFu, and the 3D lung behind the 3D button', (
       tester,
     ) async {
       await live();
@@ -434,14 +435,63 @@ void main() {
       expect(find.textContaining('0.9 from the air'), findsOneWidget);
     });
 
-    testWidgets('the lung’s numbers can be explained', (tester) async {
-      await live();
+    testWidgets('shows only the years lost, and the rest on a tap', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 10);
+      now = DateTime(2026, 3, 2, 9);
+      await store.setTodayTotal(10);
       await open(tester);
-      expect(find.text('Lung age'), findsOneWidget);
-      expect(find.text('Lifespan'), findsOneWidget);
-      await tester.tap(find.byTooltip('What these numbers mean'));
+      // 10 a day at 30 costs 6.1 of the 80 years.
+      expect(find.text('6.1 years lost'), findsOneWidget);
+      expect(find.text('at this rate'), findsOneWidget);
+      expect(find.textContaining('Health'), findsNothing);
+      await tester.tap(find.byTooltip('What this number means'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('a full life of 80 years'), findsOneWidget);
+      expect(find.textContaining('would then reach 73.9'), findsOneWidget);
+      expect(find.textContaining('Health: '), findsOneWidget);
+      expect(find.textContaining('Immunity: '), findsOneWidget);
       expect(find.textContaining('ages ten days'), findsOneWidget);
+    });
+
+    testWidgets('the years lost hold still all day, then count it', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 10);
+      now = DateTime(2026, 3, 2, 0, 5);
+      await open(tester);
+      expect(find.text('6.1 years lost'), findsOneWidget);
+      now = DateTime(2026, 3, 2, 22);
+      await store.setTodayTotal(30);
+      await open(tester);
+      expect(find.text('6.1 years lost'), findsOneWidget);
+      await tester.tap(find.byTooltip('What this number means'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('counts once it is over'), findsOneWidget);
+      now = DateTime(2026, 3, 3, 0, 5);
+      await open(tester);
+      // The mean of 10 and 30: 20 a day costs 10.9.
+      expect(find.text('11 years lost'), findsOneWidget);
+    });
+
+    testWidgets('a new lung starts from the usual day', (tester) async {
+      air.levels = {delhi.cell: 0};
+      now = DateTime(2026, 3, 1, 8);
+      await live(baseline: 10);
+      await open(tester);
+      expect(find.text('6.1 years lost'), findsOneWidget);
+      await tester.tap(find.byTooltip('What this number means'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('goes by your usual day'), findsOneWidget);
+      // Few are logged on what is left of the day, and the rest is not known.
+      now = DateTime(2026, 3, 1, 23);
+      await store.setTodayTotal(3);
+      now = DateTime(2026, 3, 2, 8);
+      await open(tester);
+      expect(find.text('6.1 years lost'), findsOneWidget);
     });
 
     testWidgets('no half-cut link shows under the figures', (tester) async {
@@ -450,7 +500,7 @@ void main() {
       tester.view.viewPadding = bar;
       await live();
       await open(tester);
-      expect(find.text('Lifespan').hitTestable(), findsOneWidget);
+      expect(find.text('at this rate').hitTestable(), findsOneWidget);
       final link = find.text('Trends', skipOffstage: false);
       expect(tester.getTopLeft(link).dy, greaterThanOrEqualTo(900));
     });
@@ -979,8 +1029,17 @@ void main() {
       await open(tester);
       for (final screen in ['Trends', 'Plan']) {
         await go(tester, screen);
-        // One line of 12 point text at double size.
-        expect(tester.getSize(find.text('100')).height, lessThan(40));
+        final labels = screen == 'Trends'
+            ? find.text('100')
+            : find.descendant(
+                of: find.byType(YearsChart),
+                matching: find.byType(Text),
+              );
+        expect(labels, findsWidgets);
+        for (final label in labels.evaluate()) {
+          // One line of 12 point text at double size.
+          expect(label.size!.height, lessThan(40));
+        }
       }
     });
 
@@ -1070,13 +1129,11 @@ void main() {
       final [real, other] = health(tester);
       expect(other, 100);
       expect(real, lessThan(75));
-      expect(find.text('80.0 years'), findsOneWidget);
+      expect(find.text('6.1 years'), findsOneWidget);
+      expect(find.text('0 years'), findsOneWidget);
+      expect(find.text('lost at this rate'), findsNWidgets(2));
       expect(
-        find.text(
-          'Without cigarettes, Puff’s health would be '
-          '${100 - real.round()} points higher and its lifespan '
-          '6.1 years longer.',
-        ),
+        find.text('Without cigarettes, Puff would lose 6.1 years less.'),
         findsOneWidget,
       );
       expect(find.textContaining('not medical advice'), findsOneWidget);
@@ -1099,8 +1156,7 @@ void main() {
       await type(tester, '20');
       await tap(tester, 'Save');
       expect(health(tester).last, lessThan(real - 20));
-      expect(find.textContaining('points lower'), findsOneWidget);
-      expect(find.textContaining('years shorter'), findsOneWidget);
+      expect(find.textContaining('years more.'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -1112,7 +1168,26 @@ void main() {
     testWidgets('lets someone who does not smoke ask too', (tester) async {
       await compare(tester, perDay: 0);
       expect(find.textContaining('With 5 a day'), findsWidgets);
-      expect(find.textContaining('points lower'), findsOneWidget);
+      expect(find.textContaining('years more.'), findsOneWidget);
+    });
+
+    testWidgets('says what still differs after a clean week', (tester) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 10);
+      for (var day = 1; day <= 11; day++) {
+        now = DateTime(2026, 3, day, 21);
+        await store.setTodayTotal(day <= 3 ? 10 : 0);
+        await store.refreshAir();
+      }
+      now = DateTime(2026, 3, 12, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      expect(
+        find.textContaining('about as much time, but its health would be'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('higher.'), findsOneWidget);
     });
 
     testWidgets('asks to come back when the lung was born today', (
@@ -1127,6 +1202,115 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Memorial wall'), findsOneWidget);
+    });
+
+    /// Picks a city in the comparison, with the search used everywhere.
+    Future<void> pickCity(WidgetTester tester, String city) async {
+      await tester.tap(find.byTooltip('Pick another city'));
+      await tester.pumpAndSettle();
+      await type(tester, city);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, city));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows life in another city, with what was smoked', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 125.4, goa.cell: 11};
+      await compare(tester, perDay: 10);
+      final records = (await db.select(db.records).get()).length;
+      await pickCity(tester, 'Goa');
+      expect(find.text('125 µg/m³ of PM2.5'), findsOneWidget);
+      expect(find.text('11 µg/m³ of PM2.5'), findsOneWidget);
+      expect(find.text('≈ 10 a day'), findsNWidgets(2));
+      expect(find.text('Delhi'), findsOneWidget);
+      expect(find.textContaining('In Goa, Puff would lose'), findsOneWidget);
+      expect(find.textContaining('Life in Goa starts'), findsNothing);
+      final [real, other] = health(tester);
+      expect(other, greaterThan(real));
+
+      // It was only a question.
+      expect(await db.select(db.records).get(), hasLength(records));
+      expect((await store.load()).place!.label, 'Delhi');
+    });
+
+    testWidgets('changes the city and the amount together', (tester) async {
+      air.levels = {delhi.cell: 125.4, goa.cell: 0};
+      await compare(tester, perDay: 10);
+      await pickCity(tester, 'Goa');
+      await tester.tap(find.byTooltip('Type an amount'));
+      await tester.pumpAndSettle();
+      await type(tester, '0');
+      await tap(tester, 'Save');
+      expect(health(tester).last, 100);
+      expect(
+        find.textContaining('In Goa without cigarettes, Puff would lose'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Use what I smoked');
+      expect(find.textContaining('In Goa, Puff would'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back to my own air'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('µg/m³'), findsNothing);
+      expect(
+        find.textContaining('Without cigarettes, Puff would'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says from when, for a lung older than the air history', (
+      tester,
+    ) async {
+      air.levels[goa.cell] = 0;
+      await live(baseline: 0);
+      now = DateTime(2026, 6, 28, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      await pickCity(tester, 'Goa');
+      expect(
+        find.textContaining('Life in Goa starts on 30 Mar 2026'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without a connection, the city can be tried again', (
+      tester,
+    ) async {
+      air.levels[goa.cell] = 0;
+      await compare(tester, perDay: 10);
+      air.offline = true;
+      await pickCity(tester, 'Goa');
+      expect(find.textContaining('Check your connection'), findsOneWidget);
+      expect(find.textContaining('µg/m³'), findsNothing);
+      air.offline = false;
+      await tap(tester, 'Try again');
+      expect(find.textContaining('Check your connection'), findsNothing);
+      expect(find.textContaining('In Goa, Puff would'), findsOneWidget);
+    });
+
+    testWidgets('says so when a city has no air data', (tester) async {
+      await compare(tester, perDay: 10);
+      await pickCity(tester, 'Goa');
+      expect(find.textContaining('no air data for Goa'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.textContaining('µg/m³'), findsNothing);
+    });
+
+    testWidgets('does not compare with air of one’s own that is missing', (
+      tester,
+    ) async {
+      air.levels = {goa.cell: 44};
+      await compare(tester, perDay: 10);
+      await pickCity(tester, 'Goa');
+      expect(find.textContaining('no air data yet for Puff'), findsOneWidget);
+      air.levels[delhi.cell] = 88;
+      now = now.add(const Duration(hours: 4));
+      await tap(tester, 'Try again');
+      expect(find.text('88 µg/m³ of PM2.5'), findsOneWidget);
     });
 
     testWidgets('says calmly when the other lung would have died', (
@@ -1163,7 +1347,9 @@ void main() {
       (Size(1200, 800), 1.0),
     ]) {
       testWidgets('fits in $size with text at $words', (tester) async {
+        air.levels[goa.cell] = 44;
         await compare(tester, perDay: 5);
+        await pickCity(tester, 'Goa');
         tester.platformDispatcher.textScaleFactorTestValue = words;
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
@@ -1183,7 +1369,7 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('Change the look'));
       await tester.pumpAndSettle();
-      expect(find.text('Mochi'), findsOneWidget);
+      expect(find.text('FeFu'), findsOneWidget);
       await tester.tap(find.byTooltip('Next lung'));
       await tester.pumpAndSettle();
       expect(find.text('Sprout'), findsOneWidget);
@@ -1213,7 +1399,7 @@ void main() {
       await tester.tap(find.byTooltip('Close without changing'));
       await tester.pumpAndSettle();
       final lung = find.byType(LungCharacter);
-      expect(tester.widget<LungCharacter>(lung).look, CharacterLook.mochi);
+      expect(tester.widget<LungCharacter>(lung).look, CharacterLook.fefu);
     });
 
     for (final (size, words) in const [

@@ -1,6 +1,6 @@
 # 25: Privacy policy
 
-**What to build:** Users and both app stores can read in plain words what Breathkin collects, why, where it goes and how to delete it. It has to match what the app really does, so it comes after the features that send data.
+**What to build:** Users and both app stores can read in plain words what FeFu collects, why, where it goes and how to delete it. It has to match what the app really does, so it comes after the features that send data.
 
 A person who knows the law should read it before launch.
 

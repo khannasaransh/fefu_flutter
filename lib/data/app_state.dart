@@ -6,7 +6,7 @@ import 'plan.dart';
 enum AppPhase { onboarding, catchUp, alive, dead }
 
 /// How the lung is drawn. It never changes how the lung lives (ADR-0031).
-enum CharacterLook { mochi, sprout, duo, nova, frost, bumble }
+enum CharacterLook { fefu, sprout, duo, nova, frost, bumble }
 
 /// What the lung stands in. The air decides its colours (ADR-0031).
 enum Backdrop { sky, meadow, mountains, coast, city, aurora }
@@ -113,6 +113,7 @@ class Lung {
     required this.startAge,
     required this.bornAt,
     required this.days,
+    required this.places,
     required this.states,
   });
   final String id;
@@ -120,6 +121,9 @@ class Lung {
   final double startAge;
   final DateTime bornAt;
   final List<ResolvedDay> days;
+
+  /// The short name of where it mostly was, for each of [days].
+  final List<String> places;
   final List<LungState> states;
 
   ResolvedDay get today => days.last;
@@ -139,7 +143,7 @@ class AppSnapshot {
     this.aqiScale = AqiScale.us,
     this.aqiScaleIsAuto = true,
     this.eveningCheck = true,
-    this.look = CharacterLook.mochi,
+    this.look = CharacterLook.fefu,
     this.backdrop = Backdrop.sky,
     this.reminders = const [],
   });

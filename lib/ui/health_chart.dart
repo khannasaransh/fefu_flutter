@@ -1,27 +1,25 @@
+import 'dart:math';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
-import 'trends_screen.dart' show labelSpace;
+import 'trends_screen.dart' show axisNumber, labelSpace, roundStep;
+import 'words.dart';
 
-/// One lung's health, day by day.
-class HealthLine {
-  const HealthLine(
-    this.name,
-    this.health,
-    this.colour, {
-    this.imagined = false,
-  });
+/// The years one lung loses, at the rate of each day.
+class YearsLine {
+  const YearsLine(this.name, this.years, this.colour, {this.imagined = false});
   final String name;
-  final List<double> health;
+  final List<double> years;
   final Color colour;
 
   /// Dashed. A real line under it still shows when both are the same.
   final bool imagined;
 }
 
-/// Several lungs' health on one scale, for lines that start on the same day.
-class HealthChart extends StatelessWidget {
-  const HealthChart({
+/// The years several lungs lose, for lines that start on the same day.
+class YearsChart extends StatelessWidget {
+  const YearsChart({
     super.key,
     required this.lines,
     required this.days,
@@ -29,7 +27,7 @@ class HealthChart extends StatelessWidget {
     required this.dayName,
     this.axisName,
   });
-  final List<HealthLine> lines;
+  final List<YearsLine> lines;
 
   /// How many days the chart covers. A line may end sooner.
   final int days;
@@ -43,16 +41,18 @@ class HealthChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context), scheme = theme.colorScheme;
     final small = theme.textTheme.bodySmall;
+    final most = lines.expand((l) => l.years).reduce(max);
+    final step = roundStep(max(1, most));
     return LineChart(
       LineChartData(
         minY: 0,
-        maxY: 100,
+        maxY: max(1, (most / step).ceil()) * step,
         minX: 0,
         maxX: days.toDouble(),
         borderData: FlBorderData(show: false),
         gridData: FlGridData(
           drawVerticalLine: false,
-          horizontalInterval: 25,
+          horizontalInterval: step,
           getDrawingHorizontalLine: (_) =>
               FlLine(color: scheme.outlineVariant, strokeWidth: 1),
         ),
@@ -63,10 +63,10 @@ class HealthChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: labelSpace(context, 36),
-              interval: 25,
+              interval: step,
               getTitlesWidget: (v, meta) => SideTitleWidget(
                 meta: meta,
-                child: Text('${v.round()}', style: small, softWrap: false),
+                child: Text(axisNumber(v), style: small, softWrap: false),
               ),
             ),
           ),
@@ -101,7 +101,7 @@ class HealthChart extends StatelessWidget {
             getTooltipItems: (spots) => [
               for (final s in spots)
                 LineTooltipItem(
-                  '${lines[s.barIndex].name}: ${s.y.round()}',
+                  '${lines[s.barIndex].name}: ${timeSpan(s.y)}',
                   TextStyle(color: scheme.onInverseSurface),
                 ),
             ],
@@ -111,7 +111,7 @@ class HealthChart extends StatelessWidget {
           for (final line in lines)
             LineChartBarData(
               spots: [
-                for (final (i, h) in line.health.indexed)
+                for (final (i, h) in line.years.indexed)
                   FlSpot(i.toDouble(), h),
               ],
               color: line.colour,

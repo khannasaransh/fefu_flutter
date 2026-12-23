@@ -80,10 +80,13 @@ class ResolvedDay {
     required this.day,
     required this.logged,
     required this.cigarettes,
+    required this.wholeDay,
     required this.pm25,
     required this.airDose,
     required this.airEstimated,
     required this.n95,
+    required this.hoursOutside,
+    required this.purifier,
     required this.steps,
   });
   final int day;
@@ -92,6 +95,10 @@ class ResolvedDay {
   final int? logged;
   final double cigarettes;
 
+  /// The same as [cigarettes], except on a birth day that is only a part. That
+  /// one counts as a usual day, or as what was smoked if that is more.
+  final double wholeDay;
+
   /// The day's mean, in µg/m³.
   final double pm25;
   final double airDose;
@@ -99,10 +106,13 @@ class ResolvedDay {
   /// Nothing was measured for this day, so an earlier value stands in.
   final bool airEstimated;
   final bool n95;
+  final double hoursOutside;
+  final bool purifier;
   final int steps;
 
   double get dose => cigarettes + airDose;
-  DayInput get input => DayInput(dose: dose, steps: steps);
+  DayInput get input =>
+      DayInput(dose: dose, steps: steps, wholeDay: wholeDay + airDose);
 }
 
 /// Cigarette-equivalents breathed in over a day with this mean PM2.5.
@@ -178,13 +188,16 @@ List<ResolvedDay> resolveDays({
     final start = day == birthDay ? _stepsPassed(bornAt) : 0;
     final end = day == today ? _stepsPassed(now) : stepsPerDay;
     final assumed = baseline * end / stepsPerDay;
+    final cigarettes = logged?.toDouble() ?? caughtUp ?? assumed;
+    final isPart = day == birthDay && (start > 0 || day == today);
     final measured = pm25ByDay[day];
     pm25 = measured ?? pm25;
     result.add(
       ResolvedDay(
         day: day,
         logged: logged,
-        cigarettes: logged?.toDouble() ?? caughtUp ?? assumed,
+        cigarettes: cigarettes,
+        wholeDay: isPart ? max(cigarettes, caughtUp ?? baseline) : cigarettes,
         pm25: pm25,
         airDose: airDose(
           pm25,
@@ -194,6 +207,8 @@ List<ResolvedDay> resolveDays({
         ),
         airEstimated: measured == null,
         n95: n95,
+        hoursOutside: hoursOutside,
+        purifier: purifier,
         steps: max(0, end - start),
       ),
     );

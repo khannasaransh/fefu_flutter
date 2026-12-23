@@ -88,9 +88,10 @@ base        = max(80, start age + 15)                       [J]
 lost       += D / 72                                        sim days, each step
 remaining   = base - lung age - lost                        in years
 projected   = lung age + remaining / (1 + D7 / 72)
+years lost  = base - projected                              shown as the headline
 ```
 
-`D7` is the mean dose over the last 7 real days, or fewer for a new lung.
+`D7` is the mean dose over the last 7 finished real days, or fewer for a new lung. Today is left out until it is over, because its dose is still growing and would make the projection look better every morning. The birth day is only a part of a day, so in `D7` it counts as a usual day: the cigarettes a day given at the start, or what was smoked if that is more, plus the air. Damage still uses what was really smoked.
 
 The lung dies in one of two ways:
 

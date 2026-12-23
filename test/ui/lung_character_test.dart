@@ -14,7 +14,7 @@ void main() {
 
   Future<void> show(
     WidgetTester tester, {
-    CharacterLook kind = CharacterLook.mochi,
+    CharacterLook kind = CharacterLook.fefu,
     double health = 100,
     Mood mood = Mood.content,
     int coughs = 0,

@@ -97,9 +97,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
                       children: [
-                        _Figures(state: lung.state),
+                        _YearsLost(state: lung.state),
                         const SizedBox(height: 16),
-                        const _Meanings(),
+                        _Meanings(lung),
                       ],
                     ),
                   ),
@@ -109,10 +109,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           }
           final inset = MediaQuery.paddingOf(context).bottom;
           final scaler = MediaQuery.textScalerOf(context);
-          // What shows of the sheet when it is down: its handle, the three
-          // figures and the disclaimer. Only the handle where the lung and
+          // What shows of the sheet when it is down: its handle, the years
+          // lost and the disclaimer. Only the handle where the lung and
           // its buttons need the height.
-          final figures = scaler.scale(68) + 16;
+          final figures = scaler.scale(72) + 16;
           final roomy =
               box.maxHeight - _handleHeight - figures - inset >
               370 + scaler.scale(190);
@@ -308,7 +308,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onTap: () => context.go(path),
         );
     return [
-      _Figures(state: lung.state, onExplain: _explain),
+      _YearsLost(state: lung.state, onExplain: () => _explain(lung)),
       const SizedBox(height: 12),
       ?gap,
       link(Icons.show_chart, 'Trends', 'Day by day, and past lungs', '/trends'),
@@ -322,14 +322,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
   }
 
-  Future<void> _explain() => showModalBottomSheet<void>(
+  Future<void> _explain(Lung lung) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => const SafeArea(
+    builder: (_) => SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: _Meanings(),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: _Meanings(lung),
       ),
     ),
   );
@@ -851,12 +851,12 @@ class _EveningCard extends StatelessWidget {
   );
 }
 
-/// How the lung is doing, in numbers.
-class _Figures extends StatelessWidget {
-  const _Figures({required this.state, this.onExplain});
+/// The one number that says how the lung is doing (ADR-0033).
+class _YearsLost extends StatelessWidget {
+  const _YearsLost({required this.state, this.onExplain});
   final LungState state;
 
-  /// Opens the meanings, where they are not already beside the numbers.
+  /// Opens the meaning and the other numbers, where they are not beside it.
   final VoidCallback? onExplain;
 
   @override
@@ -866,19 +866,22 @@ class _Figures extends StatelessWidget {
     final explain = onExplain;
     final figures = Column(
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (label, value, digits) in [
-              ('Health', state.health, 0),
-              ('Immunity', state.immunity, 0),
-              ('Lung age', state.lungAge, 1),
-              ('Lifespan', state.projectedLifespan, 1),
-            ])
-              Expanded(
-                child: _Figure(label: label, value: value, digits: digits),
+        MergeSemantics(
+          child: Column(
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: CountingText(
+                  state.projectedYearsLost,
+                  (v) => '${timeSpan(v)} lost',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-          ],
+              Text('at this rate', style: theme.textTheme.bodySmall),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -900,7 +903,7 @@ class _Figures extends StatelessWidget {
     );
     if (explain == null) return figures;
     return Tooltip(
-      message: 'What these numbers mean',
+      message: 'What this number means',
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: explain,
@@ -913,65 +916,45 @@ class _Figures extends StatelessWidget {
   }
 }
 
-class _Figure extends StatelessWidget {
-  const _Figure({
-    required this.label,
-    required this.value,
-    required this.digits,
-  });
-  final String label;
-  final double value;
-  final int digits;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: CountingText(
-              value,
-              (v) => v.toStringAsFixed(digits),
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, style: text.bodySmall),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Meanings extends StatelessWidget {
-  const _Meanings();
+  const _Meanings(this.lung);
+  final Lung lung;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final state = lung.state;
+    final fullLife = state.projectedLifespan + state.projectedYearsLost;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('What the numbers mean', style: text.titleMedium),
-        for (final (name, meaning) in const [
+        for (final (name, value, meaning) in [
+          (
+            'Years lost',
+            null,
+            'What smoke and dirty air take off a full life of '
+                '${fullLife.round()} years, if the last week’s exposure '
+                'continued. ${lung.name} would then reach '
+                '${state.projectedLifespan.toStringAsFixed(1)}. Each cigarette, '
+                'or as much harm from the air, counts as 20 minutes. '
+                '${lung.days.length == 1 ? 'For now it goes by your usual day.' : 'Today counts once it is over.'}',
+          ),
           (
             'Health',
-            'How well the lung is, out of 100. Clean days heal it, but scars '
-                'stay.',
+            '${state.health.round()} of 100',
+            'How well the lung is, as you can see on its body. Clean days heal '
+                'it, but scars stay.',
           ),
           (
             'Immunity',
-            'Its defences, out of 100. When they are low, it can catch an '
-                'infection.',
+            '${state.immunity.round()} of 100',
+            'Its defences. When they are low, it can catch an infection.',
           ),
-          ('Lung age', 'In years. It ages ten days for each of yours.'),
           (
-            'Lifespan',
-            'The age it would reach if the last week’s exposure continued.',
+            'Lung age',
+            state.lungAge.toStringAsFixed(1),
+            'In years. It ages ten days for each of yours.',
           ),
         ])
           Padding(
@@ -979,7 +962,10 @@ class _Meanings extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: text.titleSmall),
+                Text(
+                  value == null ? name : '$name: $value',
+                  style: text.titleSmall,
+                ),
                 Text(meaning),
               ],
             ),

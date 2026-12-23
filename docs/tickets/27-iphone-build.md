@@ -1,6 +1,6 @@
 # 27: iPhone build and test
 
-**What to build:** Breathkin runs on a real iPhone with real air. This needs a Mac, and an Apple developer account to share test builds.
+**What to build:** FeFu runs on a real iPhone with real air. This needs a Mac, and an Apple developer account to share test builds.
 
 **Blocked by:** [14: Connect Supabase](14-connect-supabase.md), [18: Confirm the app ID, name and icon](18-confirm-id-name-icon.md)
 

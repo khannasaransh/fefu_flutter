@@ -17,7 +17,7 @@ part 'lung_styles.dart';
 class LungCharacter extends StatefulWidget {
   const LungCharacter({
     super.key,
-    this.look = CharacterLook.mochi,
+    this.look = CharacterLook.fefu,
     required this.health,
     required this.mood,
     this.coughs = 0,

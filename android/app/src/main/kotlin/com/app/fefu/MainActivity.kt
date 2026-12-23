@@ -1,4 +1,4 @@
-package com.digitallung.airapp_flutter
+package com.app.fefu
 
 import io.flutter.embedding.android.FlutterActivity
 

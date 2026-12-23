@@ -1,7 +1,7 @@
 import 'package:lung_model/lung_model.dart';
 
 /// The name people see. The systems' own files repeat it (docs/adr/0027).
-const appName = 'Breathkin';
+const appName = 'FeFu';
 
 /// "≈ 4.2 cigarettes". Rounded like [count], so that a dose reads the same
 /// everywhere.
@@ -16,6 +16,23 @@ String count(double n) {
   return tenths < 100 && tenths % 10 != 0
       ? (tenths / 10).toStringAsFixed(1)
       : '${n.round()}';
+}
+
+/// Years as [timeSpan] shows them, so that differences add up on the screen.
+double roundedYears(double years) {
+  final months = (years * 12).round(), tenths = (years * 10).round();
+  if (months < 12) return months / 12;
+  return tenths < 100 ? tenths / 10 : years.roundToDouble();
+}
+
+/// "3.7 years", or "8 months" below one year. None at all is "0 years".
+String timeSpan(double years) {
+  final months = (years * 12).round();
+  if (months > 0 && months < 12) {
+    return '$months ${months == 1 ? 'month' : 'months'}';
+  }
+  final n = count(months == 0 ? 0 : years);
+  return '$n ${n == '1' ? 'year' : 'years'}';
 }
 
 String moodLine(String name, Mood mood) => switch (mood) {

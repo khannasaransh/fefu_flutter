@@ -187,7 +187,7 @@ void main() {
           ..writeAsBytesSync(data!.buffer.asUint8List());
       });
 
-  /// Mochi alone, without a background.
+  /// FeFu alone, without a background.
   for (final (name, health, mood) in const [
     ('happy', 100.0, Mood.happy),
     ('content', 96.0, Mood.content),
@@ -195,7 +195,7 @@ void main() {
     ('sad', 50.0, Mood.sad),
     ('sick', 28.0, Mood.sick),
   ]) {
-    testWidgets('mochi $name', (tester) async {
+    testWidgets('fefu $name', (tester) async {
       tester.view.physicalSize = const Size(700, 700);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -217,7 +217,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await snap(tester, 'mochi-$name', 6);
+      await snap(tester, 'fefu-$name', 6);
     });
   }
 

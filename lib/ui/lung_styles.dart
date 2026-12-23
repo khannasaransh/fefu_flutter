@@ -96,7 +96,7 @@ class _Style {
 }
 
 const _styles = <CharacterLook, _Style>{
-  CharacterLook.mochi: _Style(
+  CharacterLook.fefu: _Style(
     left: (
       Color(0xffffd4cb),
       Color(0xffff8597),

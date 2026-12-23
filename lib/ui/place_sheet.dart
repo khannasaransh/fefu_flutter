@@ -48,37 +48,26 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Where do you breathe?',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 16),
-          CityPicker(onPicked: _use),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _locate,
-            icon: const Icon(Icons.my_location),
-            label: Text(_busy ? 'Finding your area…' : 'Follow my location'),
-          ),
-          if (_refused)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text(
-                'Your area could not be found. Location may be off, or not '
-                'allowed for this app. Pick a city, or try again.',
-              ),
-            ),
-          const SizedBox(height: 12),
-          Text(locationUse, style: Theme.of(context).textTheme.bodySmall),
-        ],
+  Widget build(BuildContext context) => PlaceSheetBody(
+    title: 'Where do you breathe?',
+    children: [
+      CityPicker(onPicked: _use),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _locate,
+        icon: const Icon(Icons.my_location),
+        label: Text(_busy ? 'Finding your area…' : 'Follow my location'),
       ),
-    ),
+      if (_refused)
+        const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Text(
+            'Your area could not be found. Location may be off, or not '
+            'allowed for this app. Pick a city, or try again.',
+          ),
+        ),
+      const SizedBox(height: 12),
+      Text(locationUse, style: Theme.of(context).textTheme.bodySmall),
+    ],
   );
 }

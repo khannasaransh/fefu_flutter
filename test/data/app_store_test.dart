@@ -193,6 +193,76 @@ void main() {
     });
   });
 
+  group('the air of a city one only asks about', () {
+    test('covers the days that are over, and changes nothing else', () async {
+      air.levels[goa.cell] = 44;
+      final store = await onboarded();
+      now = DateTime(2026, 3, 4, 12);
+      await store.refreshAir();
+      final records = await db.select(db.records).get();
+      final pm25 = await store.pm25In(goa);
+      expect(
+        pm25.keys,
+        [for (var d = 1; d <= 3; d++) DateTime(2026, 3, d)].map(dayOf),
+      );
+      expect(pm25.values.toSet(), {44});
+      expect(await db.select(db.records).get(), records);
+      final s = await store.load();
+      expect(s.place, delhi);
+      expect(s.lung!.days.map((d) => d.pm25.round()).toSet(), {22});
+    });
+
+    test('goes back 90 days for an older lung', () async {
+      air.levels[goa.cell] = 44;
+      final store = await onboarded(baseline: 0);
+      now = DateTime(2026, 8, 1, 12);
+      final pm25 = await store.pm25In(goa);
+      expect(pm25, hasLength(90));
+      expect(pm25.keys.first, dayOf(now) - 90);
+    });
+
+    test('is downloaded once, also for later without a connection', () async {
+      air.levels[goa.cell] = 44;
+      final store = await onboarded();
+      now = DateTime(2026, 3, 4, 12);
+      final first = await store.pm25In(goa);
+      final calls = air.calls.length;
+      air.offline = true;
+      expect(await store.pm25In(goa), first);
+      expect(air.calls, hasLength(calls));
+    });
+
+    test(
+      'throws when it cannot be reached, and is empty when there is none',
+      () async {
+        final store = await onboarded();
+        now = DateTime(2026, 3, 4, 12);
+        expect(await store.pm25In(goa), isEmpty);
+        air.offline = true;
+        await expectLater(store.pm25In(goa), throwsException);
+      },
+    );
+
+    test('does not get in the way of moving there', () async {
+      air.levels[goa.cell] = 44;
+      final store = await onboarded();
+      now = DateTime(2026, 3, 4, 12);
+      await store.pm25In(goa);
+      await store.setPlace(goa);
+      now = DateTime(2026, 3, 4, 13);
+      await store.refreshAir();
+      expect((await store.load()).lung!.today.airEstimated, isFalse);
+    });
+  });
+
+  test('a lung knows where it mostly was on each day', () async {
+    final store = await onboarded();
+    now = DateTime(2026, 3, 2, 20);
+    await store.setPlace(goa);
+    now = DateTime(2026, 3, 3, 12);
+    expect((await store.load()).lung!.places, ['Delhi', 'Delhi', 'Goa']);
+  });
+
   group('coming back after an absence', () {
     test('of 3 days asks one question, whose answer fills the gap', () async {
       final store = await onboarded();
@@ -367,16 +437,33 @@ void main() {
   });
 
   group('the look', () {
-    test('is Mochi in the open sky, until something else is picked', () async {
+    test('is FeFu in the open sky, until something else is picked', () async {
       final store = await onboarded();
       var s = await store.load();
-      expect((s.look, s.backdrop), (CharacterLook.mochi, Backdrop.sky));
+      expect((s.look, s.backdrop), (CharacterLook.fefu, Backdrop.sky));
       final before = s.lung!.state.health;
       await store.updatePrefs(look: CharacterLook.nova);
       await store.updatePrefs(backdrop: Backdrop.aurora);
       s = await open().load();
       expect((s.look, s.backdrop), (CharacterLook.nova, Backdrop.aurora));
       expect(s.lung!.state.health, before);
+    });
+
+    test('saved as Mochi, its first name, is FeFu', () async {
+      final store = await onboarded();
+      await store.updatePrefs(look: CharacterLook.nova);
+      await db
+          .into(db.records)
+          .insert(
+            RecordsCompanion.insert(
+              id: 'older',
+              kind: 'prefs',
+              at: now.millisecondsSinceEpoch + 1,
+              day: dayOf(now),
+              payload: '{"look": "mochi"}',
+            ),
+          );
+      expect((await store.load()).look, CharacterLook.fefu);
     });
 
     test('from a newer version is ignored', () async {
@@ -412,6 +499,33 @@ void main() {
       expect(quit.action, PlanAction.quit);
       expect(quit.healthGain, closeTo(23, 1));
       expect(quit.yearsGain, closeTo(80 - 76.8, 0.2));
+      expect(p.asNow.yearsLost, hasLength(planDays + 1));
+      expect(p.asNow.yearsLost.last, closeTo(80 - 76.8, 0.2));
+    });
+
+    test('never forecasts a death by infection, which is chance', () async {
+      air.levels = {delhi.cell: 0};
+      final store = await onboarded(baseline: 40);
+      await store.refreshAir();
+      final lung = (await store.load()).lung!;
+      // The id seeds the infections. Half of these would die within 30 days.
+      for (var i = 0; i < 20; i++) {
+        final p = makePlan(
+          lung: Lung(
+            id: 'lung $i',
+            name: lung.name,
+            startAge: lung.startAge,
+            bornAt: lung.bornAt,
+            days: lung.days,
+            places: lung.places,
+            states: lung.states,
+          ),
+          habits: const Habits(baseline: 40),
+        );
+        expect(p.asNow.health.last, greaterThan(40));
+        // From docs/lung-model.md.
+        expect(p.asNow.yearsLost.last, closeTo(80 - 62.1, 0.6));
+      }
     });
 
     test('ranks what helps a non-smoker in dirty air', () async {

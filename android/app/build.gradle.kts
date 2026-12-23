@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.digitallung.airapp_flutter"
+    namespace = "com.app.fefu"
     // flutter_local_notifications needs 37, ahead of the Flutter default.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -19,7 +19,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.digitallung.airapp_flutter"
+        applicationId = "com.app.fefu"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

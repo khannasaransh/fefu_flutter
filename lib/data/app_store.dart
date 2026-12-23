@@ -160,7 +160,7 @@ class AppStore {
     final today = dayOf(now);
     final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(bornAt));
     final first = max(birthDay, today - _backfillDays);
-    final needed = _hoursByCell(rows, first, today);
+    final needed = _hoursByCell(_placeByHour(rows, first, today));
 
     var complete = true;
     for (final MapEntry(key: cell, value: hours) in needed.entries) {
@@ -178,16 +178,9 @@ class AppStore {
         if (isCurrent) hours.last ~/ 24 - 2,
       ].reduce(min);
       try {
-        final data = await _air.hourly(
+        await _keepAir(
           cell,
-          fromDay: from,
-          toDay: hours.last ~/ 24,
-        );
-        await _db.batch(
-          (b) => b.insertAllOnConflictUpdate(_db.airHours, [
-            for (final e in data.entries)
-              AirHourRow(cell: cell, hour: e.key, pm25: e.value),
-          ]),
+          await _air.hourly(cell, fromDay: from, toDay: hours.last ~/ 24),
         );
         await _setMeta('air:$cell', '${now.millisecondsSinceEpoch}');
       } on Exception {
@@ -196,6 +189,42 @@ class AppStore {
     }
     return complete;
   }
+
+  /// The daily mean PM2.5 of any [place], for the living lung's days that are
+  /// over. Goes back as far as the provider does, and leaves out days without
+  /// data. Only a question about the place, so it adds no records (ADR-0032).
+  /// Throws when it needs a download that fails.
+  Future<Map<int, double>> pm25In(Place place) async {
+    final today = dayOf(_clock());
+    final born = (await _rows()).lastWhere((r) => r.kind == 'born');
+    final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(born.at));
+    final first = max(birthDay, today - _backfillDays);
+    final end = _hourOf(dayStart(today));
+    final known = await _airHours(place.cell);
+    final missing = [
+      for (var h = _hourOf(dayStart(first)); h < end; h++)
+        if (!known.containsKey(h)) h,
+    ];
+    if (missing.isNotEmpty) {
+      final data = await _air.hourly(
+        place.cell,
+        fromDay: missing.first ~/ 24,
+        toDay: missing.last ~/ 24,
+      );
+      // Later hours are only a forecast, which would pass for measured later.
+      data.removeWhere((hour, _) => hour >= end);
+      await _keepAir(place.cell, data);
+      known.addAll(data);
+    }
+    return _dailyMeans(known, first, today - 1);
+  }
+
+  Future<void> _keepAir(String cell, Map<int, double> pm25ByHour) => _db.batch(
+    (b) => b.insertAllOnConflictUpdate(_db.airHours, [
+      for (final e in pm25ByHour.entries)
+        AirHourRow(cell: cell, hour: e.key, pm25: e.value),
+    ]),
+  );
 
   /// Sends new records and fetches ones made elsewhere. Returns false when the
   /// backend cannot be reached; nothing is lost.
@@ -225,20 +254,20 @@ class AppStore {
   static int _hourOf(DateTime t) =>
       t.millisecondsSinceEpoch ~/ Duration.millisecondsPerHour;
 
-  /// Which hours the user spent in each grid cell. A place holds until the
+  /// Where the user was in each hour of these days. A place holds until the
   /// next one; the first also covers the time before it.
-  Map<String, List<int>> _hoursByCell(List<RecordRow> rows, int from, int to) {
+  Map<int, Place> _placeByHour(List<RecordRow> rows, int from, int to) {
     final places = [
       for (final r in rows)
         if (r.kind == 'place')
           (
             hour: r.at ~/ Duration.millisecondsPerHour,
-            cell: Place.fromJson(
+            place: Place.fromJson(
               jsonDecode(r.payload) as Map<String, dynamic>,
-            ).cell,
+            ),
           ),
     ];
-    final result = <String, List<int>>{};
+    final result = <int, Place>{};
     if (places.isEmpty) return result;
     var i = 0;
     final end = _hourOf(dayStart(to + 1));
@@ -246,9 +275,30 @@ class AppStore {
       while (i + 1 < places.length && places[i + 1].hour <= h) {
         i++;
       }
-      (result[places[i].cell] ??= []).add(h);
+      result[h] = places[i].place;
     }
     return result;
+  }
+
+  Map<String, List<int>> _hoursByCell(Map<int, Place> placeByHour) {
+    final result = <String, List<int>>{};
+    for (final MapEntry(key: hour, value: place) in placeByHour.entries) {
+      (result[place.cell] ??= []).add(hour);
+    }
+    return result;
+  }
+
+  /// The short name of the place with the most hours of [day].
+  String _mainPlace(Map<int, Place> placeByHour, int day) {
+    final hours = <String, int>{};
+    final end = _hourOf(dayStart(day + 1));
+    for (var h = _hourOf(dayStart(day)); h < end; h++) {
+      if (placeByHour[h]?.shortLabel case final name?) {
+        hours[name] = (hours[name] ?? 0) + 1;
+      }
+    }
+    if (hours.isEmpty) return '';
+    return hours.entries.reduce((a, b) => b.value > a.value ? b : a).key;
   }
 
   Future<Map<int, double>> _airHours(String cell) async {
@@ -259,24 +309,28 @@ class AppStore {
   }
 
   Future<Map<int, double>> _pm25ByDay(
-    List<RecordRow> rows,
+    Map<int, Place> placeByHour,
     int from,
     int to,
   ) async {
-    final hours = _hoursByCell(rows, from, to);
     final known = <int, double>{};
-    for (final e in hours.entries) {
+    for (final e in _hoursByCell(placeByHour).entries) {
       final air = await _airHours(e.key);
       for (final h in e.value) {
         if (air[h] case final pm?) known[h] = pm;
       }
     }
+    return _dailyMeans(known, from, to);
+  }
+
+  /// Leaves out days with too few hours of data.
+  static Map<int, double> _dailyMeans(Map<int, double> air, int from, int to) {
     final result = <int, double>{};
     for (var day = from; day <= to; day++) {
       final end = _hourOf(dayStart(day + 1));
       var sum = 0.0, count = 0;
       for (var h = _hourOf(dayStart(day)); h < end; h++) {
-        if (known[h] case final pm?) {
+        if (air[h] case final pm?) {
           sum += pm;
           count++;
         }
@@ -315,7 +369,7 @@ class AppStore {
     final dead = <String>{};
     AqiScale? pickedScale;
     var eveningCheck = true;
-    var look = CharacterLook.mochi;
+    var look = CharacterLook.fefu;
     var backdrop = Backdrop.sky;
     var choices = const PlanChoices();
     final events = <LungEvent>[];
@@ -374,7 +428,10 @@ class AppStore {
           }
           eveningCheck = p['eveningCheck'] as bool? ?? eveningCheck;
           // A newer version, backed up from another phone, may know more looks.
-          look = CharacterLook.values.asNameMap()[p['look']] ?? look;
+          // FeFu was saved as Mochi at first (ADR-0029).
+          look = p['look'] == 'mochi'
+              ? CharacterLook.fefu
+              : CharacterLook.values.asNameMap()[p['look']] ?? look;
           backdrop = Backdrop.values.asNameMap()[p['backdrop']] ?? backdrop;
         case 'plan':
           final newGoal = p.containsKey('goal');
@@ -414,11 +471,12 @@ class AppStore {
     final p = jsonDecode(born.payload) as Map<String, dynamic>;
     final bornAt = DateTime.fromMillisecondsSinceEpoch(born.at);
     final startAge = (p['startAge'] as num).toDouble();
+    final placeByHour = _placeByHour(rows, dayOf(bornAt), dayOf(now));
     final days = resolveDays(
       bornAt: bornAt,
       now: now,
       events: events,
-      pm25ByDay: await _pm25ByDay(rows, dayOf(bornAt), dayOf(now)),
+      pm25ByDay: await _pm25ByDay(placeByHour, dayOf(bornAt), dayOf(now)),
     );
     final states = simulate(
       lungId: born.id,
@@ -453,6 +511,7 @@ class AppStore {
       startAge: startAge,
       bornAt: bornAt,
       days: days,
+      places: [for (final d in days) _mainPlace(placeByHour, d.day)],
       states: states,
     );
     return AppSnapshot(

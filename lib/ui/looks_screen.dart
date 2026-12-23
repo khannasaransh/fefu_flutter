@@ -11,7 +11,7 @@ import 'motion.dart';
 import 'open_sky.dart';
 
 (String, String) lookWords(CharacterLook look) => switch (look) {
-  CharacterLook.mochi => ('Mochi', 'Soft and rosy. The first of them.'),
+  CharacterLook.fefu => ('FeFu', 'Soft and rosy. The first of them.'),
   CharacterLook.sprout => ('Sprout', 'Grown from a seed, leaves and all.'),
   CharacterLook.duo => ('Duo', 'Two halves, two faces.'),
   CharacterLook.nova => ('Nova', 'Made of night sky.'),
@@ -37,7 +37,7 @@ class LooksScreen extends ConsumerStatefulWidget {
 }
 
 class _LooksScreenState extends ConsumerState<LooksScreen> {
-  late var _look = ref.read(appProvider).value?.look ?? CharacterLook.mochi;
+  late var _look = ref.read(appProvider).value?.look ?? CharacterLook.fefu;
   late var _backdrop = ref.read(appProvider).value?.backdrop ?? Backdrop.sky;
   late final _pages = PageController(
     viewportFraction: 0.64,

@@ -28,11 +28,13 @@ enum PlanAction {
 /// Where the lung is heading. Infections are left out: they are a matter of
 /// chance, so a forecast must not promise or threaten them.
 class Forecast {
-  const Forecast({required this.health, required this.lifespan});
+  const Forecast({required this.health, required this.yearsLost});
 
   /// From today to [planDays] later.
   final List<double> health;
-  final double lifespan;
+
+  /// The years lost at the rate of each of those days.
+  final List<double> yearsLost;
 }
 
 /// Something that would help, with what it does on its own.
@@ -169,6 +171,7 @@ LungPlan makePlan({
         for (final d in lung.days) d.input,
         for (var i = 1; i <= planDays; i++) DayInput(dose: dose(i)),
       ],
+      infections: false,
     );
     final ahead = states.skip(lung.days.length - 1);
     return Forecast(
@@ -177,7 +180,11 @@ LungPlan makePlan({
         // The lung would not live to see the rest.
         for (var i = ahead.length; i <= planDays; i++) 0,
       ],
-      lifespan: states.last.projectedLifespan,
+      yearsLost: [
+        for (final s in ahead) s.projectedYearsLost,
+        for (var i = ahead.length; i <= planDays; i++)
+          states.last.projectedYearsLost,
+      ],
     );
   }
 
@@ -189,7 +196,7 @@ LungPlan makePlan({
     return PlanOption(
       action,
       healthGain: f.health.last - asNow.health.last,
-      yearsGain: f.lifespan - asNow.lifespan,
+      yearsGain: asNow.yearsLost.last - f.yearsLost.last,
     );
   }
 
@@ -207,7 +214,7 @@ LungPlan makePlan({
     option(PlanAction.mask, (_) => smoked + airWith(mask: true)),
     if (!hadPurifier)
       option(PlanAction.purifier, (_) => smoked + airWith(purifier: true)),
-  ]..sort((a, b) => b.healthGain.compareTo(a.healthGain));
+  ]..sort((a, b) => b.yearsGain.compareTo(a.yearsGain));
 
   final today = lung.today;
   final mask = choices.also.contains(PlanAction.mask);
