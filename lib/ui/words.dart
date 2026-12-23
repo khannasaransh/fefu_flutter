@@ -10,6 +10,10 @@ String cigarettes(double dose) {
   return '≈ $text ${n == 1 ? 'cigarette' : 'cigarettes'}';
 }
 
+/// "0", "2.5" or "12": no decimals that say nothing.
+String count(double n) =>
+    n < 10 && n != n.roundToDouble() ? n.toStringAsFixed(1) : '${n.round()}';
+
 String moodLine(String name, Mood mood) => switch (mood) {
   Mood.critical => '$name is critical and needs clean air now.',
   Mood.sick => '$name is fighting an infection.',

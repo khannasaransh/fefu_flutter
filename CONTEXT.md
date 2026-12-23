@@ -63,7 +63,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
 - **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
 - **Plan:** actions ranked by what the lung model says they would do for this user. ([ADR-0026](docs/adr/0026-personal-plan.md))
-- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer. ([ADR-0021](docs/adr/0021-screens.md))
+- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
 - **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
 

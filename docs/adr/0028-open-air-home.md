@@ -1,6 +1,6 @@
 # ADR-0028: Open Air as the home screen
 
-**Status:** Accepted by the owner · 2026-12-22 · Changes the home screen and the phone tabs of ADR-0021
+**Status:** Accepted by the owner · 2026-12-22 · Changes the home screen and the phone tabs of ADR-0021 · Details changed in ADR-0030
 
 ## Context
 Six home screens were tried in the design study (`docs/prototypes/README.md`). The owner chose D, Open Air.

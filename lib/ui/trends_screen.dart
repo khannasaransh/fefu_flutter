@@ -40,7 +40,6 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
     final app = ref.watch(appProvider).value;
     final lung = app?.lung;
     if (app == null || lung == null) return const Scaffold();
-    final text = Theme.of(context).textTheme;
     final all = _daysOf(lung);
     final days = all.sublist(max(0, all.length - _shownDays));
     final colours = seriesColours(context);
@@ -53,7 +52,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Trends', style: text.headlineMedium),
+              const PageTitle('Trends'),
               TextButton(
                 onPressed: () => setState(() => _table = !_table),
                 child: Text(_table ? 'Show as charts' : 'Show as table'),
@@ -63,15 +62,25 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
           Text('Last ${days.length == 1 ? 'day' : '${days.length} days'}'),
           const SizedBox(height: 20),
           if (_table)
-            _DayTable(days: days)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _DayTable(days: days),
+              ),
+            )
           else ...[
-            _Section(
-              title: 'Cigarettes a day, smoked and breathed in',
+            ChartCard(
+              title: 'Cigarettes a day',
+              note:
+                  'Today: ${count(days.last.smoked)} smoked and '
+                  '${days.last.air.toStringAsFixed(1)} from the air',
               legend: [('From air', colours.air), ('Smoked', colours.smoked)],
               chart: _DoseChart(days: days),
             ),
-            _Section(
-              title: 'Health, out of 100',
+            const SizedBox(height: 12),
+            ChartCard(
+              title: 'Health',
+              note: 'Now ${days.last.health.round()} of 100',
               chart: _LineChart(
                 days: days,
                 value: (d) => d.health,
@@ -79,20 +88,23 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
                 high: 100,
               ),
             ),
-            _Section(
-              title: 'Projected lifespan, in years',
+            const SizedBox(height: 12),
+            ChartCard(
+              title: 'Projected lifespan',
+              note: 'Now ${days.last.lifespan.toStringAsFixed(1)} years',
               chart: _LineChart(days: days, value: (d) => d.lifespan),
             ),
           ],
-          const SizedBox(height: 16),
-          Text('Memorial wall', style: text.titleLarge),
-          const SizedBox(height: 8),
+          const SectionTitle('Memorial wall'),
           if (app.memorials.isEmpty)
-            const Text('No lung has died yet. Keep it that way.')
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Text('No lung has died yet. Keep it that way.'),
+            )
           else
             for (final m in app.memorials)
               ListTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 title: Text('${m.name}, reached ${m.age.toStringAsFixed(1)}'),
                 subtitle: Text(
                   '${longDate(m.bornDay)} to ${longDate(m.diedDay)}\n'
@@ -117,33 +129,50 @@ List<_Day> _daysOf(Lung lung) => [
     ),
 ];
 
-class _Section extends StatelessWidget {
-  const _Section({
+/// A chart on its own panel, with what it shows and the latest figure.
+class ChartCard extends StatelessWidget {
+  const ChartCard({
+    super.key,
     required this.title,
+    required this.note,
     required this.chart,
     this.legend = const [],
+    this.height = 180,
   });
   final String title;
+  final String note;
   final Widget chart;
   final List<(String, Color)> legend;
+  final double height;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 32),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        if (legend.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Legend(legend),
-          ),
-        const SizedBox(height: 16),
-        SizedBox(height: 180, child: chart),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleMedium),
+            Text(
+              note,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (legend.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Legend(legend),
+              ),
+            const SizedBox(height: 16),
+            SizedBox(height: height, child: chart),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A colour and a name for each series.

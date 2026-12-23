@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
 import '../data/app_state.dart';
 import 'city_picker.dart';
+import 'mochi_lung.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -88,28 +90,32 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         key: ValueKey(_step),
         children: switch (_step) {
           _Step.intro => [
-            Row(
-              spacing: 12,
-              children: [
-                ExcludeSemantics(
-                  child: Image.asset('assets/icon.png', width: 48),
-                ),
-                Flexible(child: Text(appName, style: text.titleLarge)),
-              ],
+            Text(
+              appName,
+              textAlign: TextAlign.center,
+              style: text.titleLarge?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(height: 24),
+            const ExcludeSemantics(
+              child: SizedBox(
+                height: 230,
+                child: MochiLung(health: 100, mood: Mood.happy),
+              ),
+            ),
+            const SizedBox(height: 12),
             Text('Look after a digital lung', style: text.headlineMedium),
             const SizedBox(height: 16),
             const Text(
-              'It breathes the air where you are and shares your smoking '
-              'habits. Ten days pass for it every day, so you see early where '
-              'those habits lead.',
+              'It breathes your air and shares your smoking habits. It ages '
+              'ten days for each of yours, so you see early where they lead.',
             ),
             const SizedBox(height: 16),
             const Text(
               'Everything it shows is an estimate, not medical advice.',
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
             FilledButton(
               onPressed: () => _go(_Step.name),
               child: const Text('I understand'),
@@ -151,12 +157,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ? [
                     Text('Do you smoke?', style: text.headlineSmall),
                     const SizedBox(height: 24),
-                    FilledButton(
+                    // Neither answer is the better one.
+                    FilledButton.tonal(
                       onPressed: () => setState(() => _smokes = true),
                       child: const Text('Yes'),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton(
+                    FilledButton.tonal(
                       onPressed: _doesNotSmoke,
                       child: const Text('No'),
                     ),
@@ -183,9 +190,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           _Step.place => [
             Text('Where do you breathe?', style: text.headlineSmall),
             const SizedBox(height: 12),
-            const Text(
-              'Your lung needs the air quality around you. $locationUse',
-            ),
+            const Text('Your lung needs the air quality around you.'),
             const SizedBox(height: 24),
             if (_pickCity) ...[
               if (_notFound) ...[
@@ -214,6 +219,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 child: const Text('Choose a city'),
               ),
             ],
+            const SizedBox(height: 16),
+            Text(locationUse, style: text.bodySmall),
           ],
           _Step.reminders => [
             Text('One question each evening', style: text.headlineSmall),

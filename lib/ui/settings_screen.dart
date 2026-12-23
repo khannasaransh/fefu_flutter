@@ -28,10 +28,17 @@ class SettingsScreen extends ConsumerWidget {
     Future<void> number(
       String title,
       String label,
+      double now,
       int max,
       Future<void> Function(AppStore, double) save,
     ) async {
-      final n = await askNumber(context, title: title, label: label, max: max);
+      final n = await askNumber(
+        context,
+        title: title,
+        label: label,
+        initial: now.round(),
+        max: max,
+      );
       if (n != null) await run((s) => save(s, n.toDouble()));
     }
 
@@ -61,93 +68,137 @@ class SettingsScreen extends ConsumerWidget {
       }
     }
 
-    Widget header(String title) => Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 4),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    Widget value(String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [Text(text), const Icon(Icons.chevron_right)],
     );
 
     return Scaffold(
       body: ListTileTheme(
         data: ListTileThemeData(
-          contentPadding: EdgeInsets.zero,
           leadingAndTrailingTextStyle: Theme.of(context).textTheme.bodyLarge,
         ),
         child: PageBody(
           children: [
-            Text('Settings', style: Theme.of(context).textTheme.headlineMedium),
-            header('Habits'),
-            ListTile(
-              title: const Text('Cigarettes on a typical day'),
-              subtitle: const Text('Used for days when you log nothing'),
-              trailing: Text('${habits.baseline.round()}'),
-              onTap: () => number(
-                'Cigarettes on a typical day',
-                'Cigarettes a day',
-                999,
-                (s, n) => s.updateHabits(baseline: n),
+            const PageTitle('Settings'),
+            const SectionTitle('Habits'),
+            _Group([
+              ListTile(
+                leading: const Icon(Icons.smoking_rooms),
+                title: const Text('Cigarettes on a typical day'),
+                subtitle: const Text('Used for days when you log nothing'),
+                trailing: value('${habits.baseline.round()}'),
+                onTap: () => number(
+                  'Cigarettes on a typical day',
+                  'A day',
+                  habits.baseline,
+                  999,
+                  (s, n) => s.updateHabits(baseline: n),
+                ),
               ),
-            ),
-            ListTile(
-              title: const Text('Hours outside on a typical day'),
-              trailing: Text('${habits.hoursOutside.round()}'),
-              onTap: () => number(
-                'Hours outside on a typical day',
-                'Hours',
-                24,
-                (s, n) => s.updateHabits(hoursOutside: n),
+              ListTile(
+                leading: const Icon(Icons.park_outlined),
+                title: const Text('Hours outside a day'),
+                trailing: value('${habits.hoursOutside.round()}'),
+                onTap: () => number(
+                  'Hours outside on a typical day',
+                  'Hours',
+                  habits.hoursOutside,
+                  24,
+                  (s, n) => s.updateHabits(hoursOutside: n),
+                ),
               ),
-            ),
-            SwitchListTile(
-              title: const Text('Home has an air purifier'),
-              value: habits.purifier,
-              onChanged: (on) => run((s) => s.updateHabits(purifier: on)),
-            ),
-            header('Air quality'),
-            ListTile(
-              title: const Text('Location'),
-              subtitle: Text(app.place?.label ?? 'Not set'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => choosePlace(context),
-            ),
-            ListTile(
-              title: const Text('AQI scale'),
-              trailing: Text(
-                '${_scaleName(app.aqiScale)}'
-                '${app.aqiScaleIsAuto ? ' (automatic)' : ''}',
+              SwitchListTile(
+                secondary: const Icon(Icons.air),
+                title: const Text('Home has an air purifier'),
+                value: habits.purifier,
+                onChanged: (on) => run((s) => s.updateHabits(purifier: on)),
               ),
-              onTap: pickScale,
-            ),
+            ]),
+            const SectionTitle('Air quality'),
+            _Group([
+              ListTile(
+                leading: const Icon(Icons.location_on_outlined),
+                title: const Text('Location'),
+                subtitle: Text(app.place?.label ?? 'Not set'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => choosePlace(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.speed),
+                title: const Text('AQI scale'),
+                subtitle: Text(
+                  '${_scaleName(app.aqiScale)}'
+                  '${app.aqiScaleIsAuto ? ', from your location' : ''}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: pickScale,
+              ),
+            ]),
             if (habits.smokes &&
                 ref.watch(servicesProvider).reminders.available) ...[
-              header('Notifications'),
-              SwitchListTile(
-                title: const Text('Evening check-in'),
-                subtitle: const Text(
-                  'Asks between 20:00 and 21:00 whether you were smoke-free, '
-                  'on days you logged nothing.',
+              const SectionTitle('Notifications'),
+              _Group([
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_outlined),
+                  title: const Text('Evening check-in'),
+                  subtitle: const Text(
+                    'Asks whether you were smoke-free, between 20:00 and '
+                    '21:00 on days you logged nothing',
+                  ),
+                  value: app.eveningCheck,
+                  onChanged: (on) async {
+                    if (on) {
+                      await ref.read(appProvider.notifier).askForReminders();
+                    }
+                    await run((s) => s.updatePrefs(eveningCheck: on));
+                  },
                 ),
-                value: app.eveningCheck,
-                onChanged: (on) async {
-                  if (on) {
-                    await ref.read(appProvider.notifier).askForReminders();
-                  }
-                  await run((s) => s.updatePrefs(eveningCheck: on));
-                },
-              ),
+              ]),
             ],
-            header('About the numbers'),
-            const Text(
-              'Everything here is an estimate, not medical advice. One '
-              'cigarette is counted as a day of breathing 22 µg/m³ of PM2.5, '
-              'and as about 20 minutes of life. These are averages across '
-              'many people. They cannot predict what will happen to you. '
-              'Infections and sudden deaths are part of the game.',
-            ),
-            const SizedBox(height: 12),
-            const Text('Air quality data: Open-Meteo, from CAMS (Copernicus).'),
+            const SectionTitle('About'),
+            const _Group([
+              ExpansionTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('How the numbers are made'),
+                subtitle: Text('Estimates, not medical advice'),
+                childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'One cigarette is counted as a day of breathing 22 µg/m³ '
+                    'of PM2.5, and as about 20 minutes of life. These are '
+                    'averages across many people. They cannot predict what '
+                    'will happen to you. Infections and sudden deaths are '
+                    'part of the game.',
+                  ),
+                  SizedBox(height: 12),
+                  Text('Air quality data: Open-Meteo, from CAMS (Copernicus).'),
+                ],
+              ),
+            ]),
           ],
         ),
       ),
     );
   }
+}
+
+/// Settings that belong together, on one panel.
+class _Group extends StatelessWidget {
+  const _Group(this.tiles);
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Column(
+      children: [
+        for (final (i, tile) in tiles.indexed) ...[
+          if (i > 0) const Divider(height: 1, indent: 56),
+          tile,
+        ],
+      ],
+    ),
+  );
 }

@@ -1,6 +1,6 @@
 # ADR-0026: A personal plan, worked out by the lung model
 
-**Status:** Accepted · 2026-12-22 · Adds a fourth screen to ADR-0021
+**Status:** Accepted · 2026-12-22 · Adds a fourth screen to ADR-0021 · Layout changed in ADR-0030
 
 ## Decision
 - A **Plan** screen shows what would help this user's lung most. For each action the lung model runs 30 days ahead with the user's own smoking, air and habits, and the actions are ranked by health gained.

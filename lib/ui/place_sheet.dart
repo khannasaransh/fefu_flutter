@@ -55,13 +55,18 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            'Where do you breathe?',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 16),
+          CityPicker(onPicked: _use),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _busy ? null : _locate,
             icon: const Icon(Icons.my_location),
             label: Text(_busy ? 'Finding your area…' : 'Follow my location'),
           ),
-          const SizedBox(height: 8),
-          Text(locationUse, style: Theme.of(context).textTheme.bodySmall),
           if (_refused)
             const Padding(
               padding: EdgeInsets.only(top: 12),
@@ -70,8 +75,8 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
                 'allowed for this app. Pick a city, or try again.',
               ),
             ),
-          const SizedBox(height: 16),
-          CityPicker(onPicked: _use),
+          const SizedBox(height: 12),
+          Text(locationUse, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     ),

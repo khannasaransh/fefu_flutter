@@ -3,8 +3,16 @@ import 'package:flutter/services.dart';
 
 /// Fills while it is held, so a cigarette is never logged by accident.
 class HoldToLog extends StatefulWidget {
-  const HoldToLog({super.key, required this.onDone, this.quiet = false});
+  const HoldToLog({
+    super.key,
+    required this.onDone,
+    required this.onShort,
+    this.quiet = false,
+  });
   final VoidCallback onDone;
+
+  /// Let go too soon, so nothing was logged.
+  final VoidCallback onShort;
 
   /// Drawn less boldly, for people who do not smoke.
   final bool quiet;
@@ -40,10 +48,16 @@ class _HoldToLogState extends State<HoldToLog>
   // Also when nothing has filled yet: a quick tap ends before the first frame.
   void _release() => _fill.reverse();
 
+  void _letGo() {
+    // Still filling, so it was not held for long enough.
+    if (_fill.status == AnimationStatus.forward) widget.onShort();
+    _release();
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (!_keys.contains(e.logicalKey)) return KeyEventResult.ignored;
     if (e is KeyDownEvent) _press();
-    if (e is KeyUpEvent) _release();
+    if (e is KeyUpEvent) _letGo();
     return KeyEventResult.handled;
   }
 
@@ -70,7 +84,7 @@ class _HoldToLogState extends State<HoldToLog>
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (_) => _press(),
-          onPointerUp: (_) => _release(),
+          onPointerUp: (_) => _letGo(),
           onPointerCancel: (_) => _release(),
           child: AnimatedBuilder(
             animation: _fill,

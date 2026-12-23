@@ -27,6 +27,7 @@ class Shell extends StatelessWidget {
   Widget _frame(BuildContext context) {
     if (MediaQuery.sizeOf(context).width < 720) {
       return Scaffold(
+        resizeToAvoidBottomInset: false,
         body: tabs,
         bottomNavigationBar: tabs.currentIndex == 0
             ? null
@@ -41,6 +42,9 @@ class Shell extends StatelessWidget {
       );
     }
     return Scaffold(
+      // Numbers are typed in dialogs, which make room for the keyboard
+      // themselves. The screen behind them stays still.
+      resizeToAvoidBottomInset: false,
       body: Row(
         children: [
           SafeArea(

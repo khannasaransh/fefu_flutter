@@ -145,7 +145,7 @@ void main() {
       await tap(tester, 'Continue');
       await tap(tester, 'Use my location');
       await tap(tester, 'Turn on reminders');
-      expect(find.text('Puff has breathed'), findsOneWidget);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
       expect(reminders.asked, 1);
       expect(reminders.planned, isNotEmpty);
       final s = await store.load();
@@ -215,7 +215,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       await tap(tester, 'Goa');
-      expect(find.text('Puff has breathed'), findsOneWidget);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
       expect(reminders.asked, 0);
       expect((await store.load()).place!.label, 'Goa');
     });
@@ -245,7 +245,7 @@ void main() {
       expect(find.textContaining('could not be found'), findsOneWidget);
       places.here = delhi;
       await tap(tester, 'Use my location');
-      expect(find.text('Puff has breathed'), findsOneWidget);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
     });
   });
 
@@ -262,9 +262,10 @@ void main() {
     ) async {
       await live();
       await open(tester);
-      expect(find.text('Puff has breathed'), findsOneWidget);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
       expect(find.text('≈ 1 cigarette'), findsOneWidget);
-      expect(find.text('today · 1.0 from the air, 0 smoked'), findsOneWidget);
+      expect(find.text('1.0 from the air'), findsOneWidget);
+      expect(find.text('0 smoked'), findsOneWidget);
       expect(find.textContaining('AQI 37'), findsOneWidget); // NAQI at 22 µg/m³
       expect(find.textContaining('Delhi'), findsOneWidget);
       expect(
@@ -303,10 +304,12 @@ void main() {
     ) async {
       await live();
       await open(tester);
-      expect(find.text('Undo'), findsNothing);
+      final undo = find.byTooltip('Undo the last one');
+      expect(undo, findsNothing);
       await hold(tester);
       expect(find.text('≈ 2 cigarettes'), findsOneWidget);
-      await tap(tester, 'Undo');
+      await tester.tap(undo);
+      await tester.pumpAndSettle();
       expect(find.text('≈ 1 cigarette'), findsOneWidget);
     });
 
@@ -318,8 +321,16 @@ void main() {
       // So quick that no frame is drawn between down and up.
       await tester.tap(find.bySemanticsLabel('Log one cigarette'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('Keep holding'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
       expect(find.text('≈ 1 cigarette'), findsOneWidget);
+    });
+
+    testWidgets('a full hold is not told to hold longer', (tester) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      expect(find.textContaining('Keep holding'), findsNothing);
     });
 
     testWidgets('a whole day can be entered at once', (tester) async {
@@ -330,6 +341,23 @@ void main() {
       await type(tester, '9');
       await tap(tester, 'Save');
       expect(find.text('≈ 10 cigarettes'), findsOneWidget);
+    });
+
+    testWidgets('the total starts from what is logged, and steps by one', (
+      tester,
+    ) async {
+      await live();
+      await store.setTodayTotal(3);
+      await open(tester);
+      await tester.tap(find.byTooltip('Set today’s total'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '3'), findsOneWidget);
+      await tester.tap(find.byTooltip('One more'));
+      await tester.tap(find.byTooltip('One more'));
+      await tester.tap(find.byTooltip('One less'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Save');
+      expect((await store.load()).lung!.today.logged, 4);
     });
 
     testWidgets('the keyboard can save a whole day', (tester) async {
@@ -351,18 +379,52 @@ void main() {
       expect(find.textContaining('0.9 from the air'), findsOneWidget);
     });
 
-    testWidgets('the sheet has the lung’s numbers and the purifier', (
-      tester,
-    ) async {
+    testWidgets('the lung’s numbers can be explained', (tester) async {
       await live();
       await open(tester);
       expect(find.text('Lung age'), findsOneWidget);
-      await tester.tap(find.byTooltip('More about Puff'));
+      expect(find.text('Lifespan'), findsOneWidget);
+      await tester.tap(find.byTooltip('What these numbers mean'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Projected lifespan'), findsOneWidget);
-      await tap(tester, 'Home has an air purifier');
-      expect((await store.load()).habits.purifier, isTrue);
+      expect(find.textContaining('ages ten days'), findsOneWidget);
     });
+
+    testWidgets('a city is found while its name is typed', (tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'Delhi');
+      await type(tester, 'Goa');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Goa'));
+      await tester.pumpAndSettle();
+      expect((await store.load()).place!.label, 'Goa');
+    });
+
+    for (final (size, text) in const [
+      (Size(320, 568), 1.0),
+      (Size(360, 640), 1.0),
+      (Size(390, 844), 1.6),
+      (Size(400, 900), 2.0),
+    ]) {
+      testWidgets('the log button is in reach at once on ${size.width.round()} '
+          'by ${size.height.round()} at text size $text', (tester) async {
+        await live();
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        await open(tester);
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.text('Hold to log one')).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(find.byTooltip('More about Puff')).top,
+          ),
+        );
+        // No scrolling first.
+        await hold(tester);
+        expect(find.text('1 smoked'), findsOneWidget);
+      });
+    }
 
     testWidgets('the city can be changed from the top', (tester) async {
       await live();
@@ -379,10 +441,10 @@ void main() {
       await live();
       await open(tester);
       await go(tester, 'Plan');
-      expect(find.text('Puff has breathed'), findsNothing);
+      expect(find.text('Today Puff has breathed'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Puff has breathed'), findsOneWidget);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
     });
 
     testWidgets('holding Enter logs one cigarette, however long it is held', (
@@ -464,7 +526,7 @@ void main() {
       air.offline = true;
       await live();
       await open(tester);
-      expect(find.textContaining('no air data yet'), findsOneWidget);
+      expect(find.text('No air data yet'), findsOneWidget);
     });
   });
 
@@ -614,6 +676,11 @@ void main() {
       // Ticking it off tells the lung about it.
       await tap(tester, 'Get an air purifier for home');
       expect((await store.load()).habits.purifier, isTrue);
+      // It is listed once: as a step, no longer as a suggestion.
+      expect(find.text('Run an air purifier at home'), findsNothing);
+      await tester.tap(find.byTooltip('Remove from plan'));
+      await tester.pumpAndSettle();
+      expect((await store.load()).plan!.choices.also, isEmpty);
     });
 
     testWidgets('says so when there is nothing to improve', (tester) async {
@@ -711,7 +778,7 @@ void main() {
     expect(find.textContaining('60'), findsWidgets);
     await type(tester, 'Second Wind');
     await tap(tester, 'Start again');
-    expect(find.text('Second Wind has breathed'), findsOneWidget);
+    expect(find.text('Today Second Wind has breathed'), findsOneWidget);
     expect(find.text('Hold to log one'), findsOneWidget);
   });
 
@@ -740,6 +807,7 @@ void main() {
     ) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       await live();
+      await store.planSmoking(PlanAction.quit); // Plan draws it only then.
       await open(tester);
       for (final screen in ['Trends', 'Plan']) {
         await go(tester, screen);

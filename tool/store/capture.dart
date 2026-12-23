@@ -89,7 +89,6 @@ class _Life {
     required this.pm,
     this.smoked,
     this.today,
-    this.plan,
   });
   final Place place;
   final int days;
@@ -98,9 +97,6 @@ class _Life {
 
   /// Cigarettes already logged on the day of the picture.
   final int? today;
-
-  /// Called with the store as each day begins.
-  final Future<void> Function(AppStore store, int left)? plan;
 }
 
 const _delhi = delhi, _goa = goa;
@@ -113,7 +109,7 @@ double _wobble(int left, double size) =>
 final _healing = _Life(
   place: _goa,
   days: 38,
-  pm: (left) => 13 + _wobble(left, 4),
+  pm: (left) => 10 + _wobble(left, 4),
   smoked: (left) => left > 12 ? 8 + _wobble(left, 2).round() : 0,
   today: 0,
 );
@@ -129,21 +125,13 @@ final _smoking = _Life(
   smoked: (left) => 11 + _wobble(left, 2).round(),
   today: 4,
 );
-final _planned = _Life(
+/// No plan yet, so the screen compares everything that could help.
+final _undecided = _Life(
   place: _mumbai,
   days: 34,
   pm: (left) => 55 + _wobble(left, 12),
-  smoked: (left) => left > 10
-      ? 10 + _wobble(left, 2).round()
-      : left > 3
-      ? 8 - (left.isEven ? 1 : 0)
-      : 6 - (left == 1 ? 1 : 0),
+  smoked: (left) => 10 + _wobble(left, 2).round(),
   today: 2,
-  plan: (store, left) async {
-    if (left != 10) return;
-    await store.planSmoking(PlanAction.cutDown);
-    await store.planAlso(PlanAction.purifier, true);
-  },
 );
 final _recovery = _Life(
   place: _mumbai,
@@ -257,7 +245,6 @@ void main() {
       now = DateTime(end.year, end.month, end.day - left, 9, 5);
       await store.refreshAir();
       await store.load();
-      await life.plan?.call(store, left);
       now = DateTime(end.year, end.month, end.day - left, 21);
       if (life.smoked case final smoked?) {
         await store.setTodayTotal(smoked(left));
@@ -330,7 +317,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
     });
-    picture('plan', _planned, (tester) => go(tester, '/plan'));
+    picture('plan', _undecided, (tester) => go(tester, '/plan'));
     picture('trends', _recovery, (tester) => go(tester, '/trends'));
     picture('inside', _healing, (tester) async {
       await go(tester, '/explore');

@@ -91,10 +91,16 @@ class _Specks extends CustomPainter {
         Offset(x * (size.width + 20) - 10, y * size.height + sway * 9),
         radius,
         paint
-          ..color = color.withValues(alpha: 0.18 + random.nextDouble() * 0.34),
+          ..color = color.withValues(
+            alpha: (0.18 + random.nextDouble() * 0.34) * _strength(y),
+          ),
       );
     }
   }
+
+  /// Full around the lung, faint behind the words above and below it.
+  static double _strength(double y) =>
+      0.35 + 0.65 * (1 - ((y - 0.48).abs() / 0.28 - 0.5).clamp(0.0, 1.0));
 
   @override
   bool shouldRepaint(_Specks old) => old.count != count || old.color != color;

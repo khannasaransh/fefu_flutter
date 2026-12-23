@@ -38,11 +38,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _run(Future<void> Function(AppStore) change) =>
       ref.read(appProvider.notifier).run(change);
 
-  Future<void> _setTotal() async {
+  /// Starts from [soFar], or from nothing when the user has yet to answer.
+  Future<void> _setTotal([int? soFar]) async {
     final count = await askNumber(
       context,
       title: 'Cigarettes smoked today',
-      label: 'So far today',
+      label: 'So far',
+      initial: soFar,
     );
     if (count != null) await _run((s) => s.setTodayTotal(count));
   }
@@ -52,6 +54,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _run((s) => s.logCigarette());
   }
 
+  void _heldTooShort() => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        duration: Duration(seconds: 2),
+        content: Text('Keep holding to log a cigarette.'),
+      ),
+    );
+
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider).value;
@@ -60,6 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final sky = OpenSky(pm25: lung.today.pm25);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: LayoutBuilder(
         builder: (context, box) {
           // A low window has no height to spare for a sheet.
@@ -81,17 +93,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     left: false,
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
-                      children: _details(app, lung),
+                      children: [
+                        _Figures(state: lung.state),
+                        const SizedBox(height: 16),
+                        const _Meanings(),
+                      ],
                     ),
                   ),
                 ),
               ],
             );
           }
-          // What shows of the sheet when it is down: its handle, the three
-          // figures and the disclaimer.
           final inset = MediaQuery.paddingOf(context).bottom;
-          final peek = 54 + MediaQuery.textScalerOf(context).scale(68) + inset;
+          final scaler = MediaQuery.textScalerOf(context);
+          // What shows of the sheet when it is down: its handle, the three
+          // figures and the disclaimer. Only the handle where the lung and
+          // its buttons need the height.
+          final figures = scaler.scale(68) + 16;
+          final roomy =
+              box.maxHeight - _handleHeight - figures - inset >
+              370 + scaler.scale(190);
+          final peek = _handleHeight + (roomy ? figures : 0) + inset;
           final low = min(peek / box.maxHeight, 0.5);
           return Stack(
             fit: StackFit.expand,
@@ -119,9 +141,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       duration: const Duration(milliseconds: 260),
                       curve: Curves.easeOut,
                     ),
-                    icon: const _Handle(),
+                    icon: ListenableBuilder(
+                      listenable: _sheet,
+                      builder: (_, _) => Icon(
+                        _sheet.isAttached && _sheet.size > low + 0.05
+                            ? Icons.keyboard_arrow_down
+                            : Icons.keyboard_arrow_up,
+                      ),
+                    ),
                   ),
-                  children: _details(app, lung),
+                  children: [
+                    // Keeps the figures out of sight behind the system's bar.
+                    if (!roomy) SizedBox(height: inset),
+                    ..._details(lung, gap: roomy ? inset : 0),
+                  ],
                 ),
               ),
             ],
@@ -135,26 +168,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final top = _TopRow(app: app, lung: lung);
     final tally = _Tally(
       lung: lung,
-      onSetTotal: _setTotal,
+      onSetTotal: () => _setTotal(lung.today.logged ?? 0),
       onUndo: () => _run((s) => s.undoCigarette()),
     );
     final view = _LungView(lung: lung, coughs: _coughs);
-    final actions = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (app.askSmokeFree)
-          _EveningCard(
+    final evening = app.askSmokeFree
+        ? _EveningCard(
             onYes: () => _run((s) => s.confirmSmokeFree()),
             onNo: _setTotal,
-          ),
-        _Actions(
-          app: app,
-          worn: lung.today.n95,
-          quiet: !app.habits.smokes && (lung.today.logged ?? 0) == 0,
-          onLog: _log,
-          onN95: () => _run((s) => s.setN95(!lung.today.n95)),
-        ),
-      ],
+          )
+        : null;
+    final actions = _Actions(
+      app: app,
+      worn: lung.today.n95,
+      quiet: !app.habits.smokes && (lung.today.logged ?? 0) == 0,
+      onLog: _log,
+      onShort: _heldTooShort,
+      onN95: () => _run((s) => s.setN95(!lung.today.n95)),
     );
     return LayoutBuilder(
       builder: (context, box) {
@@ -177,10 +207,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      child: Column(children: [if (large) top, tally, actions]),
-                    ),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [if (large) top, tally, ?evening],
+                            ),
+                          ),
+                        ),
+                      ),
+                      actions,
+                    ],
                   ),
                 ),
               ],
@@ -188,23 +227,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           );
         }
         // Fills the height when there is room, and scrolls when there is not.
-        return CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: Column(
-                  children: [
-                    top,
-                    const SizedBox(height: 10),
-                    tally,
-                    Expanded(child: view),
-                    const SizedBox(height: 8),
-                    actions,
-                  ],
-                ),
+        // The buttons stay in reach either way.
+        return Column(
+          children: [
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      child: Column(
+                        children: [
+                          top,
+                          const SizedBox(height: 4),
+                          tally,
+                          if (evening != null) ...[
+                            const SizedBox(height: 8),
+                            evening,
+                            const SizedBox(height: 8),
+                          ],
+                          Expanded(child: view),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: actions,
             ),
           ],
         );
@@ -212,76 +265,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  List<Widget> _details(AppSnapshot app, Lung lung) {
-    final theme = Theme.of(context);
-    final state = lung.state;
-    Widget link(
-      IconData icon,
-      String title,
-      String detail,
-      VoidCallback onTap,
-    ) => ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(detail),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
-    );
+  /// [gap] keeps the links out of sight while only the figures show.
+  List<Widget> _details(Lung lung, {required double gap}) {
+    Widget link(IconData icon, String title, String detail, String path) =>
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: Text(detail),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.go(path),
+        );
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (label, value) in [
-            ('Health', '${state.health.round()}'),
-            ('Immunity', '${state.immunity.round()}'),
-            ('Lung age', state.lungAge.toStringAsFixed(1)),
-          ])
-            Expanded(
-              child: _Figure(label: label, value: value),
-            ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Text(
-        'Estimate, not medical advice.',
-        textAlign: TextAlign.center,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      const SizedBox(height: 16),
-      const Divider(height: 1),
-      const SizedBox(height: 8),
-      link(
-        Icons.hourglass_bottom,
-        'Projected lifespan ${state.projectedLifespan.toStringAsFixed(1)}',
-        'If the last week’s exposure continued',
-        () => context.go('/trends'),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        secondary: const Icon(Icons.air),
-        title: const Text('Home has an air purifier'),
-        value: app.habits.purifier,
-        onChanged: (on) => _run((s) => s.updateHabits(purifier: on)),
-      ),
-      link(
-        Icons.show_chart,
-        'Trends',
-        'Day by day, and past lungs',
-        () => context.go('/trends'),
-      ),
+      _Figures(state: lung.state, onExplain: _explain),
+      SizedBox(height: 12 + gap),
+      link(Icons.show_chart, 'Trends', 'Day by day, and past lungs', '/trends'),
       link(
         Icons.settings,
         'Settings',
         'City, habits and reminders',
-        () => context.go('/settings'),
+        '/settings',
       ),
       SizedBox(height: 16 + MediaQuery.paddingOf(context).bottom),
     ];
   }
+
+  Future<void> _explain() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: _Meanings(),
+      ),
+    ),
+  );
 }
+
+const _handleHeight = 40.0;
 
 /// Where the air is from, and what the official index calls it.
 class _TopRow extends StatelessWidget {
@@ -302,6 +324,7 @@ class _TopRow extends StatelessWidget {
       spacing: 8,
       children: [
         Flexible(
+          flex: 2,
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
             onTap: () => choosePlace(context),
@@ -336,6 +359,7 @@ class _TopRow extends StatelessWidget {
         ),
         if (today.pm25 > 0)
           Flexible(
+            flex: 3,
             child: _Pill(
               child: Text(
                 'AQI ${index.value} · ${index.label}'
@@ -364,10 +388,11 @@ class _Tally extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final today = lung.today, logged = today.logged ?? 0;
+    final noAir = today.airEstimated && today.pm25 == 0;
     return Column(
       children: [
         Text(
-          '${lung.name} has breathed',
+          'Today ${lung.name} has breathed',
           style: text.titleMedium,
           textAlign: TextAlign.center,
         ),
@@ -378,41 +403,49 @@ class _Tally extends StatelessWidget {
             style: text.displaySmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
-        Tooltip(
-          message: 'Set today’s total',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: onSetTotal,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Flexible(
-                    child: Text(
-                      today.airEstimated && today.pm25 == 0
-                          ? 'today · $logged smoked, no air data yet'
-                          : 'today · ${today.airDose.toStringAsFixed(1)} from '
-                                'the air, $logged smoked',
-                      textAlign: TextAlign.center,
-                    ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            Text(
+              noAir
+                  ? 'No air data yet'
+                  : '${today.airDose.toStringAsFixed(1)} from the air',
+            ),
+            Tooltip(
+              message: 'Set today’s total',
+              child: TextButton.icon(
+                style: _small.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    Theme.of(
+                      context,
+                    ).colorScheme.surface.withValues(alpha: 0.8),
                   ),
-                  const Icon(Icons.edit_outlined, size: 16),
-                ],
+                ),
+                onPressed: onSetTotal,
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: Text('$logged smoked'),
               ),
             ),
-          ),
+            if (logged > 0)
+              IconButton(
+                tooltip: 'Undo the last one',
+                color: Theme.of(context).colorScheme.primary,
+                onPressed: onUndo,
+                icon: const Icon(Icons.undo, size: 20),
+              ),
+          ],
         ),
-        if (logged > 0)
-          TextButton.icon(
-            onPressed: onUndo,
-            icon: const Icon(Icons.undo, size: 18),
-            label: const Text('Undo'),
-          ),
       ],
     );
   }
+
+  static final _small = TextButton.styleFrom(
+    minimumSize: const Size(48, 36),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+  );
 }
 
 class _LungView extends StatelessWidget {
@@ -485,12 +518,14 @@ class _Actions extends StatelessWidget {
     required this.worn,
     required this.quiet,
     required this.onLog,
+    required this.onShort,
     required this.onN95,
   });
   final AppSnapshot app;
   final bool worn;
   final bool quiet;
   final VoidCallback onLog;
+  final VoidCallback onShort;
   final VoidCallback onN95;
 
   @override
@@ -502,6 +537,7 @@ class _Actions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
+            flex: 4,
             child: _RoundAction(
               icon: worn ? Icons.check : Icons.masks,
               label: worn ? 'N95 on' : 'Wore N95',
@@ -510,11 +546,16 @@ class _Actions extends StatelessWidget {
             ),
           ),
           Expanded(
+            flex: 5,
             child: Column(
               children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: HoldToLog(onDone: onLog, quiet: quiet),
+                  child: HoldToLog(
+                    onDone: onLog,
+                    onShort: onShort,
+                    quiet: quiet,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 const ExcludeSemantics(child: _ActionLabel('Hold to log one')),
@@ -522,10 +563,11 @@ class _Actions extends StatelessWidget {
             ),
           ),
           Expanded(
+            flex: 4,
             child: _RoundAction(
               icon: Icons.checklist,
               label: switch (app.plan?.today) {
-                null || [] => 'What helps',
+                null || [] => 'Plan',
                 final steps =>
                   'Plan '
                       '${steps.where((s) => s.state == PlanStepState.done).length} '
@@ -646,26 +688,10 @@ class _Sheet extends StatelessWidget {
         controller: scroll,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         children: [
-          SizedBox(height: 36, child: handle),
+          SizedBox(height: _handleHeight, child: handle),
           ...children,
         ],
       ),
-    ),
-  );
-}
-
-class _Handle extends StatelessWidget {
-  const _Handle();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 5,
-    decoration: BoxDecoration(
-      color: Theme.of(
-        context,
-      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-      borderRadius: BorderRadius.circular(5),
     ),
   );
 }
@@ -679,7 +705,6 @@ class _EveningCard extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 420),
     child: Card(
-      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
         child: Column(
@@ -712,6 +737,68 @@ class _EveningCard extends StatelessWidget {
   );
 }
 
+/// How the lung is doing, in numbers.
+class _Figures extends StatelessWidget {
+  const _Figures({required this.state, this.onExplain});
+  final LungState state;
+
+  /// Opens the meanings, where they are not already beside the numbers.
+  final VoidCallback? onExplain;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final explain = onExplain;
+    final figures = Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (label, value) in [
+              ('Health', '${state.health.round()}'),
+              ('Immunity', '${state.immunity.round()}'),
+              ('Lung age', state.lungAge.toStringAsFixed(1)),
+              ('Lifespan', state.projectedLifespan.toStringAsFixed(1)),
+            ])
+              Expanded(
+                child: _Figure(label: label, value: value),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 6,
+          children: [
+            Flexible(
+              child: Text(
+                'Estimate, not medical advice',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ),
+            if (explain != null)
+              Icon(Icons.info_outline, size: 16, color: muted),
+          ],
+        ),
+      ],
+    );
+    if (explain == null) return figures;
+    return Tooltip(
+      message: 'What these numbers mean',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: explain,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: figures,
+        ),
+      ),
+    );
+  }
+}
+
 class _Figure extends StatelessWidget {
   const _Figure({required this.label, required this.value});
   final String label;
@@ -723,13 +810,61 @@ class _Figure extends StatelessWidget {
     return MergeSemantics(
       child: Column(
         children: [
-          Text(
-            value,
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
-          Text(label, textAlign: TextAlign.center, style: text.bodySmall),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: text.bodySmall),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _Meanings extends StatelessWidget {
+  const _Meanings();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('What the numbers mean', style: text.titleMedium),
+        for (final (name, meaning) in const [
+          (
+            'Health',
+            'How well the lung is, out of 100. Clean days heal it, but scars '
+                'stay.',
+          ),
+          (
+            'Immunity',
+            'Its defences, out of 100. When they are low, it can catch an '
+                'infection.',
+          ),
+          ('Lung age', 'In years. It ages ten days for each of yours.'),
+          (
+            'Lifespan',
+            'The age it would reach if the last week’s exposure continued.',
+          ),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: text.titleSmall),
+                Text(meaning),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
