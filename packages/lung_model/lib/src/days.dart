@@ -79,6 +79,7 @@ class ResolvedDay {
   const ResolvedDay({
     required this.day,
     required this.logged,
+    required this.smokedAt,
     required this.cigarettes,
     required this.wholeDay,
     required this.pm25,
@@ -93,6 +94,10 @@ class ResolvedDay {
 
   /// What the user reported, or null when they reported nothing.
   final int? logged;
+
+  /// When each of them was smoked, or null when nothing is logged or the time
+  /// of any of them is not known.
+  final List<DateTime>? smokedAt;
   final double cigarettes;
 
   /// The same as [cigarettes], except on a birth day that is only a part. That
@@ -166,13 +171,21 @@ List<ResolvedDay> resolveDays({
   final result = <ResolvedDay>[];
   for (var day = birthDay; day <= today; day++) {
     int? logged;
+    List<DateTime>? smokedAt = [];
     var n95 = false;
     for (final e in byDay[day] ?? const <LungEvent>[]) {
       switch (e) {
         case Smoked():
           logged = (logged ?? 0) + 1;
-        case SmokeTotal():
-          logged = e.count;
+          smokedAt?.add(e.at);
+        case SmokeTotal(:final count):
+          logged = count;
+          final known = smokedAt?.length ?? 0;
+          // A lower total takes back the last taps. A higher one adds some
+          // that nobody saw the time of.
+          smokedAt = (count ?? 0) <= known
+              ? [...?smokedAt?.take(count ?? 0)]
+              : null;
         case N95Worn():
           n95 = e.worn;
         case HabitsChanged():
@@ -196,6 +209,7 @@ List<ResolvedDay> resolveDays({
       ResolvedDay(
         day: day,
         logged: logged,
+        smokedAt: logged == null ? null : smokedAt,
         cigarettes: cigarettes,
         wholeDay: isPart ? max(cigarettes, caughtUp ?? baseline) : cigarettes,
         pm25: pm25,

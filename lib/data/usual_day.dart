@@ -28,7 +28,7 @@ class UsualDay {
   });
 
   factory UsualDay.of(Lung lung) {
-    final week = lastWeek(lung.days.sublist(0, lung.days.length - 1));
+    final week = lastWeek(lung.finishedDays);
     // Zero is a day without data, before the first measured one.
     final aired = [
       for (final d in week)

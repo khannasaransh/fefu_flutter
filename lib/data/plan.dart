@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:lung_model/lung_model.dart';
 
 import 'app_state.dart';
+import 'steps.dart';
 import 'usual_day.dart';
 
 /// Smaller changes than this many health points are not worth suggesting.
@@ -10,6 +11,9 @@ const _worthwhile = 1.0;
 
 /// Weeks it takes to cut down to zero.
 const cutDownWeeks = 4;
+
+/// The most days from now that a stop day can be. Sooner goes better.
+const longestWait = 14;
 
 /// Sensible hours to be outside, and how long to look for clean air.
 const _firstHour = 6, _lastHour = 22, _windowHours = 3;
@@ -21,6 +25,13 @@ enum PlanAction {
   purifier;
 
   bool get isSmoking => this == quit || this == cutDown;
+
+  /// The weekly step that asks for the same thing.
+  StepKind? get step => switch (this) {
+    mask => StepKind.mask,
+    purifier => StepKind.purifier,
+    quit || cutDown => null,
+  };
 }
 
 /// Where the lung is heading. Infections are left out: they are a matter of
@@ -60,6 +71,8 @@ class PlanChoices {
 
   /// [PlanAction.quit], [PlanAction.cutDown] or null.
   final PlanAction? goal;
+
+  /// Can be in the future, for a stop day picked ahead.
   final int startDay;
 
   /// Cigarettes a day before the plan.
@@ -68,9 +81,11 @@ class PlanChoices {
   /// [PlanAction.mask] and [PlanAction.purifier], when chosen.
   final Set<PlanAction> also;
 
-  /// The most cigarettes for a day, or null without a smoking goal.
+  bool hasBegun(int day) => goal != null && day >= startDay;
+
+  /// The most cigarettes for a day, or null without a smoking goal by then.
   int? limitOn(int day) {
-    if (goal == null) return null;
+    if (!hasBegun(day)) return null;
     final week = (day - startDay) ~/ 7;
     if (goal == PlanAction.quit || week >= cutDownWeeks) return 0;
     final share = (cutDownWeeks - week) / (cutDownWeeks + 1);
@@ -87,6 +102,9 @@ class LungPlan {
     required this.options,
     required this.choices,
     required this.today,
+    required this.week,
+    required this.airIsFine,
+    this.stopDay,
     this.withPlan,
     this.limitToday,
     this.keptDays = 0,
@@ -97,6 +115,15 @@ class LungPlan {
 
   final PlanChoices choices;
   PlanAction? get goal => choices.goal;
+
+  /// The day picked to stop, while it is still to come.
+  final int? stopDay;
+
+  /// The one small step of this week (ADR-0034).
+  final WeekPlan week;
+
+  /// Nothing against the air is in the plan, or would make a real difference.
+  final bool airIsFine;
 
   /// What the user agreed to do today.
   final List<({PlanAction action, PlanStepState state})> today;
@@ -134,6 +161,7 @@ LungPlan makePlan({
   required Lung lung,
   required Habits habits,
   PlanChoices choices = const PlanChoices(),
+  StepLog? steps,
   Map<int, double> airToCome = const {},
 }) {
   final usual = UsualDay.of(lung);
@@ -204,6 +232,28 @@ LungPlan makePlan({
       option(PlanAction.purifier, (_) => smoked + airWith(purifier: true)),
   ]..sort((a, b) => b.yearsGain.compareTo(a.yearsGain));
 
+  // Against no mask at all, or wearing one would end the reason for it.
+  final bare = usual.airDoseWith(masked: 0, purifier: hadPurifier);
+  final maskGain =
+      options.firstWhere((o) => o.action == PlanAction.mask).healthGain +
+      (masked == 0 || choices.also.contains(PlanAction.mask)
+          ? 0
+          : asNow.health.last - forecast((_) => smoked + bare).health.last);
+  final purifierGain =
+      options
+          .where((o) => o.action == PlanAction.purifier)
+          .firstOrNull
+          ?.healthGain ??
+      0;
+  final protection = [
+    if (maskGain >= _worthwhile && !choices.also.contains(PlanAction.mask))
+      (kind: StepKind.mask, saves: bare - airWith(mask: true)),
+    if (purifierGain >= _worthwhile &&
+        !habits.purifier &&
+        !choices.also.contains(PlanAction.purifier))
+      (kind: StepKind.purifier, saves: air - airWith(purifier: true)),
+  ];
+
   final today = lung.today;
   final mask = choices.also.contains(PlanAction.mask);
   final purifier = choices.also.contains(PlanAction.purifier);
@@ -211,7 +261,7 @@ LungPlan makePlan({
   final logged = today.logged;
   final kept = [
     for (final d in lung.days)
-      if (choices.goal != null && d.day >= choices.startDay)
+      if (choices.hasBegun(d.day))
         if (d.logged case final n?) n <= choices.limitOn(d.day)!,
   ];
   final free = lung.days.reversed
@@ -219,15 +269,37 @@ LungPlan makePlan({
       .takeWhile((d) => d.logged == 0)
       .length;
 
+  final worthwhile = [
+    for (final o in options)
+      if (o.healthGain >= _worthwhile ||
+          smoked > 0 && o.action.isSmoking ||
+          choices.also.contains(o.action))
+        o,
+  ];
+
   return LungPlan(
     choices: choices,
+    airIsFine:
+        usual.pm25 > 0 &&
+        choices.also.isEmpty &&
+        protection.isEmpty &&
+        worthwhile.every((o) => o.action.isSmoking),
+    stopDay: choices.goal != null && limit == null ? choices.startDay : null,
+    week: planWeek(
+      lung: lung,
+      habits: habits,
+      log: steps ?? StepLog(),
+      stoppedOn: limit != null ? choices.startDay : null,
+      hasGoal: choices.goal != null,
+      air: protection,
+    ),
     today: [
-      if (choices.goal case final goal?)
+      if (limit != null)
         (
-          action: goal,
+          action: choices.goal!,
           state: logged == null
               ? PlanStepState.open
-              : logged > limit!
+              : logged > limit
               ? PlanStepState.missed
               : logged == 0
               ? PlanStepState.done
@@ -259,13 +331,7 @@ LungPlan makePlan({
     smoked: smoked,
     air: air,
     asNow: asNow,
-    options: [
-      for (final o in options)
-        if (o.healthGain >= _worthwhile ||
-            smoked > 0 && o.action.isSmoking ||
-            choices.also.contains(o.action))
-          o,
-    ],
+    options: worthwhile,
   );
 }
 

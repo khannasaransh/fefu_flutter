@@ -1,6 +1,6 @@
 # ADR-0018: Catch-up after an absence; what carries over after a death
 
-**Status:** Accepted · 2026-12-22
+**Status:** Accepted · 2026-12-22 · A new lung can cost money: [ADR-0035](0035-paying-for-a-lung.md)
 
 ## Decision
 **Absence (smokers):** when the app is opened after **3 or more days** away, one question comes first: "Roughly how many a day while you were away?" The answer is stored as a catch-up record and replaces the baseline for those days. Air quality for those days is backfilled as normal.

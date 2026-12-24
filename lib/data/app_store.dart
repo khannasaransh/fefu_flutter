@@ -7,14 +7,18 @@ import 'package:uuid/uuid.dart';
 
 import 'air_source.dart';
 import 'app_state.dart';
+import 'breathing.dart';
 import 'database.dart';
 import 'plan.dart';
 import 'record_cloud.dart';
+import 'steps.dart';
 
 export 'air_source.dart';
 export 'app_state.dart';
+export 'breathing.dart';
 export 'plan.dart';
 export 'record_cloud.dart';
+export 'steps.dart';
 export 'usual_day.dart' show planDays;
 
 const _absenceDays = 3;
@@ -93,16 +97,33 @@ class AppStore {
     'purifier': ?purifier,
   });
 
-  /// Starts [PlanAction.quit] or [PlanAction.cutDown] from today, or drops the
-  /// smoking goal with null.
-  Future<void> planSmoking(PlanAction? goal) async {
+  /// Starts [PlanAction.quit] or [PlanAction.cutDown] from today, or from the
+  /// day [on], or drops the smoking goal with null.
+  Future<void> planSmoking(PlanAction? goal, {int? on}) async {
     assert(goal == null || goal.isSmoking);
+    assert(on == null || goal == PlanAction.quit);
     final usual = (await load()).plan?.smoked ?? 0;
     await _add('plan', {
       'goal': goal?.name,
       if (goal != null) 'from': max(1, usual.round()),
+      'on': ?on,
     });
   }
+
+  /// "Not yet", when asked about a day to stop.
+  Future<void> postponeStopDay() => _add('plan', {'postponed': true});
+
+  /// Starts a week with this step, in place of any other.
+  Future<void> acceptStep(WeekStep step) => _add('step', step.toJson());
+
+  Future<void> dropStep() => _add('step', {'step': null});
+
+  /// Adds the breathing exercise beside the weekly step, or drops it.
+  Future<void> practiseBreathing(bool on) => _add('breathStep', {'on': on});
+
+  /// Only for a session that went on to its end.
+  Future<void> finishBreathing(BreathingExercise exercise) =>
+      _add('breath', {'exercise': exercise.name, 'minutes': breathingMinutes});
 
   /// Adds or drops [PlanAction.mask] or [PlanAction.purifier].
   Future<void> planAlso(PlanAction action, bool chosen) =>
@@ -373,6 +394,9 @@ class AppStore {
     var look = CharacterLook.fefu;
     var backdrop = Backdrop.sky;
     var choices = const PlanChoices();
+    var steps = StepLog();
+    int? breathingSince;
+    final breathed = <int>{};
     final events = <LungEvent>[];
     for (final r in rows) {
       final at = DateTime.fromMillisecondsSinceEpoch(r.at);
@@ -381,6 +405,7 @@ class AppStore {
       switch (r.kind) {
         case 'born':
           born = r;
+          steps = StepLog();
           births[r.id] = r;
         case 'died':
           final birth = births[p['lungId']]!;
@@ -397,6 +422,7 @@ class AppStore {
             ),
           );
         case 'catchUp':
+          steps.away(p['from'] as int, p['to'] as int);
           events.add(
             CatchUp(
               at,
@@ -437,19 +463,36 @@ class AppStore {
         case 'plan':
           final newGoal = p.containsKey('goal');
           final goal = p['goal'] as String?;
+          final startDay = p['on'] as int? ?? r.day;
+          if (newGoal) {
+            steps.goalChanged(
+              r.day,
+              replacesStep:
+                  choices.hasBegun(r.day) || goal != null && startDay <= r.day,
+            );
+          }
+          if (p['postponed'] == true) steps.postpone(r.day);
           choices = PlanChoices(
             goal: !newGoal
                 ? choices.goal
                 : goal == null
                 ? null
                 : PlanAction.values.byName(goal),
-            startDay: newGoal ? r.day : choices.startDay,
+            startDay: newGoal ? startDay : choices.startDay,
             from: p['from'] as int? ?? choices.from,
             also: {
               for (final a in [PlanAction.mask, PlanAction.purifier])
                 if (p[a.name] as bool? ?? choices.also.contains(a)) a,
             },
           );
+        case 'step':
+          steps.choose(WeekStep.fromJson(p), r.day);
+        case 'away':
+          steps.away(p['from'] as int, p['to'] as int);
+        case 'breathStep':
+          breathingSince = p['on'] == true ? r.day : null;
+        case 'breath':
+          breathed.add(r.day);
         case 'smoke':
           events.add(Smoked(at, r.day));
         case 'total':
@@ -488,9 +531,21 @@ class AppStore {
 
     final today = dayOf(now);
     final lastOpen = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
-    final wasAway = habits.smokes && today - lastOpen >= _absenceDays;
+    final longAway = today - lastOpen >= _absenceDays;
+    final wasAway = habits.smokes && longAway;
     if (!wasAway) {
       await _setMeta('lastOpen', '$today');
+      // Nothing to ask someone who does not smoke, but days without the app
+      // must not count against a step. A record from those days means that it
+      // was used on another phone.
+      final wasUsed = rows.any((r) => r.day > lastOpen && r.day < today);
+      if (longAway && steps.hasStep && !wasUsed) {
+        await _add('away', {
+          'from': lastOpen + 1,
+          'to': today - 1,
+        }, id: 'away-${born.id}-$today');
+        return load();
+      }
       if (_isFinalDeath(days, states, today)) {
         final lived = days.take(states.length);
         await _add('died', {
@@ -534,10 +589,18 @@ class AppStore {
       memorials: memorials,
       askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
       lung: lung,
+      breathing: breathingSince == null
+          ? null
+          : BreathingWeek.of(
+              since: breathingSince,
+              done: breathed,
+              today: today,
+            ),
       plan: makePlan(
         lung: lung,
         habits: habits,
         choices: choices,
+        steps: steps,
         airToCome: {
           if (place != null)
             for (final MapEntry(key: hour, value: pm) in (await _airHours(

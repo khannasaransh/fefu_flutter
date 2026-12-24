@@ -6,13 +6,19 @@
 
 **Blocked by:** [06: One clear step a week](06-weekly-step.md)
 
-**Status:** ready-for-agent
+**Status:** done (2026-12-24, not committed)
 
-- [ ] At the end of the week the user sees whether the step was met, and the next one
-- [ ] After a missed step the next is never harder; after two in a row it is easier, and a new stop day is offered beside it
-- [ ] Saying no to the stop day is fine: the easier step carries on, with no blame
-- [ ] The user can always ask for an easier or a harder step
-- [ ] After reaching zero cigarettes, the steps are about staying smoke-free
-- [ ] Coming back after an absence (ADR-0018) starts a fresh week rather than counting the days away as failed
-- [ ] Earlier steps and their results can be looked back on
-- [ ] Tests cover met, missed once, missed twice (with the stop day taken and refused), an absence, and a new lung after a death
+- [x] At the end of the week the user sees whether the step was met, and the next one
+- [x] After a missed step the next is never harder; after two in a row it is easier, and a new stop day is offered beside it
+- [x] Saying no to the stop day is fine: the easier step carries on, with no blame
+- [x] The user can always ask for an easier or a harder step
+- [x] After reaching zero cigarettes, the steps are about staying smoke-free
+- [x] Coming back after an absence (ADR-0018) starts a fresh week rather than counting the days away as failed
+- [x] Earlier steps and their results can be looked back on
+- [x] Tests cover met, missed once, missed twice (with the stop day taken and refused), an absence, and a new lung after a death
+
+**Decided while building:** [ADR-0034](../adr/0034-weekly-steps.md)
+
+**Notes:**
+- A step that is swapped or stopped during its week has no result, unless it was already met.
+- Not tried on a real phone.

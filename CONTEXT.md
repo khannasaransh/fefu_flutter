@@ -35,9 +35,14 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Years lost** | The one headline number for how the lung is doing: a full life in clean air minus the projected lifespan. Always said with "at this rate", and in months below one year. ([ADR-0033](docs/adr/0033-years-lost.md)) |
 | **Crisis** | Health staying at 10 or below for 2 real days. It kills the lung. ([ADR-0022](docs/adr/0022-crisis-death.md)) |
 | **Death / Memorial** | From reaching the lifespan or from a crisis: a memorial screen with stats, then a new lung. |
+| **Bought lung** | Planned: a lung paid for once, after 7 free days. The price goes up after a crisis (2, 3, 5, 8 packs of cigarettes, then free), never after old age. ([ADR-0035](docs/adr/0035-paying-for-a-lung.md)) |
 | **Smoke-free check** | The evening "Smoke-free today?" prompt for smokers. If unanswered and nothing was logged, the day counts at the baseline. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md)) |
 | **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
+| **Weekly step** | One small thing to do on some days of one week, such as “9 or fewer cigarettes on 5 of 7 days” or an N95 on bad-air days. How it went decides the next one. ([ADR-0034](docs/adr/0034-weekly-steps.md)) |
+| **Stop day** | A day picked up to 14 days ahead to stop smoking. |
+| **Bad-air day** | A day with a mean PM2.5 above 35.4 µg/m³. Only these count for the N95 step. |
+| **Slow breathing** | An extra habit beside the weekly step: 5 minutes on 5 of 7 days. It never changes the lung’s health. ([ADR-0034](docs/adr/0034-weekly-steps.md)) |
 | **Daily limit** | The most cigarettes for a day under the smoking goal. |
 | **Usual day** | How the lung lives now: the mean of its last 7 finished days, with the current hours outside and purifier. Plan and the comparison look ahead with it. |
 | **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, in another city’s air, with an N95 or a purifier, or any of these together, beside the days as they were. It can also look 30 days ahead. No infections, and today is left out until it is over. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
@@ -66,12 +71,12 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
 - **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
-- **Plan:** actions ranked by what the lung model says they would do for this user. ([ADR-0026](docs/adr/0026-personal-plan.md))
+- **Plan:** actions ranked by what the lung model says they would do for this user, and one small step a week. ([ADR-0026](docs/adr/0026-personal-plan.md), [ADR-0034](docs/adr/0034-weekly-steps.md))
 - **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer and the comparison. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
 - **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
 
 ## Open questions
 
-- Before earning money: air-quality provider's commercial terms
+- Before earning money: air-quality provider's commercial terms. Lungs are to be sold from the first public release ([ADR-0035](docs/adr/0035-paying-for-a-lung.md))
 - Before launch: how smoothly the 3D lung runs on slow phones

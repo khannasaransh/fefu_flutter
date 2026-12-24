@@ -9,6 +9,7 @@
 **Status:** ready-for-agent
 
 - [ ] "Export my data" gives one readable file with all of the user's records
+- [ ] Weekly steps, days away and breathing sessions (ADR-0034) are included in both
 - [ ] "Delete my data" says exactly what will be lost, and asks once more before doing it
 - [ ] After deleting, the user's records and hidden account are gone from the server, and the app is back at onboarding
 - [ ] Planned notifications are cancelled too

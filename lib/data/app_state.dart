@@ -1,5 +1,6 @@
 import 'package:lung_model/lung_model.dart';
 
+import 'breathing.dart';
 import 'plan.dart';
 
 /// What the app has to show first.
@@ -127,6 +128,9 @@ class Lung {
   final List<LungState> states;
 
   ResolvedDay get today => days.last;
+
+  /// All but today.
+  List<ResolvedDay> get finishedDays => days.sublist(0, days.length - 1);
   LungState get state => states.last;
 }
 
@@ -136,6 +140,7 @@ class AppSnapshot {
     required this.phase,
     this.lung,
     this.plan,
+    this.breathing,
     this.place,
     this.habits = const Habits(),
     this.askSmokeFree = false,
@@ -170,6 +175,9 @@ class AppSnapshot {
 
   /// How to help the living lung.
   final LungPlan? plan;
+
+  /// Null unless the user added the breathing exercise.
+  final BreathingWeek? breathing;
 
   final Place? place;
   final Habits habits;

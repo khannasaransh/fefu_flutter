@@ -129,8 +129,7 @@ class Comparison {
 }
 
 /// Today is left out: part of a day cannot be compared with a daily amount.
-List<ResolvedDay> _wholeDays(Lung lung) =>
-    lung.days.sublist(0, lung.days.length - 1);
+List<ResolvedDay> _wholeDays(Lung lung) => lung.finishedDays;
 
 typedef _Dose = ({double cigarettes, double wholeDay, double air, int steps});
 

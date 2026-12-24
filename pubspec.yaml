@@ -49,6 +49,7 @@ dependencies:
     path: packages/lung_model
   geocoding: ^5.1.0
   flutter_timezone: ^5.1.1
+  wakelock_plus: ^1.8.0
 
 dev_dependencies:
   flutter_test:

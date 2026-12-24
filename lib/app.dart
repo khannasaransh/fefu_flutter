@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import 'app_controller.dart';
 import 'data/app_state.dart';
+import 'ui/breathe_screen.dart';
 import 'ui/catch_up_screen.dart';
 import 'ui/compare_screen.dart';
 import 'ui/explore_screen.dart';
@@ -87,6 +88,10 @@ class _AppState extends ConsumerState<_App> {
       GoRoute(
         path: '/compare',
         pageBuilder: (_, state) => circlePage(state, const CompareScreen()),
+      ),
+      GoRoute(
+        path: '/breathe',
+        pageBuilder: (_, state) => circlePage(state, const BreatheScreen()),
       ),
       StatefulShellRoute(
         pageBuilder: (_, state, tabs) => fadePage(state, Shell(tabs: tabs)),

@@ -12,6 +12,8 @@
 - **What to think:** the user's if-then plan or own reason once [ticket 39](39-quit-plan-questions.md) is built. Until then, a general one.
 - Smoking anyway gets no blame. "I smoked" logs one cigarette without holding the button, only on this screen, and can be undone.
 
+**Ready since ticket 08:** a guided breathing screen, with the lung breathing along, words, counting and a pause (`lib/ui/breathe_screen.dart`). A session there also ticks off the day of the breathing step.
+
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent

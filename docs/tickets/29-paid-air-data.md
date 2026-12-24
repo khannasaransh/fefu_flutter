@@ -1,6 +1,6 @@
 # 29: Paid air data before earning money
 
-**What to build:** The free air data is only for apps that make no money (ADR-0011). Before FeFu has ads, sales or subscriptions, it needs a paid plan or another provider. This is not needed for a free launch.
+**What to build:** The free air data is only for apps that make no money (ADR-0011). Before FeFu has ads, sales or subscriptions, it needs a paid plan or another provider. Lungs will be sold from the first public release (ADR-0035), so this comes before the launch. One payment has to cover up to 6 years of air data.
 
 **Blocked by:** None (can start immediately)
 

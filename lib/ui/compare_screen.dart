@@ -368,7 +368,10 @@ class _AmountPicker extends StatelessWidget {
           children: [
             IconButton.filledTonal(
               tooltip: 'One less a day',
-              onPressed: perDay > 0 ? () => onPick(perDay - 1) : null,
+              // Also from an average that rounds to none.
+              onPressed: (picked ?? smoked) > 0
+                  ? () => onPick(max(0, perDay - 1))
+                  : null,
               icon: const Icon(Icons.remove),
             ),
             Tooltip(

@@ -4,12 +4,12 @@
 
 A person who knows the law should read it before launch.
 
-**Blocked by:** [15: Export and delete my data](15-export-and-delete-data.md), [21: Usage analytics](21-usage-analytics.md), [22: Bad-air alerts](22-bad-air-alerts.md)
+**Blocked by:** [15: Export and delete my data](15-export-and-delete-data.md), [21: Usage analytics](21-usage-analytics.md), [22: Bad-air alerts](22-bad-air-alerts.md), [43: A new lung after a death](43-buy-next-lung.md)
 
 **Status:** ready-for-agent
 
-- [ ] It covers smoking records, rough location, the hidden account, crash reports, analytics and alerts
-- [ ] It names the services that receive data: Supabase, Firebase and the air data provider
+- [ ] It covers smoking records, rough location, the hidden account, crash reports, analytics, alerts and purchases, including what the server keeps about a purchase after deleting
+- [ ] It names the services that receive data: Supabase, Firebase, the air data provider, and Google and Apple for payments
 - [ ] It explains how to export and delete data, and how to reach the owner
 - [ ] Every claim is checked against the app and the server
 - [ ] It says that the app is for people aged 18 and over

@@ -44,6 +44,20 @@ void main() {
     expect(days.first.logged, 8);
   });
 
+  test('the time of each cigarette is kept while all of them are known', () {
+    List<DateTime>? times(List<LungEvent> events) =>
+        resolve(events)[1].smokedAt;
+    final taps = [Smoked(at(1, 9), d(1)), Smoked(at(1, 12), d(1))];
+    expect(times(taps), [at(1, 9), at(1, 12)]);
+    expect(times([]), isNull, reason: 'nothing is logged');
+    expect(times([SmokeTotal(at(1, 21), d(1), 0)]), isEmpty);
+    expect(times([SmokeTotal(at(1, 21), d(1), 4)]), isNull);
+    // Undoing a tap is a lower total.
+    expect(times([...taps, SmokeTotal(at(1, 13), d(1), 1)]), [at(1, 9)]);
+    expect(times([...taps, SmokeTotal(at(1, 13), d(1), 5)]), isNull);
+    expect(times([...taps, SmokeTotal(at(1, 13), d(1), null)]), isNull);
+  });
+
   test('a part birth day stands for a usual day, or for more if smoked', () {
     double first(List<LungEvent> events, {int hour = 18}) =>
         resolve([smoker(5), ...events], bornAt: at(0, hour)).first.wholeDay;

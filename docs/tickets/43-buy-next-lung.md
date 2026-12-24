@@ -1,0 +1,33 @@
+# 43: A new lung after a death
+
+**What to build:** When a lung dies of a crisis, the user can buy a new one at the next price. When it dies of old age, the new one is free. After the fourth bought lung, every new one is free.
+
+| Bought lung | Price in packs |
+|---|---|
+| 1st | 2 |
+| 2nd | 3 |
+| 3rd | 5 |
+| 4th | 8 |
+| Every one after that | free |
+
+**Decisions** ([ADR-0035](../adr/0035-paying-for-a-lung.md))
+- A bought lung that dies of a crisis within 30 days of being bought is replaced for free, once per purchase. The next price does not go up.
+- A lung that was never bought, because it was in its trial or older than the prices, does not count. The next one is the first bought lung.
+- A new lung has no second trial. It starts when it is bought.
+- The memorial comes first and the price after it. The two are never on the same page.
+
+**Blocked by:** [42: Try a lung for 7 days, then buy it once](42-buy-first-lung.md)
+
+**Status:** ready-for-agent
+
+- [ ] After a crisis the user sees the next price, and can also choose "Not now"
+- [ ] After "Not now", everything that is always free still works, and a lung can be bought later at the same price
+- [ ] After old age, a free replacement or the fourth lung, the new lung starts without the store
+- [ ] The next price can be seen in Settings at any time
+- [ ] Before the last paid lung, the app says that all later ones are free
+- [ ] When a lung is critical, the app talks about health and help, never about money
+- [ ] No text suggests logging fewer cigarettes, or says that paying helps people quit
+- [ ] The price step is the same after a reinstall and on a new phone with the same store account
+- [ ] The new lung starts healthy, and the settings carry over (ADR-0018)
+- [ ] Time without a lung does not count as an absence
+- [ ] Tests cover each step, old age, a death on day 30 and day 31, a second death after a free replacement, and a death during the trial

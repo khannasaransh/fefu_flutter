@@ -22,6 +22,7 @@ class LungCharacter extends StatefulWidget {
     required this.mood,
     this.coughs = 0,
     this.playful = true,
+    this.lungful,
   });
   final CharacterLook look;
 
@@ -34,6 +35,10 @@ class LungCharacter extends StatefulWidget {
 
   /// Can be poked and turned. Off where a swipe means something else.
   final bool playful;
+
+  /// How full of air it is, 0 to 1, to breathe along with. Then it breathes
+  /// deeply whatever its health. Null lets it breathe by itself.
+  final Animation<double>? lungful;
 
   @override
   State<LungCharacter> createState() => _LungCharacterState();
@@ -148,6 +153,7 @@ class _LungCharacterState extends State<LungCharacter>
             _breath,
             _cough,
             _poke,
+            _still ? null : widget.lungful,
           ),
         ),
       ),
@@ -284,13 +290,20 @@ class _Body {
 }
 
 class _LungPainter extends CustomPainter {
-  _LungPainter(this.body, this.mood, this.breath, this.cough, this.poke)
-    : super(repaint: Listenable.merge([breath, cough, poke]));
+  _LungPainter(
+    this.body,
+    this.mood,
+    this.breath,
+    this.cough,
+    this.poke,
+    this.lungful,
+  ) : super(repaint: Listenable.merge([breath, cough, poke, lungful]));
   final _Body body;
   final Mood mood;
   final Animation<double> breath;
   final Animation<double> cough;
   final Animation<double> poke;
+  final Animation<double>? lungful;
 
   _Style get style => body.style;
   bool get _joy => mood == Mood.happy || mood == Mood.content;
@@ -301,10 +314,14 @@ class _LungPainter extends CustomPainter {
     if (size.isEmpty) return;
     final time = breath.value;
     final shake = sin(cough.value * pi * 8) * (1 - cough.value);
-    // A damaged lung breathes less deeply.
-    final air =
+    // A damaged lung breathes less deeply. One to breathe along with moves
+    // enough to follow it.
+    final air = switch (lungful?.value) {
+      final full? => full * 3.2,
+      null =>
         (0.5 - 0.5 * cos(time * pi * 2)) * (1 - body.harm * 0.76) -
-        shake.abs() * 0.3;
+            shake.abs() * 0.3,
+    };
     final poked = poke.value > 0 && poke.value < 1;
     final open = poked && poke.value < 0.3
         ? 0.1
@@ -607,5 +624,6 @@ class _LungPainter extends CustomPainter {
       );
 
   @override
-  bool shouldRepaint(_LungPainter old) => old.body != body || old.mood != mood;
+  bool shouldRepaint(_LungPainter old) =>
+      old.body != body || old.mood != mood || old.lungful != lungful;
 }

@@ -13,13 +13,20 @@ First kinds of step: a lower daily limit on most days, one smoke-free day, and n
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (2026-12-24, not committed)
 
-- [ ] A smoker sees one step for the week, why it was chosen, and progress such as "3 of 5 days"
-- [ ] The step depends on their last days of smoking and on lung health; the same history always gives the same step
-- [ ] The user can accept the step, swap it for another, choose to stop at once, or pick a stop day
-- [ ] A day without a log or a smoke-free answer is not counted as a success
-- [ ] The time-of-day step counts only logged cigarettes that have a time, and is not offered to people who enter daily totals
-- [ ] The accepted step is stored as a record and survives a restart
-- [ ] A plan someone already has (stopping, cutting down, N95, purifier) keeps working
-- [ ] Tests cover light and heavy smokers, poor health, and a day over the limit
+- [x] A smoker sees one step for the week, why it was chosen, and progress such as "3 of 5 days"
+- [x] The step depends on their last days of smoking and on lung health; the same history always gives the same step
+- [x] The user can accept the step, swap it for another, choose to stop at once, or pick a stop day
+- [x] A day without a log or a smoke-free answer is not counted as a success
+- [x] The time-of-day step counts only logged cigarettes that have a time, and is not offered to people who enter daily totals
+- [x] The accepted step is stored as a record and survives a restart
+- [x] A plan someone already has (stopping, cutting down, N95, purifier) keeps working
+- [x] Tests cover light and heavy smokers, poor health, and a day over the limit
+
+**Decided while building:** [ADR-0034](../adr/0034-weekly-steps.md)
+
+**Notes:**
+- A stop day can be picked up to 14 days ahead.
+- Someone who smokes one a day no longer sees “Cut down over 4 weeks”: it had nothing to cut down to.
+- Not tried on a real phone.
