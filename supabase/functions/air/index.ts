@@ -35,4 +35,21 @@ const cache: AirCache = {
   },
 };
 
-Deno.serve((req) => handle(req, { cache, provider: openMeteo(), now: Date.now }));
+Deno.serve((req) =>
+  handle(req, {
+    cache,
+    provider: openMeteo(),
+    now: Date.now,
+    // Supabase's own check before this function also lets the publishable key
+    // through, which is no user.
+    async userOf(token) {
+      const { data } = await db.auth.getClaims(token).catch(() => ({ data: null }));
+      return data?.claims.sub ?? null;
+    },
+    async spend(user, calls) {
+      const { data, error } = await db.rpc("spend_air_calls", { spender: user, amount: calls });
+      if (error) throw error;
+      return data;
+    },
+  })
+);

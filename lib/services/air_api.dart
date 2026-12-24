@@ -15,8 +15,15 @@ abstract interface class AirApi implements AirSource {
 Future<String> ensureUser(SupabaseClient supabase) async {
   final id = supabase.auth.currentUser?.id;
   if (id != null) return id;
-  return (await supabase.auth.signInAnonymously()).user!.id;
+  // Questions asked at the same time share one sign-in. Two would make two
+  // hidden accounts, and sign-ins are limited (ADR-0041).
+  final signIn = _signingIn ??= supabase.auth.signInAnonymously().whenComplete(
+    () => _signingIn = null,
+  );
+  return (await signIn).user!.id;
 }
+
+Future<AuthResponse>? _signingIn;
 
 /// The normal source: our server function, which caches and hides the provider
 /// (ADR-0011).

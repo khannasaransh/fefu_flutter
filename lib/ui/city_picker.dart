@@ -101,7 +101,7 @@ class _CityPickerState extends ConsumerState<CityPicker> {
       found = await ref.read(servicesProvider).places.search(query.trim());
       if (found.isEmpty) problem = 'No city found. Check the spelling.';
     } on Exception {
-      problem = 'Search needs an internet connection. Try again.';
+      problem = 'Search is not working. Check your connection, or try later.';
     }
     if (!mounted || mine != _latest) return;
     setState(() {

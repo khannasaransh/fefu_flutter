@@ -4,6 +4,8 @@
 
 **Needs from the owner:** an SMS provider set up in Supabase. Each message costs money.
 
+**Note:** if the hidden account is ever gone, for example deleted in the dashboard, the app quietly makes a new one. Records that were already sent are not sent again, so that backup is incomplete. This has to be solved before a backup is used to bring a lung back.
+
 **Blocked by:** [14: Connect Supabase](14-connect-supabase.md)
 
 **Status:** ready-for-agent

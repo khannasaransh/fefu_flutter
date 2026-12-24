@@ -14,3 +14,4 @@
 - [ ] Draft answers are ready for the data safety, privacy and health app forms, for the owner to submit
 - [ ] The privacy policy link works
 - [ ] The chosen icon is used everywhere
+- [ ] The limit on new hidden accounts from one internet address is raised before the release, in `supabase/config.jsonc` (ADR-0041)

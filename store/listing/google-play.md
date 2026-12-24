@@ -21,7 +21,7 @@ SEE AIR POLLUTION AS CIGARETTES
 AQI numbers are hard to feel. FeFu turns the fine particles (PM2.5) where you are into a rough cigarette count. A clean day might be half a cigarette. A bad day in a polluted city can be six or more, even if you have never smoked. The local AQI is there too, on the US, European or Indian scale.
 
 A LUNG WITH FEELINGS
-You name it, and it starts out healthy. Clean air makes it rosy and cheerful. Smoke and dirty air leave it grey, sooty and short of breath. Give it a break, and it heals.
+It starts out healthy. Clean air makes it rosy and cheerful. Smoke and dirty air leave it grey, sooty and short of breath. Give it a break, and it heals.
 
 IF YOU SMOKE
 • Hold one button to log a cigarette

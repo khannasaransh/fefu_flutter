@@ -10,7 +10,7 @@ import 'lung_character.dart';
 import 'theme.dart';
 import 'words.dart';
 
-enum _Step { intro, name, age, smoking, place, reminders }
+enum _Step { intro, age, smoking, place, reminders }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -20,7 +20,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   var _step = _Step.intro;
-  var _name = '', _age = '', _perDay = '';
+  var _age = '', _perDay = '';
   bool? _smokes;
   Place? _place;
   var _pickCity = false, _notFound = false, _busy = false;
@@ -62,7 +62,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final app = ref.read(appProvider.notifier);
     await app.run((store) async {
       await store.completeOnboarding(
-        lungName: _name.trim(),
+        // Named after its look. "Your lung" could be taken for the user's own.
+        lungName: appName,
         age: int.parse(_age),
         baseline: _smokes! ? double.parse(_perDay) : 0,
         place: _place!,
@@ -127,22 +128,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: () => _go(_Step.name),
+              onPressed: () => _go(_Step.age),
               child: const Text('I understand'),
             ),
           ],
-          _Step.name => _question(
-            title: 'Name your lung',
-            field: (done) => _field(
-              onDone: done,
-              label: 'Name',
-              value: _name,
-              onChanged: (v) => _name = v,
-              maxLength: 20,
-            ),
-            ready: () => _name.trim().isNotEmpty,
-            next: () => _go(_Step.age),
-          ),
           _Step.age => _question(
             title: 'How old are you?',
             detail: 'Your lung starts healthy, at your age.',
@@ -304,21 +293,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required String value,
     required ValueChanged<String> onChanged,
     required VoidCallback onDone,
-    int? digits,
-    int? maxLength,
+    required int digits,
   }) => TextFormField(
     initialValue: value,
     autofocus: true,
-    maxLength: maxLength,
     onChanged: (v) => setState(() => onChanged(v)),
     onFieldSubmitted: (_) => onDone(),
-    keyboardType: digits == null ? null : TextInputType.number,
-    inputFormatters: digits == null
-        ? null
-        : [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(digits),
-          ],
+    keyboardType: TextInputType.number,
+    inputFormatters: [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(digits),
+    ],
     decoration: InputDecoration(labelText: label),
   );
 }

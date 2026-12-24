@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Supabase CLI: which project this computer is linked to
+/supabase/.temp/
+/supabase/.branches/

@@ -1,6 +1,6 @@
 # ADR-0011: Air quality fetched through a Supabase server function
 
-**Status:** Accepted · 2026-12-22
+**Status:** Accepted · 2026-12-22 · Daily limits: [ADR-0041](0041-server-limits.md)
 
 ## Context
 The app will earn money later. The free tiers of Open-Meteo and WAQI are **non-commercial only**.

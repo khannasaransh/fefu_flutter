@@ -2,7 +2,7 @@
 
 A cross-platform Flutter app with a **digital lung** avatar that the user tries to keep alive and healthy. The lung reacts to two real-world inputs: the user's **smoking** and the **air quality** where they are. App time runs at **10x** real time, so habits show their long-term effects within weeks.
 
-> Status: first test build working on Android and web; Supabase not connected yet. Each decision links to an ADR in `docs/adr/`.
+> Status: first test build working on Android and web; Supabase connected. Each decision links to an ADR in `docs/adr/`.
 
 ## Positioning
 
@@ -17,7 +17,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 |---|---|
 | **FeFu** | The app. Also its first character: see Look. |
 | **Digital Lung** | The user's avatar. Its state is derived entirely from exposure history. |
-| **Look** | Which of six characters the lung is drawn as on the home screen: FeFu (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the user picks that. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-fefu.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
+| **Look** | Which of six characters the lung is drawn as on the home screen: FeFu (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the first lung is called FeFu whatever its look, and the user names each later one. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-fefu.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Backdrop** | The land the lung stands in on the home screen: open sky, meadow, mountains, coast, city or aurora. The air in front of it is always today’s PM2.5. ([ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Auto backdrop** | The backdrop that suits where the user is, worked out on the phone from a small map that comes with the app. New users start on it; one picked by hand always wins. ([ADR-0037](docs/adr/0037-automatic-backdrop.md)) |
 | **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
@@ -60,9 +60,9 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - Android, iOS, web, macOS, Windows, Linux. ([ADR-0006](docs/adr/0006-platforms-and-storage.md))
 - Local storage: **drift** (SQLite). Backend: **Supabase**, with custom append-only sync. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md))
 - Every lung starts **fully healthy**. Onboarding does not ask about smoking history. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md))
-- Air quality comes only through a Supabase server function. Free Open-Meteo until the app makes money, then a commercial plan. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md))
+- Air quality comes only through a Supabase server function. Free Open-Meteo until the app makes money, then a commercial plan. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) Daily limits per user and for everyone protect it. ([ADR-0041](docs/adr/0041-server-limits.md))
 
-- **Auth:** no login screen during testing; a hidden anonymous Supabase session. Phone-number sign-in comes later and links to that session. ([ADR-0012](docs/adr/0012-auth.md))
+- **Auth:** no login screen during testing; a hidden anonymous Supabase session, called the **hidden account**. Phone-number sign-in comes later and links to that session. ([ADR-0012](docs/adr/0012-auth.md))
 
 ## Experience
 
@@ -70,7 +70,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Mitigations:** an N95 log reduces the outdoor dose; an air-purifier setting reduces the indoor dose; a "hours outside" setting splits each day between the two. ([ADR-0014](docs/adr/0014-mitigation-actions.md))
 - **Notifications:** check-in, bad-air alerts, milestones, lung-health warnings. At most 2 a day. All but the bad-air alerts work, and one for the weekly step, each with a switch. ([ADR-0015](docs/adr/0015-notifications.md), [ADR-0038](docs/adr/0038-reached-milestones.md), [ADR-0039](docs/adr/0039-lung-and-step-notifications.md))
 - **Display:** cigarette-equivalents as today's headline; local AQI (US / European / India scale) shown smaller. ([ADR-0016](docs/adr/0016-aqi-display.md)) How the lung is doing is one number, the years lost. ([ADR-0033](docs/adr/0033-years-lost.md))
-- **Onboarding:** disclaimer → name your lung → age (18+) → smoking baseline → location → notifications → the lung is born. ([ADR-0017](docs/adr/0017-onboarding.md))
+- **Onboarding:** disclaimer → age (18+) → smoking baseline → location → notifications → the lung is born. ([ADR-0017](docs/adr/0017-onboarding.md))
 - **Absence and death:** after 3+ days away, one catch-up question. Dead lungs go on the **memorial wall**; the new lung starts fresh. ([ADR-0018](docs/adr/0018-absence-and-rebirth.md))
 
 ## Build

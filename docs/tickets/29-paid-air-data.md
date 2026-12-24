@@ -9,5 +9,6 @@
 - [ ] Prices and terms of the current provider and at least one other are compared for the expected number of users
 - [ ] A plan is chosen, with its yearly cost
 - [ ] The server function uses it, without an app update
+- [ ] The daily limits of the server function match the new plan, with a new file in `supabase/migrations/` (ADR-0041)
 - [ ] The source named in the app is still correct
 - [ ] ADR-0011 records the choice

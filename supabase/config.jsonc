@@ -1,0 +1,15 @@
+// Sent to the project with `supabase config push`. What is not named here stays
+// as it is in the dashboard.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "fefu",
+  "auth": {
+    // The app signs everyone in without a login screen (ADR-0012).
+    "enable_anonymous_sign_ins": true,
+    // New users an hour from one internet address (ADR-0041).
+    "rate_limit": { "anonymous_users": 30 }
+  },
+  "functions": {
+    "air": { "verify_jwt": true }
+  }
+}

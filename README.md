@@ -17,10 +17,21 @@ Without server settings, debug builds call Open-Meteo directly and nothing is ba
 
 ## Connect Supabase
 
-1. Create a project and turn on **anonymous sign-ins** (Authentication settings). Ticket [13](docs/tickets/13-create-supabase-project.md) has every step.
-2. Put the project address and the **publishable** key in `server.json`. Both end up inside the app, so they may be committed. The secret key may not: a test fails if it is there.
-3. With the Supabase CLI (`npx supabase`): `login`, `init` once for its own settings file, `link`, `db push --remote`, then `functions deploy air`. `link` may ask for the database password.
+1. Create a project ([ticket 13](docs/tickets/13-create-supabase-project.md) has every step) and put its address and the **publishable** key in `server.json`. Both end up inside the app, so they may be committed. The secret key may not: a test fails if it is there.
+2. Send our part to the project, with Node.js 20 or later. `link` asks which project. The last three ask before they change anything: answer `y`, because Enter alone means no. They may ask for the database password.
+
+   ```
+   npx supabase login
+   npx supabase link
+   npx supabase config push
+   npx supabase db push --remote
+   npx supabase functions deploy air --use-api
+   ```
+
+3. Check the project from the outside: `dart run tool/check_server.dart`.
 4. Add `--dart-define-from-file=server.json` to `flutter run` and `flutter build`.
+
+After a change to the function or the settings, run the matching command of step 2 again. The database is different: `db push` sends each file in `supabase/migrations/` only once. After the first push, make every change in a **new** file there, also a change of the daily limits ([ADR-0041](docs/adr/0041-server-limits.md)).
 
 ## Test
 

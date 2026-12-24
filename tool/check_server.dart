@@ -1,0 +1,177 @@
+// Checks a connected Supabase project from the outside, as two users and as a
+// stranger. Run it after connecting (README.md): dart run tool/check_server.dart
+//
+// It leaves two hidden accounts and one record behind, because users cannot
+// delete records (ADR-0010). Deleting the accounts in the dashboard removes all.
+//
+// Another settings file can be named, for example for a test project.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+late final String url, key;
+var failures = 0;
+
+typedef Reply = ({int status, Object? body});
+
+Future<void> main(List<String> args) async {
+  final file = args.firstOrNull ?? 'server.json';
+  final settings =
+      jsonDecode(File(file).readAsStringSync()) as Map<String, dynamic>;
+  url = settings['SUPABASE_URL'] as String;
+  key = settings['SUPABASE_KEY'] as String;
+  if (url.isEmpty || key.isEmpty) {
+    stderr.writeln('$file is not filled in yet.');
+    exit(1);
+  }
+
+  final (ann, bob) = (await signIn(), await signIn());
+  report(
+    'Two users can sign in without a login screen',
+    ann != null && bob != null,
+    'Send the settings with: npx supabase config push',
+  );
+  if (ann == null || bob == null) exit(1);
+
+  // Air, for Delhi.
+  final hour = DateTime.now().millisecondsSinceEpoch ~/ 3600000;
+  Future<Reply> air(String? token) => ask('POST', 'functions/v1/air', token, {
+    'action': 'hourly',
+    'cell': '28.7,77.2',
+    'fromDay': hour ~/ 24,
+    'toDay': hour ~/ 24,
+  });
+  final first = await air(ann.token);
+  final now = switch (first.body) {
+    {'hours': final Map<String, dynamic> hours} => hours['$hour'],
+    _ => null,
+  };
+  report(
+    'The air function gives real air (Delhi now: $now µg/m³)',
+    first.status == 200 && now is num,
+    'It said: ${first.status} ${first.body}. Send it with: '
+        'npx supabase functions deploy air --use-api',
+  );
+  final second = await air(bob.token);
+  report(
+    'A second user gets the same answer',
+    second.status == 200 && jsonEncode(second.body) == jsonEncode(first.body),
+    'It said: ${second.status} ${second.body}',
+  );
+  // Never cached, so this always reaches the provider and the daily count.
+  final search = await ask('POST', 'functions/v1/air', ann.token, {
+    'action': 'search',
+    'query': 'Delhi',
+  });
+  report('City search works', switch (search.body) {
+    {'places': [_, ...]} => true,
+    _ => false,
+  }, 'It said: ${search.status} ${search.body}');
+  report(
+    'A stranger gets no air',
+    (await air(null)).status == 401,
+    'Send the newest air function.',
+  );
+
+  // Records.
+  const records = 'rest/v1/records';
+  Map<String, Object> record(String user, String id) => {
+    'user_id': user,
+    'id': id,
+    'kind': 'check',
+    'at': 0,
+    'day': 0,
+    'payload': <String, Object>{},
+  };
+  final added = await ask('POST', records, ann.token, record(ann.id, 'check'));
+  final mine = await ask('GET', records, ann.token);
+  report(
+    'A user can save a record and read it back',
+    added.status == 201 && rows(mine) == 1,
+    'Saving said: ${added.status} ${added.body}. Send the database setup with: '
+        'npx supabase db push --remote',
+  );
+  report(
+    'Another user cannot see it',
+    rows(await ask('GET', records, bob.token)) == 0,
+    'DO NOT RELEASE: users can read each other’s records.',
+  );
+  // Only a clear no counts: a missing table or a fault is not a refusal.
+  Future<bool> refused(
+    String method,
+    String path,
+    String? token, [
+    Object? body,
+  ]) async =>
+      const {401, 403}.contains((await ask(method, path, token, body)).status);
+  report(
+    'Nobody can write as someone else, change a record or delete one',
+    await refused('POST', records, bob.token, record(ann.id, 'forged')) &&
+        await refused('PATCH', '$records?id=eq.check', ann.token, {'day': 1}) &&
+        await refused('DELETE', '$records?id=eq.check', ann.token),
+    'DO NOT RELEASE: the database gives too many rights.',
+  );
+  report(
+    'A stranger sees no records, and users cannot reach the server’s tables',
+    await refused('GET', records, null) &&
+        await refused('GET', 'rest/v1/air_hours', ann.token) &&
+        await refused('GET', 'rest/v1/air_cells', ann.token) &&
+        await refused('GET', 'rest/v1/air_calls', ann.token) &&
+        await refused('POST', 'rest/v1/rpc/spend_air_calls', ann.token, {
+          'spender': bob.id,
+          'amount': 1,
+        }),
+    'DO NOT RELEASE: the database gives too many rights.',
+  );
+
+  stdout.writeln(failures == 0 ? '\nAll good.' : '\n$failures failed.');
+  exit(failures == 0 ? 0 : 1);
+}
+
+void report(String what, bool ok, String hint) {
+  stdout.writeln(ok ? 'ok      $what' : 'FAILED  $what\n        $hint');
+  if (!ok) failures++;
+}
+
+Future<({String token, String id})?> signIn() async {
+  final reply = await ask('POST', 'auth/v1/signup', null, <String, Object>{});
+  if (reply.body case {
+    'access_token': final String token,
+    'user': {'id': final String id},
+  }) {
+    return (token: token, id: id);
+  }
+  stdout.writeln('Sign-in said: ${reply.status} ${reply.body}');
+  return null;
+}
+
+/// How many rows came back, or null if the answer was not a list.
+int? rows(Reply reply) => switch (reply.body) {
+  final List<dynamic> list => list.length,
+  _ => null,
+};
+
+/// Without a [token] this is a stranger who only has the key from the app.
+Future<Reply> ask(
+  String method,
+  String path,
+  String? token, [
+  Object? body,
+]) async {
+  final request = http.Request(method, Uri.parse('$url/$path'));
+  request.headers.addAll({
+    'apikey': key,
+    'authorization': 'Bearer ${token ?? key}',
+    'content-type': 'application/json',
+  });
+  if (body != null) request.body = jsonEncode(body);
+  final reply = await http.Response.fromStream(await request.send());
+  Object? answer = reply.body;
+  try {
+    answer = jsonDecode(reply.body);
+  } on FormatException {
+    // Not JSON: show it as it is.
+  }
+  return (status: reply.statusCode, body: answer);
+}

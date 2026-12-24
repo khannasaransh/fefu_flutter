@@ -144,8 +144,6 @@ void main() {
     await open(tester);
     expect(find.textContaining('not medical advice'), findsOneWidget);
     await tap(tester, 'I understand');
-    await type(tester, 'Puff');
-    await tap(tester, 'Continue');
   }
 
   group('onboarding', () {
@@ -166,10 +164,11 @@ void main() {
       await tap(tester, 'Continue');
       await tap(tester, 'Use my location');
       await tap(tester, 'Turn on reminders');
-      expect(find.text('Today Puff has breathed'), findsOneWidget);
+      expect(find.text('Today FeFu has breathed'), findsOneWidget);
       expect(reminders.asked, 1);
       expect(reminders.planned, isNotEmpty);
       final s = await store.load();
+      expect(s.lung!.name, 'FeFu');
       expect(s.habits.baseline, 5);
       expect(s.lung!.state.lungAge, closeTo(30, 0.01));
       expect(s.place, delhi);
@@ -237,7 +236,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       await tap(tester, 'Goa');
-      expect(find.text('Today Puff has breathed'), findsOneWidget);
+      expect(find.text('Today FeFu has breathed'), findsOneWidget);
       expect(reminders.asked, 0);
       expect((await store.load()).place!.label, 'Goa');
     });
@@ -267,7 +266,6 @@ void main() {
 
       await open(tester);
       await tap(tester, 'I understand');
-      await answer('Puff');
       expect(find.text('How old are you?'), findsOneWidget);
       await answer('30');
       expect(find.text('Do you smoke?'), findsOneWidget);
@@ -288,7 +286,7 @@ void main() {
       expect(find.textContaining('could not be found'), findsOneWidget);
       places.here = delhi;
       await tap(tester, 'Use my location');
-      expect(find.text('Today Puff has breathed'), findsOneWidget);
+      expect(find.text('Today FeFu has breathed'), findsOneWidget);
     });
   });
 
