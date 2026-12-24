@@ -1,8 +1,8 @@
 // Checks a connected Supabase project from the outside, as two users and as a
 // stranger. Run it after connecting (README.md): dart run tool/check_server.dart
 //
-// It leaves two hidden accounts and one record behind, because users cannot
-// delete records (ADR-0010). Deleting the accounts in the dashboard removes all.
+// It deletes its two hidden accounts at the end, which is a check of its own. If
+// it stops before that, delete them in the dashboard under Authentication.
 //
 // Another settings file can be named, for example for a test project.
 import 'dart:convert';
@@ -124,6 +124,33 @@ Future<void> main(List<String> args) async {
         }),
     'DO NOT RELEASE: the database gives too many rights.',
   );
+
+  // Deleting (ADR-0042). Both have a record, to see whose goes.
+  const delete = 'rest/v1/rpc/delete_my_account';
+  await ask('POST', records, bob.token, record(bob.id, 'check'));
+  report(
+    'A stranger cannot delete anything',
+    await refused('POST', delete, null, const <String, Object>{}),
+    'DO NOT RELEASE, unless it is only missing. Send the database setup with: '
+        'npx supabase db push --remote',
+  );
+  final gone = await ask('POST', delete, ann.token, const <String, Object>{});
+  // Her token still works for a while, but there is nobody behind it.
+  final again = await ask('POST', records, ann.token, record(ann.id, 'late'));
+  report(
+    'A user can delete their account and every record',
+    gone.status == 204 &&
+        rows(await ask('GET', records, ann.token)) == 0 &&
+        again.status == 409,
+    'Deleting said: ${gone.status} ${gone.body}. Send the database setup with: '
+        'npx supabase db push --remote',
+  );
+  report(
+    'That leaves the other user’s records alone',
+    rows(await ask('GET', records, bob.token)) == 1,
+    'DO NOT RELEASE: users can delete each other’s records.',
+  );
+  await ask('POST', delete, bob.token, const <String, Object>{});
 
   stdout.writeln(failures == 0 ? '\nAll good.' : '\n$failures failed.');
   exit(failures == 0 ? 0 : 1);

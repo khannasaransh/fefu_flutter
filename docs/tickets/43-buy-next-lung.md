@@ -22,6 +22,7 @@
 
 - [ ] After a crisis the user sees the next price, and can also choose "Not now"
 - [ ] After "Not now", everything that is always free still works, and a lung can be bought later at the same price
+- [ ] Without a living lung, the user can still export and delete their data ([ADR-0042](../adr/0042-export-and-delete.md))
 - [ ] After old age, or as a free replacement, the new lung starts without the store
 - [ ] The next price can be seen in Settings at any time
 - [ ] From the fourth lung on, the app says that the price no longer goes up

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:airapp_flutter/app.dart';
@@ -25,6 +26,8 @@ void main() {
   late FakePlaces places;
   late FakeReminders reminders;
   late FakeHomeWidget homeWidget;
+  late FakeFileSaver files;
+  late FakeCloud cloud;
   late AppStore store;
 
   // The map that comes with the app.
@@ -53,6 +56,8 @@ void main() {
     places = FakePlaces();
     reminders = FakeReminders();
     homeWidget = FakeHomeWidget();
+    files = FakeFileSaver();
+    cloud = FakeCloud();
     store = AppStore(
       db: db,
       clock: () => now,
@@ -77,6 +82,8 @@ void main() {
           places: places,
           reminders: reminders,
           homeWidget: homeWidget,
+          files: files,
+          cloud: cloud,
         ),
       ),
     );
@@ -284,6 +291,8 @@ void main() {
       await tap(tester, 'No');
       await tap(tester, 'Use my location');
       expect(find.textContaining('could not be found'), findsOneWidget);
+      await tap(tester, 'Open location settings');
+      expect(places.settingsOpened, 1);
       places.here = delhi;
       await tap(tester, 'Use my location');
       expect(find.text('Today FeFu has breathed'), findsOneWidget);
@@ -296,6 +305,18 @@ void main() {
     baseline: baseline,
     place: delhi,
   );
+
+  testWidgets('a browser has no settings to open', (tester) async {
+    places
+      ..here = null
+      ..hasSettings = false;
+    await live();
+    await open(tester);
+    await tap(tester, 'Delhi');
+    await tap(tester, 'Follow my location');
+    expect(find.textContaining('could not be found'), findsOneWidget);
+    expect(find.text('Open location settings'), findsNothing);
+  });
 
   group('home', () {
     testWidgets('shows today in cigarettes, with the local AQI', (
@@ -2013,6 +2034,192 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
+    });
+  });
+
+  group('my data', () {
+    testWidgets('can be saved as a file', (tester) async {
+      await live();
+      await store.logCigarette();
+      await open(tester);
+      await go(tester, 'Settings');
+      files.cancels = true;
+      await tap(tester, 'Export my data');
+      expect(find.byType(SnackBar), findsNothing);
+
+      files.cancels = false;
+      await tap(tester, 'Export my data');
+      expect(files.saved!.name, 'fefu-data-2026-03-01.csv');
+      final text = utf8.decode(files.saved!.bytes);
+      expect(text, contains('“Puff”, starting at age 30'));
+      expect(text, contains('Cigarette,1 logged'));
+      expect(text, contains('Hidden account,account'));
+      expect(find.textContaining('Saved.'), findsOneWidget);
+    });
+
+    testWidgets('says so when the file cannot be saved', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      files.broken = true;
+      await tap(tester, 'Export my data');
+      expect(find.textContaining('could not be saved'), findsOneWidget);
+    });
+
+    testWidgets('is only deleted after saying yes twice', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      final before = await store.records();
+
+      await tap(tester, 'Delete my data');
+      for (final lost in [
+        'Puff and',
+        'cigarette',
+        'N95',
+        'weekly steps',
+        'breathing sessions',
+        'milestones',
+        'places',
+        'settings',
+        'cannot be undone',
+      ]) {
+        expect(find.textContaining(lost), findsWidgets, reason: lost);
+      }
+      await tap(tester, 'Cancel');
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      expect(find.text('Delete everything for good?'), findsOneWidget);
+      await tap(tester, 'Keep everything');
+      expect(await store.records(), before);
+      expect(cloud.accountId, isNotNull);
+      expect(find.text('Delete my data'), findsOneWidget);
+    });
+
+    testWidgets('is gone everywhere, and the app starts from the beginning', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(reminders.planned, isNotEmpty);
+      expect(homeWidget.shown!.phase, AppPhase.alive);
+      expect(cloud.rows, isNotEmpty);
+
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      expect(find.text('Look after a digital lung'), findsOneWidget);
+      expect(find.text('Everything was deleted.'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await store.records(), isEmpty);
+      expect(cloud.rows, isEmpty);
+      expect(cloud.accountId, isNull);
+      expect(reminders.planned, isEmpty);
+      expect(homeWidget.shown!.phase, AppPhase.onboarding);
+
+      // A new life starts with nothing from the old one.
+      await tap(tester, 'I understand');
+      await type(tester, '44');
+      await tap(tester, 'Continue');
+      await tap(tester, 'No');
+      await tap(tester, 'Use my location');
+      final s = await store.load();
+      expect(s.lung!.name, 'FeFu');
+      expect(s.lung!.state.lungAge, closeTo(44, 0.01));
+      expect(s.habits.smokes, isFalse);
+    });
+
+    testWidgets('stays complete without a connection, with a way to go on', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      final before = await store.records();
+      cloud.offline = true;
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      expect(find.textContaining('Could not finish'), findsOneWidget);
+      expect(find.textContaining('Check your connection'), findsOneWidget);
+      expect(await store.records(), before);
+      expect(cloud.rows, hasLength(before.length));
+      expect(reminders.planned, isNotEmpty);
+      expect(homeWidget.shown!.phase, AppPhase.alive);
+
+      cloud.offline = false;
+      await tap(tester, 'Try again');
+      expect(find.text('Look after a digital lung'), findsOneWidget);
+      expect(cloud.rows, isEmpty);
+    });
+
+    testWidgets('cannot be interrupted while it is being deleted', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      final answer = Completer<void>();
+      cloud.slow = answer.future;
+      await tester.tap(find.text('Delete everything'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Delete everything for good?'), findsOneWidget);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Look after a digital lung'), findsOneWidget);
+    });
+
+    testWidgets('leaves no notifications if the app was closed too soon', (
+      tester,
+    ) async {
+      await live();
+      reminders.planned = (await store.load()).notices;
+      expect(reminders.planned, isNotEmpty);
+      await store.deleteEverything(cloud);
+      await open(tester);
+      expect(reminders.planned, isEmpty);
+    });
+
+    testWidgets('makes no new account while looking for the position', (
+      tester,
+    ) async {
+      await live();
+      final position = Completer<void>();
+      places.slow = position.future;
+      await open(tester);
+      cloud.accountId = 'account';
+      await go(tester, 'Settings');
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      expect(cloud.accountId, isNull);
+      position.complete();
+      await tester.pumpAndSettle();
+      expect(cloud.accountId, isNull);
+      expect(await store.records(), isEmpty);
+    });
+
+    testWidgets('goes on being deleted if the app was closed in the middle', (
+      tester,
+    ) async {
+      await live();
+      await store.sync(cloud);
+      // Closed before the server could answer.
+      cloud.slow = Completer<void>().future;
+      unawaited(store.deleteEverything(cloud));
+      await tester.pump(const Duration(seconds: 1));
+      cloud.slow = null;
+      store = AppStore(db: db, clock: () => now, air: air);
+      await open(tester);
+      expect(find.text('Look after a digital lung'), findsOneWidget);
+      expect(await store.records(), isEmpty);
+      expect(cloud.rows, isEmpty);
     });
   });
 

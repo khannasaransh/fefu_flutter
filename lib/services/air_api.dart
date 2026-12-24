@@ -11,6 +11,10 @@ abstract interface class AirApi implements AirSource {
   Future<List<Place>> search(String query);
 }
 
+/// How long to wait for one answer. Phones can keep a dead connection open for
+/// minutes, and deleting everything has to wait for what is under way.
+const serverPatience = Duration(seconds: 20);
+
 /// Signs in without the user seeing it (ADR-0012), unless already signed in.
 Future<String> ensureUser(SupabaseClient supabase) async {
   final id = supabase.auth.currentUser?.id;
@@ -20,7 +24,9 @@ Future<String> ensureUser(SupabaseClient supabase) async {
   final signIn = _signingIn ??= supabase.auth.signInAnonymously().whenComplete(
     () => _signingIn = null,
   );
-  return (await signIn).user!.id;
+  // Only this question gives up. The sign-in goes on for the next one, or its
+  // late answer would take the place of a second account.
+  return (await signIn.timeout(serverPatience)).user!.id;
 }
 
 Future<AuthResponse>? _signingIn;
@@ -33,7 +39,9 @@ class ServerAirApi implements AirApi {
 
   Future<Map<String, dynamic>> _ask(Map<String, Object> body) async {
     await ensureUser(_supabase);
-    final res = await _supabase.functions.invoke('air', body: body);
+    final res = await _supabase.functions
+        .invoke('air', body: body)
+        .timeout(serverPatience);
     return res.data as Map<String, dynamic>;
   }
 

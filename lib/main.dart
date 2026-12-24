@@ -10,6 +10,7 @@ import 'app.dart';
 import 'data/app_store.dart';
 import 'data/database.dart';
 import 'services/air_api.dart';
+import 'services/device_file_saver.dart';
 import 'services/device_home_widget.dart';
 import 'services/device_places.dart';
 import 'services/device_reminders.dart';
@@ -66,6 +67,7 @@ Future<void> main() async {
         homeWidget: DeviceHomeWidget.supported
             ? DeviceHomeWidget()
             : const NoHomeWidget(),
+        files: const DeviceFileSaver(),
         cloud: supabase == null ? null : SupabaseCloud(supabase),
       ),
     ),

@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:airapp_flutter/data/app_store.dart';
+import 'package:airapp_flutter/data/database.dart';
+import 'package:airapp_flutter/services/file_saver.dart';
 import 'package:airapp_flutter/services/home_widget.dart';
 import 'package:airapp_flutter/services/places.dart';
 import 'package:airapp_flutter/services/reminders.dart';
@@ -15,6 +18,9 @@ class FakeAir implements AirSource {
   /// Multiplies the level by the hour, counted from the epoch.
   double Function(int hour) shape = (_) => 1;
   bool offline = false;
+
+  /// Set to make the answer take until this completes.
+  Future<void>? slow;
   final calls = <({String cell, int fromDay, int toDay})>[];
 
   @override
@@ -24,6 +30,7 @@ class FakeAir implements AirSource {
     required int toDay,
   }) async {
     calls.add((cell: cell, fromDay: fromDay, toDay: toDay));
+    await slow;
     if (offline) throw Exception('offline');
     final level = levels[cell];
     return {
@@ -34,12 +41,60 @@ class FakeAir implements AirSource {
   }
 }
 
+/// The backend, with one hidden account.
+class FakeCloud implements RecordCloud {
+  final rows = <String, RecordRow>{};
+  bool offline = false;
+
+  /// Null before the first contact and after deleting.
+  @override
+  String? accountId;
+
+  /// Set to make every answer take until this completes.
+  Future<void>? slow;
+
+  Future<void> _reach() async {
+    await slow;
+    if (offline) throw Exception('offline');
+  }
+
+  @override
+  Future<void> push(List<RecordRow> records) async {
+    await _reach();
+    accountId ??= 'account';
+    for (final r in records) {
+      rows.putIfAbsent(r.id, () => r);
+    }
+  }
+
+  @override
+  Future<List<RecordRow>> pull() async {
+    await _reach();
+    accountId ??= 'account';
+    return rows.values.toList();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await _reach();
+    accountId = null;
+    rows.clear();
+  }
+}
+
 class FakePlaces implements PlaceFinder {
   /// What the device reports; null when permission is refused.
   Place? here = delhi;
 
   /// Set to make finding the position take until this completes.
   Future<void>? slow;
+
+  @override
+  bool hasSettings = true;
+  var settingsOpened = 0;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 
   @override
   Future<Place?> current({required bool ask}) async {
@@ -107,5 +162,21 @@ class FakeReminders implements Reminders {
   Future<void> plan(List<Notice> notices) async {
     if (broken) throw StateError('notifications are broken');
     planned = notices;
+  }
+}
+
+class FakeFileSaver implements FileSaver {
+  ({String name, Uint8List bytes})? saved;
+
+  /// What the user does when asked where to keep the file.
+  bool cancels = false;
+  bool broken = false;
+
+  @override
+  Future<bool> save(String name, Uint8List bytes) async {
+    if (broken) throw StateError('no space left');
+    if (cancels) return false;
+    saved = (name: name, bytes: bytes);
+    return true;
   }
 }

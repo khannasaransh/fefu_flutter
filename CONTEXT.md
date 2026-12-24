@@ -38,7 +38,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Death / Memorial** | From reaching the lifespan or from a crisis: a memorial screen with stats, then a new lung. |
 | **Bought lung** | Planned: a lung paid for once, after 7 free days. The price goes up after a crisis (2, 4, 7, then always 15 packs of cigarettes), never after old age. ([ADR-0035](docs/adr/0035-paying-for-a-lung.md)) |
 | **Smoke-free check** | The evening "Smoke-free today?" prompt for smokers. If unanswered and nothing was logged, the day counts at the baseline. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md)) |
-| **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md)) |
+| **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. Never changed or deleted, except all at once with “Delete my data”. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md), [ADR-0042](docs/adr/0042-export-and-delete.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
 | **Weekly step** | One small thing to do on some days of one week, such as “9 or fewer cigarettes on 5 of 7 days” or an N95 on bad-air days. How it went decides the next one. ([ADR-0034](docs/adr/0034-weekly-steps.md)) |
 | **Final goal** | Where the user wants to get to in the end. For smokers: smoke-free, from a chosen day or one step at a time, or “no more than 3 a day” as a step on the way. For others: an N95 on every bad-air day, or a purifier. ([ADR-0036](docs/adr/0036-final-goal-and-milestone.md)) |
@@ -63,6 +63,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - Air quality comes only through a Supabase server function. Free Open-Meteo until the app makes money, then a commercial plan. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) Daily limits per user and for everyone protect it. ([ADR-0041](docs/adr/0041-server-limits.md))
 
 - **Auth:** no login screen during testing; a hidden anonymous Supabase session, called the **hidden account**. Phone-number sign-in comes later and links to that session. ([ADR-0012](docs/adr/0012-auth.md))
+- **Your data:** Settings can export everything as one CSV file, and delete it from the phone and the server. ([ADR-0042](docs/adr/0042-export-and-delete.md))
 
 ## Experience
 

@@ -277,6 +277,7 @@ void main() {
             places: FakePlaces()..here = life.place,
             reminders: FakeReminders(),
             homeWidget: FakeHomeWidget(),
+            files: FakeFileSaver(),
           ),
         ),
       ),

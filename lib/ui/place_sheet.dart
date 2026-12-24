@@ -61,10 +61,7 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
       if (_refused)
         const Padding(
           padding: EdgeInsets.only(top: 12),
-          child: Text(
-            'Your area could not be found. Location may be off, or not '
-            'allowed for this app. Pick a city, or try again.',
-          ),
+          child: PlaceNotFound(),
         ),
       const SizedBox(height: 12),
       Text(locationUse, style: Theme.of(context).textTheme.bodySmall),

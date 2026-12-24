@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/database.dart';
@@ -32,7 +33,8 @@ class SupabaseCloud implements RecordCloud {
           ],
           onConflict: 'user_id,id',
           ignoreDuplicates: true,
-        );
+        )
+        .timeout(serverPatience);
   }
 
   @override
@@ -45,7 +47,8 @@ class SupabaseCloud implements RecordCloud {
           .select()
           .order('at')
           .order('id')
-          .range(result.length, result.length + _page - 1);
+          .range(result.length, result.length + _page - 1)
+          .timeout(serverPatience);
       result.addAll([
         for (final r in rows)
           RecordRow(
@@ -58,6 +61,22 @@ class SupabaseCloud implements RecordCloud {
           ),
       ]);
       if (rows.length < _page) return result;
+    }
+  }
+
+  @override
+  String? get accountId => _supabase.auth.currentUser?.id;
+
+  @override
+  Future<void> deleteAccount() async {
+    if (accountId == null) return;
+    await _supabase.rpc<void>('delete_my_account').timeout(serverPatience);
+    // Its keys are of no use now. The phone forgets them first and then tells
+    // the server, which may not answer for a user who is gone.
+    try {
+      await _supabase.auth.signOut().timeout(serverPatience);
+    } on Exception catch (e) {
+      debugPrint('Signed out on this device only: $e');
     }
   }
 }

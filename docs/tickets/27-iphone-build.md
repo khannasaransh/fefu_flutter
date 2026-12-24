@@ -10,6 +10,7 @@
 - [ ] Onboarding, location, logging, the 3D lung and evening check-ins work
 - [ ] The permission questions are in plain words, and match what the app does
 - [ ] Swiping back works on every screen
+- [ ] Exporting saves the file. Decide whether iCloud backups may hold the records, as Android’s may not ([ADR-0042](../adr/0042-export-and-delete.md))
 - [ ] It is possible to share a test build with others
 - [ ] Each problem found has its own ticket
 - [ ] The home-screen widget (ADR-0040) exists on iPhone too, or has a ticket of its own

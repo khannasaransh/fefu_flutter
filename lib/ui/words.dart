@@ -148,6 +148,12 @@ String smokeFreeLine(SmokeFreeDays days) {
   ].join(', ');
 }
 
+String scaleName(AqiScale s) => switch (s) {
+  AqiScale.us => 'US',
+  AqiScale.europe => 'Europe',
+  AqiScale.india => 'India',
+};
+
 /// Also what the phone's own settings call it.
 String noticeTypeName(NoticeType type) => switch (type) {
   NoticeType.critical => 'Critical lung',

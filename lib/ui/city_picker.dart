@@ -50,6 +50,31 @@ class PlaceSheetBody extends StatelessWidget {
   );
 }
 
+/// Says that the device could not be found, and what to do about it.
+class PlaceNotFound extends ConsumerWidget {
+  const PlaceNotFound({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final places = ref.watch(servicesProvider).places;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Your area could not be found. Location may be off, or not allowed '
+          'for this app. Pick your city, or try again.',
+        ),
+        if (places.hasSettings)
+          TextButton.icon(
+            onPressed: places.openSettings,
+            icon: const Icon(Icons.settings_outlined),
+            label: const Text('Open location settings'),
+          ),
+      ],
+    );
+  }
+}
+
 /// Finds a city while its name is typed.
 class CityPicker extends ConsumerStatefulWidget {
   const CityPicker({

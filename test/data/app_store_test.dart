@@ -6,25 +6,6 @@ import 'package:lung_model/lung_model.dart';
 
 import '../fakes.dart';
 
-class FakeCloud implements RecordCloud {
-  final rows = <String, RecordRow>{};
-  bool offline = false;
-
-  @override
-  Future<void> push(List<RecordRow> records) async {
-    if (offline) throw Exception('offline');
-    for (final r in records) {
-      rows.putIfAbsent(r.id, () => r);
-    }
-  }
-
-  @override
-  Future<List<RecordRow>> pull() async {
-    if (offline) throw Exception('offline');
-    return rows.values.toList();
-  }
-}
-
 void main() {
   late FakeAir air;
   late AppDatabase db;

@@ -7,16 +7,11 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'looks_screen.dart';
 import 'motion.dart';
+import 'my_data_tiles.dart';
 import 'number_dialog.dart';
 import 'place_sheet.dart';
 import 'theme.dart';
 import 'words.dart';
-
-String _scaleName(AqiScale s) => switch (s) {
-  AqiScale.us => 'US',
-  AqiScale.europe => 'Europe',
-  AqiScale.india => 'India',
-};
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -58,7 +53,7 @@ class SettingsScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
-                    scale == null ? 'Match my location' : _scaleName(scale),
+                    scale == null ? 'Match my location' : scaleName(scale),
                   ),
                 ),
               ),
@@ -187,7 +182,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.speed),
                 title: const Text('AQI scale'),
                 subtitle: Text(
-                  '${_scaleName(app.aqiScale)}'
+                  '${scaleName(app.aqiScale)}'
                   '${app.aqiScaleIsAuto ? ', from your location' : ''}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -217,6 +212,11 @@ class SettingsScreen extends ConsumerWidget {
                 child: Text('Never more than $noticesPerDay a day.'),
               ),
             ],
+            const SectionTitle('Your data'),
+            _Group([
+              const ExportMyData(),
+              DeleteMyData(lungName: app.lung?.name ?? 'Your lung'),
+            ]),
             const SectionTitle('About'),
             const _Group([
               ExpansionTile(

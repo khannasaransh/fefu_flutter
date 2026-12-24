@@ -55,6 +55,33 @@ class AppStore {
   final Future<LandMap?> Function()? _loadLand;
   late final _land = _loadLand?.call();
 
+  /// Whether everything was deleted since the app started. Until the next
+  /// lung, asking the server would only make a new hidden account.
+  var _deleted = false;
+  Future<void>? _lastTurn;
+
+  /// Waits for what is under way with the server. A deletion in the middle of a
+  /// backup would let the backup write the records again.
+  Future<T> _inTurn<T>(Future<T> Function() job) {
+    final turn = _lastTurn?.then((_) => job()) ?? job();
+    _lastTurn = turn.then<void>((_) {}, onError: (_) {});
+    return turn;
+  }
+
+  /// For what can arrive late, when everything is deleted already.
+  Future<void> _unlessDeleted(Future<void> Function() write) =>
+      _db.transaction(() async {
+        if (await _hasBegun()) await write();
+      });
+
+  /// Whether there ever was a lung since the start, or since a deletion.
+  Future<bool> _hasBegun() async {
+    final born = _db.select(_db.records)
+      ..where((r) => r.kind.equals('born'))
+      ..limit(1);
+    return await born.getSingleOrNull() != null;
+  }
+
   Future<void> _add(String kind, Map<String, dynamic> payload, {String? id}) {
     final now = _clock();
     return _db
@@ -204,15 +231,17 @@ class AppStore {
   /// Remembers what this device will tell, so that the daily limit can count
   /// what arrived while the app was closed. Not a record: other devices have
   /// notifications of their own.
-  Future<void> noticesPlanned(List<Notice> notices) async => _setMeta(
-    'notices',
-    jsonEncode([
-      for (final (type, at) in [
-        ...await _arrivedToday(),
-        for (final n in notices) (n.type, n.at),
-      ])
-        {'type': type.name, 'at': at.millisecondsSinceEpoch},
-    ]),
+  Future<void> noticesPlanned(List<Notice> notices) => _unlessDeleted(
+    () async => _setMeta(
+      'notices',
+      jsonEncode([
+        for (final (type, at) in [
+          ...await _arrivedToday(),
+          for (final n in notices) (n.type, n.at),
+        ])
+          {'type': type.name, 'at': at.millisecondsSinceEpoch},
+      ]),
+    ),
   );
 
   /// One that is replaced before its time never arrives, so whatever was
@@ -232,11 +261,14 @@ class AppStore {
     ];
   }
 
-  Future<void> setPlace(Place place) => _add('place', place.toJson());
+  Future<void> setPlace(Place place) =>
+      _unlessDeleted(() => _add('place', place.toJson()));
 
   /// Downloads whatever air data the living lung is missing. Returns false if
   /// any of it could not be fetched; the next call tries again.
-  Future<bool> refreshAir() async {
+  Future<bool> refreshAir() => _inTurn(_refreshAir);
+
+  Future<bool> _refreshAir() async {
     final now = _clock();
     final rows = await _rows();
     final bornAt = rows.where((r) => r.kind == 'born').lastOrNull?.at;
@@ -303,16 +335,23 @@ class AppStore {
     return _dailyMeans(known, first, today - 1);
   }
 
-  Future<void> _keepAir(String cell, Map<int, double> pm25ByHour) => _db.batch(
-    (b) => b.insertAllOnConflictUpdate(_db.airHours, [
-      for (final e in pm25ByHour.entries)
-        AirHourRow(cell: cell, hour: e.key, pm25: e.value),
-    ]),
-  );
+  Future<void> _keepAir(String cell, Map<int, double> pm25ByHour) =>
+      _unlessDeleted(
+        () => _db.batch(
+          (b) => b.insertAllOnConflictUpdate(_db.airHours, [
+            for (final e in pm25ByHour.entries)
+              AirHourRow(cell: cell, hour: e.key, pm25: e.value),
+          ]),
+        ),
+      );
 
   /// Sends new records and fetches ones made elsewhere. Returns false when the
   /// backend cannot be reached; nothing is lost.
-  Future<bool> sync(RecordCloud cloud) async {
+  Future<bool> sync(RecordCloud cloud) => _inTurn(
+    () async => (!_deleted || await _hasBegun()) && await _sync(cloud),
+  );
+
+  Future<bool> _sync(RecordCloud cloud) async {
     try {
       final unsent = await (_db.select(
         _db.records,
@@ -334,6 +373,34 @@ class AppStore {
       return false;
     }
   }
+
+  /// The one exception to records that stay for ever (ADR-0042): deletes all
+  /// there is about the user, on the server and then here. When the server
+  /// cannot be asked it throws, and everything is still here.
+  Future<void> deleteEverything(RecordCloud? cloud) => _inTurn(() async {
+    await _setMeta('deleting', 'yes');
+    try {
+      await cloud?.deleteAccount();
+    } catch (_) {
+      await (_db.delete(_db.meta)..where((m) => m.key.equals('deleting'))).go();
+      rethrow;
+    }
+    _deleted = true;
+    await _db.transaction(() async {
+      for (final table in _db.allTables) {
+        await _db.delete(table).go();
+      }
+    });
+    // Deleted rows stay readable in the file until it is written anew. That
+    // needs some free space, and all else is done, so it may fail.
+    try {
+      await _db.customStatement('VACUUM');
+    } catch (_) {}
+  });
+
+  /// Whether the app was closed in the middle of [deleteEverything]. The user
+  /// has said yes twice by then, and the server may have done its part.
+  Future<bool> deletionWasCutShort() async => await _meta('deleting') != null;
 
   static int _hourOf(DateTime t) =>
       t.millisecondsSinceEpoch ~/ Duration.millisecondsPerHour;
@@ -441,7 +508,13 @@ class AppStore {
           ]))
           .get();
 
-  Future<AppSnapshot> load() async {
+  /// Everything about the user as it is stored, oldest first.
+  Future<List<RecordRow>> records() => _rows();
+
+  /// Reads and adds in one step, so that a deletion cannot come in between.
+  Future<AppSnapshot> load() => _db.transaction(_load);
+
+  Future<AppSnapshot> _load() async {
     final now = _clock();
     final rows = await _rows();
     final recorded = _RecordState.of(rows);
@@ -488,7 +561,7 @@ class AppStore {
           'from': lastOpen + 1,
           'to': today - 1,
         }, id: 'away-${born.id}-$today');
-        return load();
+        return _load();
       }
       if (_isFinalDeath(days, states, today)) {
         final lived = days.take(states.length);
@@ -500,7 +573,7 @@ class AppStore {
           'averageDose':
               lived.fold(0.0, (sum, d) => sum + d.dose) / lived.length,
         }, id: 'died-${born.id}');
-        return load();
+        return _load();
       }
     }
 

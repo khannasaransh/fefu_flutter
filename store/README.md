@@ -1,6 +1,7 @@
 # Store assets
 
 - `icons/`: six app icon options. Each folder has the editable `icon.svg`, the two store sizes, and the three layers for Android's adaptive icon. **None is in the app yet**: the app still uses the icon drawn by `tool/build_icons.dart`.
+- `logos/`: FeFu logo options, drawn by `tool/store/logos.py`: a symbol, and the name for light and dark backgrounds. `overview.png` shows the first six side by side, `overview-clean.png` the clean and modern second round (7 to 10). **None is chosen yet.**
 - `google-play/`, `app-store/`: pictures ready to upload.
 - `listing/`: names, descriptions and which picture goes where.
 

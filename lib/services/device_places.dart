@@ -78,25 +78,64 @@ class DevicePlaces implements PlaceFinder {
     }
   }
 
+  @override
+  bool get hasSettings =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  @override
+  Future<void> openSettings() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      final allowed =
+          permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse;
+      await (allowed
+          ? Geolocator.openLocationSettings()
+          : Geolocator.openAppSettings());
+    } catch (e) {
+      debugPrint('No settings: $e');
+    }
+  }
+
   /// A position from masts and Wi-Fi comes quickly and is close enough for an
   /// 11 km grid. Phones without that service need GPS, which is slower, so it is
   /// only used while the user is waiting for an answer.
+  ///
+  /// On Android, only Google's location service starts GPS for an app that may
+  /// not know the exact position. But when it is off, it asks to be switched on.
+  /// Closing that question brings the app back to the front, which looks for the
+  /// position again. So only a user who is waiting may see it, and only once.
   Future<Position> _position({required bool patient}) async {
-    Future<Position> fix(LocationAccuracy accuracy, int seconds) =>
-        Geolocator.getCurrentPosition(
-          locationSettings: LocationSettings(
-            accuracy: accuracy,
-            timeLimit: Duration(seconds: seconds),
-          ),
-        );
     try {
-      return await fix(LocationAccuracy.low, patient ? 5 : 10);
+      return await _fix(LocationAccuracy.low, patient ? 5 : 10, mayAsk: false);
     } catch (_) {
       // Browsers keep no last known position.
       final last = kIsWeb ? null : await Geolocator.getLastKnownPosition();
       if (last != null) return last;
       if (!patient) rethrow;
-      return await fix(LocationAccuracy.high, 25);
+      final on = await Geolocator.isLocationServiceEnabled();
+      // Reading the question takes time too.
+      return await _fix(LocationAccuracy.high, on ? 25 : 60, mayAsk: true);
     }
+  }
+
+  Future<Position> _fix(
+    LocationAccuracy accuracy,
+    int seconds, {
+    required bool mayAsk,
+  }) {
+    final limit = Duration(seconds: seconds);
+    return Geolocator.getCurrentPosition(
+      locationSettings:
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(
+              accuracy: accuracy,
+              timeLimit: limit,
+              forceLocationManager: !mayAsk,
+            )
+          : LocationSettings(accuracy: accuracy, timeLimit: limit),
+    );
   }
 }

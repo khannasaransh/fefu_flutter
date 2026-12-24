@@ -1,6 +1,6 @@
 # ADR-0010: Append-only records; lung state recalculated; phone is the location source
 
-**Status:** Accepted · 2026-12-22 · Reached milestones are stored too: [ADR-0038](0038-reached-milestones.md)
+**Status:** Accepted · 2026-12-22 · Reached milestones are stored too: [ADR-0038](0038-reached-milestones.md) · One exception, deleting everything: [ADR-0042](0042-export-and-delete.md)
 
 ## Decision
 - Only **raw, append-only records** are stored: smoke logs, smoke-free confirmations, catch-up counts, location samples, onboarding/settings changes, lung starts and deaths.

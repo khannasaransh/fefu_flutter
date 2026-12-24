@@ -193,10 +193,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 24),
             if (_pickCity) ...[
               if (_notFound) ...[
-                const Text(
-                  'Your area could not be found. Location may be off, or not '
-                  'allowed for this app. Pick your city, or try again.',
-                ),
+                const PlaceNotFound(),
                 const SizedBox(height: 16),
               ],
               CityPicker(onPicked: _placed),

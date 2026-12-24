@@ -3,7 +3,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- No copy in the user's Google account: "Delete my data" could not reach it
+         (docs/adr/0042-export-and-delete.md). -->
     <application
+        android:allowBackup="false"
         android:label="FeFu"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

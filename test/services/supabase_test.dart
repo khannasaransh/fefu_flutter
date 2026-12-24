@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/services/air_api.dart';
 import 'package:airapp_flutter/services/supabase_cloud.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +14,7 @@ void main() {
   late List<http.Request> requests;
   late int signIns;
   late bool signInWorks;
+  Future<void>? signInWaitsFor;
   late http.Response Function(http.Request) answer;
   late SupabaseClient supabase;
 
@@ -50,6 +53,7 @@ void main() {
     requests = [];
     signIns = 0;
     signInWorks = true;
+    signInWaitsFor = null;
     answer = (_) => json(null);
     supabase = SupabaseClient(
       'https://abc.supabase.co',
@@ -59,7 +63,10 @@ void main() {
         authFlowType: AuthFlowType.implicit,
       ),
       httpClient: MockClient((request) async {
-        if (request.url.path == '/auth/v1/signup') return newUser();
+        if (request.url.path == '/auth/v1/signup') {
+          await signInWaitsFor;
+          return newUser();
+        }
         requests.add(request);
         final reply = answer(request);
         return http.Response.bytes(
@@ -93,6 +100,29 @@ void main() {
     await expectLater(air.search('Delhi'), throwsA(isA<Exception>()));
     signInWorks = true;
     expect(await air.search('Delhi'), isEmpty);
+  });
+
+  test('a slow sign-in is waited for again, not started twice', () {
+    fakeAsync((async) {
+      final slow = Completer<void>();
+      signInWaitsFor = slow.future;
+      Object? failure;
+      ensureUser(supabase).then(
+        (_) {},
+        onError: (Object e) {
+          failure = e;
+        },
+      );
+      async.elapse(serverPatience * 2);
+      expect(failure, isA<TimeoutException>());
+      String? user;
+      ensureUser(supabase).then((id) => user = id);
+      async.flushMicrotasks();
+      slow.complete();
+      async.elapse(const Duration(seconds: 1));
+      expect(user, 'user1');
+      expect(signIns, 1);
+    });
   });
 
   test('asks for air as the signed-in user', () async {
@@ -145,6 +175,50 @@ void main() {
         'payload': {'n': 1},
       },
     ]);
+  });
+
+  group('deleting the account', () {
+    test('asks for nobody in particular, then forgets the account', () async {
+      final cloud = SupabaseCloud(supabase);
+      await cloud.push([record('a')]);
+      final token = supabase.auth.currentSession!.accessToken;
+      expect(cloud.accountId, 'user1');
+      requests.clear();
+
+      await cloud.deleteAccount();
+      final asked = requests.first;
+      expect(asked.method, 'POST');
+      expect(asked.url.path, '/rest/v1/rpc/delete_my_account');
+      expect(asked.headers['Authorization'], 'Bearer $token');
+      expect(asked.body, isNot(contains('user1')));
+      expect(cloud.accountId, isNull);
+    });
+
+    test('keeps the account when the server refuses or is away', () async {
+      final cloud = SupabaseCloud(supabase);
+      await cloud.push([record('a')]);
+      answer = (_) => json({'message': 'no'}, status: 500);
+      await expectLater(cloud.deleteAccount(), throwsException);
+      answer = (_) => throw http.ClientException('offline');
+      await expectLater(cloud.deleteAccount(), throwsException);
+      expect(cloud.accountId, 'user1');
+    });
+
+    test('is done once the server says so, whatever comes after', () async {
+      final cloud = SupabaseCloud(supabase);
+      await cloud.push([record('a')]);
+      answer = (r) => r.url.path.startsWith('/auth')
+          ? throw http.ClientException('offline')
+          : json(null);
+      await cloud.deleteAccount();
+      expect(cloud.accountId, isNull);
+    });
+
+    test('makes no account only to delete it', () async {
+      await SupabaseCloud(supabase).deleteAccount();
+      expect(signIns, 0);
+      expect(requests, isEmpty);
+    });
   });
 
   test('fetches every record when there are more than one page', () async {

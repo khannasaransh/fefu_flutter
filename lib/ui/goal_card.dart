@@ -14,7 +14,7 @@ const _aboutMask = 'It keeps most of the fine dust out while you are outside.';
 const _aboutPurifier =
     'It takes out about half of the dust that gets into your home.';
 
-String _goalTitle(FinalGoal goal) => switch (goal.kind) {
+String goalTitle(FinalGoal goal) => switch (goal.kind) {
   GoalKind.smokeFree when goal.from != null =>
     'Smoke-free from ${longDate(goal.from!)}',
   GoalKind.smokeFree => 'Smoke-free',
@@ -159,7 +159,7 @@ class GoalChooser extends StatelessWidget {
         ),
       for (final kind in choices.air)
         ListTile(
-          title: Text(_goalTitle(FinalGoal(kind))),
+          title: Text(goalTitle(FinalGoal(kind))),
           subtitle: Text(kind == GoalKind.mask ? _aboutMask : _aboutPurifier),
           onTap: () => onAim(FinalGoal(kind)),
         ),
@@ -318,7 +318,7 @@ class _GoalCardState extends State<GoalCard> {
             leading: Icon(
               plan.goalReached ? Icons.emoji_events : Icons.flag_outlined,
             ),
-            title: Text(_goalTitle(goal)),
+            title: Text(goalTitle(goal)),
             subtitle: Text(_about()),
           ),
           Padding(

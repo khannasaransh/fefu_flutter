@@ -156,7 +156,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
                 title: Text('${m.name}, reached ${m.age.toStringAsFixed(1)}'),
                 subtitle: Text(
                   '${longDate(m.bornDay)} to ${longDate(m.diedDay)}\n'
-                  '${causeOf(m)}',
+                  '${causeOf(m.cause)}',
                 ),
                 isThreeLine: true,
               ),

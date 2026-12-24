@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/app_store.dart';
+import 'services/file_saver.dart';
 import 'services/home_widget.dart';
 import 'services/places.dart';
 import 'services/reminders.dart';
@@ -15,12 +16,14 @@ class Services {
     required this.places,
     required this.reminders,
     required this.homeWidget,
+    required this.files,
     this.cloud,
   });
   final AppStore store;
   final PlaceFinder places;
   final Reminders reminders;
   final HomeWidget homeWidget;
+  final FileSaver files;
 
   /// Null until a Supabase project is configured.
   final RecordCloud? cloud;
@@ -69,12 +72,37 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     await _reload();
   }
 
+  /// Deletes all there is about the user, here and on the server, and goes back
+  /// to the beginning. False when it could not be done, and nothing is lost.
+  Future<bool> deleteEverything() async {
+    _deleting = true;
+    try {
+      await _services.store.deleteEverything(_services.cloud);
+    } catch (e) {
+      debugPrint('Could not delete everything: $e');
+      return false;
+    } finally {
+      _deleting = false;
+    }
+    await _reload();
+    return true;
+  }
+
+  var _deleting = false;
+
   /// Catches up with the outside world: position, air quality and backup.
   Future<void> refresh() async {
     final store = _services.store;
+    if (!_deleting && await store.deletionWasCutShort()) {
+      if (await deleteEverything()) return;
+    }
     final before = await store.load();
     unawaited(_showOutside(before));
-    if (before.phase == AppPhase.onboarding) return;
+    if (before.phase == AppPhase.onboarding) {
+      // The app may have been closed right after deleting everything.
+      unawaited(_plan(const []));
+      return;
+    }
     // Days may have passed. Show that at once: finding the position is slow.
     if (!ref.mounted) return;
     state = AsyncData(before);

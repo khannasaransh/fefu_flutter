@@ -3,11 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
-import '../data/app_state.dart';
 import 'theme.dart';
 import 'words.dart';
 
-String causeOf(Memorial m) => switch (m.cause) {
+String causeOf(DeathCause cause) => switch (cause) {
   DeathCause.crisis => 'A crisis, after heavy exposure and infections',
   DeathCause.lifespan => 'Reached the end of its lifespan',
 };
@@ -39,7 +38,7 @@ class _MemorialScreenState extends ConsumerState<MemorialScreen> {
           const SizedBox(height: 40),
           Text('${m.name} has died', style: text.headlineMedium),
           const SizedBox(height: 12),
-          Text('${causeOf(m)}.'),
+          Text('${causeOf(m.cause)}.'),
           const SizedBox(height: 24),
           for (final (label, value) in [
             ('Reached age', m.age.toStringAsFixed(1)),

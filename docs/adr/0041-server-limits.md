@@ -25,7 +25,7 @@ The project address and the publishable key are inside the app, so anyone can ta
 - Questions asked at the same time share one sign-in. Before this, a first start could make two accounts.
 
 **The database**
-- Every table says who may use it. Users can add and read their own records and nothing else (ADR-0010).
+- Every table says who may use it. Users can add and read their own records and nothing else (ADR-0010), except delete their whole account ([ADR-0042](0042-export-and-delete.md)).
 
 ## Consequences
 - 9,000 calls are enough for about 1,100 grid cells in use all day. Beyond that, or before earning money, a paid plan is needed (ticket [29](../tickets/29-paid-air-data.md)), and these numbers change with it.

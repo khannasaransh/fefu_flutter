@@ -10,6 +10,7 @@ A person who knows the law should read it before launch.
 
 - [ ] It covers smoking records, rough location, the hidden account, crash reports, analytics, alerts and purchases, including what the server keeps about a purchase after deleting
 - [ ] It names the services that receive data: Supabase, Firebase, the air data provider, and Google and Apple for payments
+- [ ] It says how long Supabase keeps technical logs after deleting, and that an exported file stays with the user ([ADR-0042](../adr/0042-export-and-delete.md))
 - [ ] It explains how to export and delete data, and how to reach the owner
 - [ ] Every claim is checked against the app and the server
 - [ ] It says that the app is for people aged 18 and over

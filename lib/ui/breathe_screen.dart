@@ -88,7 +88,7 @@ class BreathingCard extends StatelessWidget {
   }
 }
 
-(String, String) _words(BreathingExercise e) => switch (e) {
+(String, String) exerciseWords(BreathingExercise e) => switch (e) {
   BreathingExercise.pursedLips => (
     'Pursed lips',
     'Breathe in through your nose. Breathe out slowly through your lips, as if '
@@ -224,13 +224,13 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
       showSelectedIcon: false,
       segments: [
         for (final e in BreathingExercise.values)
-          ButtonSegment(value: e, label: Text(_words(e).$1)),
+          ButtonSegment(value: e, label: Text(exerciseWords(e).$1)),
       ],
       selected: {_exercise},
       onSelectionChanged: (picked) => setState(() => _exercise = picked.single),
     ),
     const SizedBox(height: 16),
-    Text(_words(_exercise).$2),
+    Text(exerciseWords(_exercise).$2),
     const SizedBox(height: 16),
     const Text(
       'Sit comfortably and let your shoulders drop. Stop if you feel dizzy. '
