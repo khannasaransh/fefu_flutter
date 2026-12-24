@@ -14,6 +14,10 @@ abstract interface class Reminders {
   /// clear no, the system does not ask again, and this is the only way.
   Future<void> openSettings();
 
+  /// The type of each notification that the user taps. The first can be the one
+  /// that started the app.
+  Stream<NoticeType> tapped();
+
   /// Replaces every planned notification with these.
   Future<void> plan(List<Notice> notices);
 }
@@ -29,6 +33,8 @@ class NoReminders implements Reminders {
   Future<bool> askPermission() async => false;
   @override
   Future<void> openSettings() async {}
+  @override
+  Stream<NoticeType> tapped() => const Stream.empty();
   @override
   Future<void> plan(List<Notice> notices) async {}
 }

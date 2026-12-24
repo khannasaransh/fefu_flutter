@@ -72,23 +72,44 @@ class SettingsScreen extends ConsumerWidget {
       }
     }
 
-    /// The switch of one type of notification.
-    Widget notices({
-      required IconData icon,
-      required String title,
-      required String detail,
-      required bool on,
-      required Future<void> Function(AppStore, bool) save,
-    }) => SwitchListTile(
-      secondary: Icon(icon),
-      title: Text(title),
-      subtitle: Text(detail),
-      value: on,
-      onChanged: (on) async {
-        if (on) await ref.read(appProvider.notifier).askForReminders();
-        await run((s) => save(s, on));
-      },
-    );
+    Widget noticeSwitch(NoticeType type) {
+      final name = app.lung?.name ?? 'your lung';
+      final (icon, detail) = switch (type) {
+        NoticeType.critical => (
+          Icons.warning_amber,
+          'When $name may be close to dying, after 9:00 or 18:00',
+        ),
+        NoticeType.infection => (
+          Icons.coronavirus_outlined,
+          'When $name may have caught one, after 9:00 or 18:00',
+        ),
+        NoticeType.step => (
+          Icons.checklist,
+          'When the week of a step is over, between 9:00 and 10:00',
+        ),
+        NoticeType.eveningCheck => (
+          Icons.notifications_outlined,
+          'Asks whether you were smoke-free, between 20:00 and 21:00 on days '
+              'you logged nothing',
+        ),
+        NoticeType.milestone => (
+          Icons.flag_outlined,
+          'Good news, such as '
+              '${app.smokeFreeDays == null ? 'fewer years lost' : '7 smoke-free days'}'
+              ', between 9:00 and 10:00',
+        ),
+      };
+      return SwitchListTile(
+        secondary: Icon(icon),
+        title: Text(noticeTypeName(type)),
+        subtitle: Text(detail),
+        value: !app.switchedOff.contains(type),
+        onChanged: (on) async {
+          if (on) await ref.read(appProvider.notifier).askForReminders();
+          await run((s) => s.updatePrefs(notices: {type: on}));
+        },
+      );
+    }
 
     Widget value(String text) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -189,26 +210,7 @@ class SettingsScreen extends ConsumerWidget {
                       child: const Text('Turn on'),
                     ),
                   ),
-                if (habits.smokes)
-                  notices(
-                    icon: Icons.notifications_outlined,
-                    title: 'Evening check-in',
-                    detail:
-                        'Asks whether you were smoke-free, between 20:00 and '
-                        '21:00 on days you logged nothing',
-                    on: app.eveningCheck,
-                    save: (s, on) => s.updatePrefs(eveningCheck: on),
-                  ),
-                notices(
-                  icon: Icons.flag_outlined,
-                  title: 'Milestones',
-                  detail:
-                      'Good news, such as '
-                      '${app.smokeFreeDays == null ? 'fewer years lost' : '7 smoke-free days'}'
-                      ', between 9:00 and 10:00',
-                  on: app.milestoneNotices,
-                  save: (s, on) => s.updatePrefs(milestoneNotices: on),
-                ),
+                for (final type in app.noticeTypes) noticeSwitch(type),
               ]),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),

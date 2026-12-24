@@ -28,13 +28,13 @@ These milestones are not the 30-day milestone of [ADR-0036](0036-final-goal-and-
 **Notifications**
 - A milestone is told between 9:00 and 10:00 on the morning after. Once the app is opened that day, it has told it itself, and the notification is taken back.
 - The phone plans them when the app is used, up to a week ahead, as if nothing more were logged. For someone who smokes that is only the next morning, because days without an answer count as usual. Someone who has stopped need not open the app on the right day. Another cigarette changes the plan.
-- **2 a day at most, of all types together.** The evening check-in comes first, because the lung goes by its answer. New types get their place in `NoticeType`.
+- **2 a day at most, of all types together.** The evening check-in comes before milestones, because the lung goes by its answer. The order of all types is in [ADR-0039](0039-lung-and-step-notifications.md).
 - Settings shows a switch only for types that work for this user on this device. When the device does not allow notifications, it says so, asks again, and otherwise opens the device's own settings.
 - They never speak of a craving, a slip or a number of cigarettes, because others can read them on a locked phone.
 
 ## Consequences
 - New records: `milestone` and `milestonesSeen`. An older version of the app ignores them. Export and deletion must include them ([ticket 15](../tickets/15-export-and-delete-data.md)).
-- "Not now" during onboarding switches off both types. People who do not smoke are not asked there, so on most phones their notifications only come after "Turn on" in Settings. The app itself always shows their milestones.
+- "Not now" during onboarding switches off every type. People who do not smoke are not asked there, so on most phones their notifications only come after "Turn on" in Settings. The app itself always shows their milestones.
 - Years can also be won back by the weather or a move. The words say what changed, not who did it.
 - With two phones on one account (a later step, [ticket 17](../tickets/17-phone-sign-in.md)), a phone that has not synced yet could store a milestone that a cigarette on the other one rules out. It has to sync first then.
 - The app no longer refreshes itself while it is out of sight, because planning again clears notifications that nobody has read yet.

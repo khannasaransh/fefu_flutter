@@ -1,5 +1,6 @@
 import 'package:lung_model/lung_model.dart';
 
+import '../data/app_state.dart';
 import '../data/milestones.dart';
 import '../data/notices.dart';
 
@@ -47,6 +48,81 @@ String moodLine(String name, Mood mood) => switch (mood) {
   Mood.uneasy => '$name is holding steady, but under strain.',
 };
 
+/// The lung for people who cannot see it.
+String lungInWords(Lung lung) =>
+    '${lung.name}: ${lung.state.mood.name}, '
+    'health ${lung.state.health.round()} of 100';
+
+/// What the widget on the phone's home screen says. [picture] describes the
+/// lung, and is null when none is shown.
+typedef HomeWidgetPage = ({
+  String title,
+  String text,
+  String note,
+  String? picture,
+});
+
+/// The app is seldom open when a day ends, so what the widget has to say
+/// [after] it is settled at the same time (ADR-0040). Null when [now] stays
+/// true on any day.
+typedef HomeWidgetWords = ({
+  HomeWidgetPage now,
+  ({int day, HomeWidgetPage page})? after,
+});
+
+/// Null when there is nothing true to say about today: before the first lung,
+/// and while the app still has to ask about days away.
+HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
+  switch (app.phase) {
+    case AppPhase.onboarding || AppPhase.catchUp:
+      return null;
+    case AppPhase.dead:
+      return (
+        now: (
+          title: appName,
+          text: '${app.memorials.first.name} has died',
+          note: 'Open to see its life',
+          picture: null,
+        ),
+        after: null,
+      );
+    case AppPhase.alive:
+      final lung = app.lung!, today = lung.today;
+      String clock(DateTime at) => clockTime(at, clock24: clock24);
+      final time = clock(app.at), oldAir = app.oldAirAt;
+      final date = shortDate(today.day);
+      return (
+        now: (
+          // Said in words, wherever the lung is seen (ADR-0033).
+          title: lung.state.isCritical
+              ? '${lung.name} is critical'
+              : '${lung.name} today',
+          text: cigarettes(lung.breathedToday),
+          note: [
+            if (today.hasNoAir)
+              'No air data yet'
+            else if (today.airEstimated ||
+                oldAir != null && dayOf(oldAir) != today.day)
+              'Latest known air'
+            else if (oldAir != null)
+              'Air from ${clock(oldAir)}',
+            'Updated $time',
+          ].join(' · '),
+          picture: lungInWords(lung),
+        ),
+        after: (
+          day: today.day,
+          page: (
+            title: 'A new day',
+            text: 'How is ${lung.name} today?',
+            note: 'Updated $date, $time',
+            picture: '${lung.name} on $date',
+          ),
+        ),
+      );
+  }
+}
+
 /// "7 smoke-free days in a row". Years are always "at this rate" (ADR-0033).
 String milestoneTitle(Milestone m) => switch (m.kind) {
   MilestoneKind.inARow => '${m.amount} smoke-free days in a row',
@@ -72,9 +148,32 @@ String smokeFreeLine(SmokeFreeDays days) {
   ].join(', ');
 }
 
+/// Also what the phone's own settings call it.
+String noticeTypeName(NoticeType type) => switch (type) {
+  NoticeType.critical => 'Critical lung',
+  NoticeType.eveningCheck => 'Evening check-in',
+  NoticeType.infection => 'Lung infections',
+  NoticeType.milestone => 'Milestones',
+  NoticeType.step => 'Weekly step',
+};
+
 /// The title and the text of a notification. Others can read it on a locked
-/// phone, so it never speaks of a craving, a slip or a number of cigarettes.
+/// phone, so it never speaks of a craving, a slip or a number of cigarettes,
+/// and nobody may take a warning to be about a person. It was planned before
+/// the latest air and answers were known, so it says "may" (ADR-0039).
 (String, String) noticeWords(Notice notice) => switch (notice.type) {
+  NoticeType.critical => (
+    'Your digital lung may be critical',
+    'Clean air helps it now. See how ${notice.lungName} is doing.',
+  ),
+  NoticeType.infection => (
+    'Your digital lung may have an infection',
+    'See how ${notice.lungName} is doing and what helps.',
+  ),
+  NoticeType.step => (
+    'How did your weekly step go?',
+    'See the result and what comes next.',
+  ),
   NoticeType.eveningCheck => (
     'Smoke-free today?',
     'Tell your lung. Without an answer, it counts a usual day.',
@@ -83,7 +182,7 @@ String smokeFreeLine(SmokeFreeDays days) {
     milestoneTitle(notice.milestones.first),
     notice.milestones.length > 1
         ? 'And: ${notice.milestones.skip(1).map(milestoneTitle).join('. ')}.'
-        : 'See how ${notice.milestones.first.lungName} is doing.',
+        : 'See how ${notice.lungName} is doing.',
   ),
 };
 
@@ -95,6 +194,17 @@ const _months = [
 String shortDate(int day) {
   final d = dayStart(day);
   return '${d.day} ${_months[d.month - 1]}';
+}
+
+/// "14:20", from the minutes since midnight.
+String clock(int minutes) =>
+    '${minutes ~/ 60}:${'${minutes % 60}'.padLeft(2, '0')}';
+
+/// "14:20", or "2:20 PM" where the device's clock is set that way.
+String clockTime(DateTime at, {required bool clock24}) {
+  if (clock24) return clock(at.hour * 60 + at.minute);
+  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  return '${clock(hour * 60 + at.minute)} ${at.hour < 12 ? 'AM' : 'PM'}';
 }
 
 String longDate(int day) => '${shortDate(day)} ${dayStart(day).year}';

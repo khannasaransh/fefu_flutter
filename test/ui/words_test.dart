@@ -70,15 +70,36 @@ void main() {
     expect(line(1, 1, 1), '1 smoke-free day this month');
   });
 
+  test('a warning is about the digital lung, and leaves room for doubt', () {
+    for (final type in [NoticeType.critical, NoticeType.infection]) {
+      final (title, body) = noticeWords(
+        Notice(type, DateTime(2026, 3, 1, 9), lungName: 'Puff'),
+      );
+      expect(title, startsWith('Your digital lung may '));
+      expect(body, contains('Puff'));
+    }
+  });
+
   test('no notification speaks of a craving, a slip or cigarettes', () {
     final at = DateTime(2026, 3, 1, 9);
     final all = [
-      Notice.eveningCheck(at),
+      for (final type in NoticeType.values)
+        if (type != NoticeType.milestone) Notice(type, at, lungName: 'Puff'),
       for (final kind in MilestoneKind.values)
-        Notice.milestones(at, [milestone(kind, 7)]),
-      Notice.milestones(at, [
-        for (final kind in MilestoneKind.values) milestone(kind, 7),
-      ]),
+        Notice(
+          NoticeType.milestone,
+          at,
+          lungName: 'Puff',
+          milestones: [milestone(kind, 7)],
+        ),
+      Notice(
+        NoticeType.milestone,
+        at,
+        lungName: 'Puff',
+        milestones: [
+          for (final kind in MilestoneKind.values) milestone(kind, 7),
+        ],
+      ),
     ];
     final told = RegExp(
       'crav|slip|cigarette|relapse|fail|lost',

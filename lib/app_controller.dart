@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/app_store.dart';
+import 'services/home_widget.dart';
 import 'services/places.dart';
 import 'services/reminders.dart';
 
@@ -13,11 +14,13 @@ class Services {
     required this.store,
     required this.places,
     required this.reminders,
+    required this.homeWidget,
     this.cloud,
   });
   final AppStore store;
   final PlaceFinder places;
   final Reminders reminders;
+  final HomeWidget homeWidget;
 
   /// Null until a Supabase project is configured.
   final RecordCloud? cloud;
@@ -70,10 +73,13 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   Future<void> refresh() async {
     final store = _services.store;
     final before = await store.load();
+    unawaited(_showOutside(before));
     if (before.phase == AppPhase.onboarding) return;
     // Days may have passed. Show that at once: finding the position is slow.
     if (!ref.mounted) return;
     state = AsyncData(before);
+    // What it shows now needs no notification any more.
+    unawaited(_plan(before.notices));
     if (before.place case final place? when !place.manual) {
       final found = await _services.places.current(ask: false);
       // Without a lookup, the last known country is the best guess. The next
@@ -93,8 +99,14 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     final next = await _services.store.load();
     if (!ref.mounted) return;
     state = AsyncData(next);
-    await _remind((r) => r.plan(next.notices));
+    unawaited(_showOutside(next));
+    await _plan(next.notices);
   }
+
+  Future<void> _plan(List<Notice> notices) => _remind((r) async {
+    await r.plan(notices);
+    await _services.store.noticesPlanned(notices);
+  });
 
   Future<void> askForReminders() => _remind((r) => r.askPermission());
 
@@ -106,16 +118,29 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     await _reload();
   }
 
-  Future<void> _lastReminder = Future.value();
+  final _reminding = _OneByOne('Reminders');
+  final _showing = _OneByOne('The home-screen widget');
 
-  /// Runs one at a time, so that two quick changes cannot mix. A failure is
-  /// only logged: a missing reminder must never stop the lung from working.
   Future<void> _remind(Future<void> Function(Reminders) change) =>
-      _lastReminder = _lastReminder.then((_) async {
+      _reminding.run(() => change(_services.reminders));
+
+  Future<void> _showOutside(AppSnapshot app) =>
+      _showing.run(() => _services.homeWidget.show(app));
+}
+
+/// Runs one at a time, so that two quick changes cannot mix. A failure is only
+/// logged: what happens outside the app must never stop the lung from working.
+class _OneByOne {
+  _OneByOne(this.what);
+  final String what;
+  Future<void> _last = Future.value();
+
+  Future<void> run(Future<void> Function() job) =>
+      _last = _last.then((_) async {
         try {
-          await change(_services.reminders);
+          await job();
         } catch (e) {
-          debugPrint('Reminders failed: $e');
+          debugPrint('$what failed: $e');
         }
       });
 }

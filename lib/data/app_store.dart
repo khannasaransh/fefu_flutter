@@ -11,6 +11,7 @@ import 'breathing.dart';
 import 'database.dart';
 import 'land.dart';
 import 'milestones.dart';
+import 'notice_plan.dart';
 import 'notices.dart';
 import 'plan.dart';
 import 'record_cloud.dart';
@@ -26,13 +27,8 @@ export 'record_cloud.dart';
 export 'steps.dart';
 export 'usual_day.dart' show planDays;
 
-const _absenceDays = 3;
-
 /// How long a milestone waits on the home screen for a user who was not there.
 const _newsDays = 7;
-
-/// How many days of notifications are planned at a time, with today.
-const _daysAhead = 7;
 
 /// The provider keeps about three months of past data.
 const _backfillDays = 90;
@@ -190,21 +186,51 @@ class AppStore {
   Future<void> updatePrefs({
     AqiScale? aqiScale,
     bool autoAqiScale = false,
-    bool? eveningCheck,
-    bool? milestoneNotices,
+    Map<NoticeType, bool> notices = const {},
     CharacterLook? look,
     Backdrop? backdrop,
     bool autoBackdrop = false,
   }) => _add('prefs', {
     if (aqiScale != null || autoAqiScale) 'aqiScale': aqiScale?.name,
-    'eveningCheck': ?eveningCheck,
-    'milestoneNotices': ?milestoneNotices,
+    for (final MapEntry(key: type, value: on) in notices.entries)
+      type.prefKey: on,
     'look': ?look?.name,
     if (backdrop != null || autoBackdrop) 'backdrop': backdrop?.name,
   });
 
   /// Puts away [AppSnapshot.news]. The milestones themselves are kept.
   Future<void> closeNews() => _add('milestonesSeen', {});
+
+  /// Remembers what this device will tell, so that the daily limit can count
+  /// what arrived while the app was closed. Not a record: other devices have
+  /// notifications of their own.
+  Future<void> noticesPlanned(List<Notice> notices) async => _setMeta(
+    'notices',
+    jsonEncode([
+      for (final (type, at) in [
+        ...await _arrivedToday(),
+        for (final n in notices) (n.type, n.at),
+      ])
+        {'type': type.name, 'at': at.millisecondsSinceEpoch},
+    ]),
+  );
+
+  /// One that is replaced before its time never arrives, so whatever was
+  /// planned last for a time that has passed did. Android can take up to an
+  /// hour longer, but by then the app was open and told it itself.
+  Future<List<(NoticeType, DateTime)>> _arrivedToday() async {
+    final now = _clock();
+    return [
+      for (final n in jsonDecode(await _meta('notices') ?? '[]') as List)
+        if ((
+              NoticeType.values.asNameMap()[(n as Map)['type']],
+              DateTime.fromMillisecondsSinceEpoch(n['at'] as int),
+            )
+            case (final type?, final at)
+            when !at.isAfter(now) && dayOf(at) == dayOf(now))
+          (type, at),
+    ];
+  }
 
   Future<void> setPlace(Place place) => _add('place', place.toJson());
 
@@ -422,10 +448,11 @@ class AppStore {
     final _RecordState(:place, :habits, :steps, :choices, :memorials) =
         recorded;
     final born = recorded.born;
-    if (born == null) return const AppSnapshot(phase: AppPhase.onboarding);
+    if (born == null) return AppSnapshot(at: now, phase: AppPhase.onboarding);
 
     if (recorded.dead.contains(born.id)) {
       return AppSnapshot(
+        at: now,
         phase: AppPhase.dead,
         place: place,
         habits: habits,
@@ -448,7 +475,7 @@ class AppStore {
     final Lung(:days, :states) = lung;
 
     final lastOpen = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
-    final longAway = today - lastOpen >= _absenceDays;
+    final longAway = today - lastOpen >= absenceDays;
     final wasAway = habits.smokes && longAway;
     if (!wasAway) {
       await _setMeta('lastOpen', '$today');
@@ -483,21 +510,25 @@ class AppStore {
     // told by a notification. Someone who smokes has no smoke-free days there,
     // because days without an answer count as usual. Days away say nothing
     // until the user has answered for them.
-    final ahead = dayStart(today + _daysAhead);
+    final ahead = dayStart(today + daysAhead);
     final smokeFree = wasAway
         ? const <int>[]
         : _smokeFree(recorded, until: ahead);
     final toCome = <Milestone>[];
+    Lung? lungAhead;
+    final fetchedAt = switch (int.tryParse(
+      await _meta('air:${place?.cell}') ?? '',
+    )) {
+      final at? => DateTime.fromMillisecondsSinceEpoch(at),
+      null => null,
+    };
     if (!wasAway) {
-      final lungAhead = lungAt(ahead, recorded);
-      final fetchedAt = int.tryParse(await _meta('air:${place?.cell}') ?? '');
+      lungAhead = lungAt(ahead, recorded);
       for (final m in newMilestones(
         smokeFree: smokeFree,
         lung: lungAhead,
         usual: recorded.usualAtBirth,
-        airKnownBefore: fetchedAt == null
-            ? birthDay
-            : dayOf(DateTime.fromMillisecondsSinceEpoch(fetchedAt)),
+        airKnownBefore: fetchedAt == null ? birthDay : dayOf(fetchedAt),
         known: recorded.milestones,
       )) {
         if (m.day < today) {
@@ -519,8 +550,6 @@ class AppStore {
         for (final m in unseen)
           if (m.day == unseen.first.day && m.day >= today - _newsDays) m,
     ];
-    DateTime inDays(int count, int hour) =>
-        DateTime(now.year, now.month, now.day + count, hour);
 
     /// What the plan led to on an earlier day, by the end of it.
     ({int day, double yearsLost})? outlookOn(int day) {
@@ -538,27 +567,60 @@ class AppStore {
       return years == null ? null : (day: day, yearsLost: years);
     }
 
+    LungPlan planOf(
+      Lung lung, {
+      ({int day, double yearsLost})? before,
+      Map<int, double> airToCome = const {},
+    }) => makePlan(
+      lung: lung,
+      habits: habits,
+      choices: choices,
+      steps: steps,
+      before: before,
+      airToCome: airToCome,
+    );
+    final plan = planOf(
+      lung,
+      before: birthDay < today ? outlookOn(max(birthDay, today - 7)) : null,
+      airToCome: {
+        if (place != null)
+          for (final MapEntry(key: hour, value: pm) in (await _airHours(
+            place.cell,
+          )).entries)
+            if (hour >= _hourOf(now) && hour < _hourOf(dayStart(today + 1)))
+              DateTime.fromMillisecondsSinceEpoch(
+                hour * Duration.millisecondsPerHour,
+              ).hour: pm,
+      },
+    );
+
+    final arrived = await _arrivedToday();
+
     return AppSnapshot(
+      at: now,
+      oldAirAt: fetchedAt != null && now.difference(fetchedAt) > _airMaxAge
+          ? fetchedAt
+          : null,
       phase: wasAway ? AppPhase.catchUp : AppPhase.alive,
       aqiScale: recorded.pickedScale ?? AqiScale.forCountry(place?.country),
       aqiScaleIsAuto: recorded.pickedScale == null,
-      eveningCheck: recorded.eveningCheck,
+      switchedOff: recorded.switchedOff,
       look: recorded.look,
       autoBackdrop: backdropFor(place, now, await _land),
       pickedBackdrop: recorded.pickedBackdrop,
-      milestoneNotices: recorded.milestoneNotices,
-      notices: withinDailyLimit([
-        if (habits.smokes && recorded.eveningCheck)
-          for (var i = answered ? 1 : 0; i < _daysAhead; i++)
-            Notice.eveningCheck(inDays(i, 20)),
-        // The morning after. Once the app is open, it has told it itself.
-        if (recorded.milestoneNotices)
-          for (final day in {for (final m in toCome) m.day})
-            Notice.milestones(inDays(day + 1 - today, 9), [
-              for (final m in toCome)
-                if (m.day == day) m,
-            ]),
-      ], now: now),
+      notices: NoticePlan(
+        now: now,
+        lung: lung,
+        lungAhead: lungAhead,
+        lungAt: (at) => lungAt(at, recorded),
+        week: plan.week,
+        weekOf: (lung) => planOf(lung).week,
+        milestones: toCome,
+        askTonight: !answered,
+        smokes: habits.smokes,
+        switchedOff: recorded.switchedOff,
+        arrivedToday: [for (final (type, _) in arrived) type],
+      ).notices(),
       place: place,
       habits: habits,
       memorials: memorials,
@@ -583,23 +645,7 @@ class AppStore {
               done: recorded.breathed,
               today: today,
             ),
-      plan: makePlan(
-        lung: lung,
-        habits: habits,
-        choices: choices,
-        steps: steps,
-        before: birthDay < today ? outlookOn(max(birthDay, today - 7)) : null,
-        airToCome: {
-          if (place != null)
-            for (final MapEntry(key: hour, value: pm) in (await _airHours(
-              place.cell,
-            )).entries)
-              if (hour >= _hourOf(now) && hour < _hourOf(dayStart(today + 1)))
-                DateTime.fromMillisecondsSinceEpoch(
-                  hour * Duration.millisecondsPerHour,
-                ).hour: pm,
-        },
-      ),
+      plan: plan,
     );
   }
 
@@ -736,10 +782,20 @@ class _RecordState {
                 ? null
                 : AqiScale.values.byName(name);
           }
-          recorded.eveningCheck =
-              p['eveningCheck'] as bool? ?? recorded.eveningCheck;
-          recorded.milestoneNotices =
-              p['milestoneNotices'] as bool? ?? recorded.milestoneNotices;
+          // "Not now" during onboarding, which is the only one to switch off
+          // both at once. It was meant for the types that came later, too.
+          if (p[NoticeType.eveningCheck.prefKey] == false &&
+              p[NoticeType.milestone.prefKey] == false) {
+            recorded.switchedOff.addAll(NoticeType.values);
+          }
+          for (final type in NoticeType.values) {
+            switch (p[type.prefKey]) {
+              case true:
+                recorded.switchedOff.remove(type);
+              case false:
+                recorded.switchedOff.add(type);
+            }
+          }
           // A newer version, backed up from another phone, may know more looks.
           // FeFu was saved as Mochi at first (ADR-0029).
           recorded.look = p['look'] == 'mochi'
@@ -828,8 +884,7 @@ class _RecordState {
   int? smokedSince;
   final dead = <String>{};
   AqiScale? pickedScale;
-  var eveningCheck = true;
-  var milestoneNotices = true;
+  final switchedOff = <NoticeType>{};
   var look = CharacterLook.fefu;
 
   /// Null while the place decides.

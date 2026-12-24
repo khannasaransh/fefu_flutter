@@ -6,11 +6,16 @@
 
 **Blocked by:** [06: One clear step a week](06-weekly-step.md), [11: Milestones and notification switches](11-milestones-and-switches.md)
 
-**Status:** ready-for-agent
+**Status:** done (2026-12-24, not committed)
 
-- [ ] Infection, critical lung and new weekly step each have their own switch
-- [ ] They count towards the limit of 2 a day, and a critical lung comes before the others. With more than two types, what already arrived today has to be remembered and counted
-- [ ] A planned message is cancelled or changed when new records make it untrue
-- [ ] The messages are about the Digital Lung, never the user's own health
-- [ ] Tapping a notification opens the screen it is about
-- [ ] Tests cover planning, cancelling and priority
+- [x] Infection, critical lung and new weekly step each have their own switch
+- [x] They count towards the limit of 2 a day, and a critical lung comes before the others. With more than two types, what already arrived today has to be remembered and counted
+- [x] A planned message is cancelled or changed when new records make it untrue
+- [x] The messages are about the Digital Lung, never the user's own health
+- [x] Tapping a notification opens the screen it is about
+- [x] Tests cover planning, cancelling and priority
+
+**Decided while building:** [ADR-0039](../adr/0039-lung-and-step-notifications.md)
+
+**Notes:**
+- The step notification asks “How did your weekly step go?”, because that stays true whatever happened since. It opens the Plan, where the next step is.

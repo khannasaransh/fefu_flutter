@@ -7,9 +7,6 @@ import 'words.dart';
 
 String _days(int n) => '$n of 7 days';
 
-String clock(int minutes) =>
-    '${minutes ~/ 60}:${'${minutes % 60}'.padLeft(2, '0')}';
-
 String stepTitle(WeekStep step) => switch (step.kind) {
   StepKind.limit when step.target == 1 =>
     'At most 1 cigarette on ${_days(step.days)}',

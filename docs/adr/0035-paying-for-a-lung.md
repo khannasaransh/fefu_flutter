@@ -12,7 +12,7 @@ The owner wants a one-time payment for a lung, about 2 packs of cigarettes in th
 ## Decision
 
 **The price**
-- **The price goes up in gentle steps:** 2, 3, 5 and 8 packs. After four bought lungs, new ones are free. Nobody pays more than 18 packs in total.
+- **The price goes up in steps:** 2, 4, 7 and 15 packs. Every later lung costs 15 packs too, so there is no most that anyone can pay. The owner chose this over the gentler 2, 3, 5 and 8 packs, then free, of the research.
 - **Old age is free.** Only a death by crisis (ADR-0022) leads to the next price.
 
 **The rules around it**
@@ -22,13 +22,14 @@ The owner wants a one-time payment for a lung, about 2 packs of cigarettes in th
 - Lungs from before the prices stay free until they die.
 - The price is a fixed store price for each country. It starts at 2 packs of the most sold brand, no higher than about US$30. India uses packs of 10.
 - Lungs are sold on Android and iPhone only. Web and desktop builds are not published until this is decided for them.
-- Each of the four lungs is its own one-time item, so the store remembers what was bought.
+- Each of the first four lungs is its own one-time item, so the store remembers what was bought. Later ones share one item that can be bought again. The store forgets that one once it is used, so the server has to remember it.
 - No pressure to buy, and no claim that paying helps people quit.
 
 ## Consequences
 - The first public release costs money, so the paid air data (ADR-0011, ticket [29](../tickets/29-paid-air-data.md)) has to be in place before it.
 - One payment has to cover up to 6 years of air data and server costs.
-- Logging fewer cigarettes can now save money. That makes honest logs less certain, and the cap and the free old age only soften it.
+- Logging fewer cigarettes can now save money. That makes honest logs less certain, and the free old age only softens it.
+- The cost falls on the heaviest smokers: at 40 a day, a lung can die several times a year.
 - Infections are partly chance and tuned for the game (ADR-0022), so a user can pay because of bad luck. The 30 days soften that too.
 - The server has to know which purchases belong to dead lungs. The lung's state is still worked out from records (ADR-0010).
-- Apple may question the rising price. If it does, the later steps go first.
+- Apple may question the rising price, now more than with a cap. If it does, the later steps go first.

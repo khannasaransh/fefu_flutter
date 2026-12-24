@@ -406,7 +406,7 @@ void main() {
       expect((await store.load()).aqiScale, AqiScale.india);
       await store.updatePrefs(aqiScale: AqiScale.us);
       expect((await store.load()).aqiScale, AqiScale.us);
-      await store.updatePrefs(eveningCheck: false);
+      await store.updatePrefs(notices: {NoticeType.eveningCheck: false});
       expect((await store.load()).aqiScale, AqiScale.us);
       await store.updatePrefs(autoAqiScale: true);
       expect((await store.load()).aqiScale, AqiScale.india);
@@ -433,9 +433,9 @@ void main() {
 
     test('stop when switched off, and never go to non-smokers', () async {
       final store = await onboarded();
-      await store.updatePrefs(eveningCheck: false);
+      await store.updatePrefs(notices: {NoticeType.eveningCheck: false});
       expect(await planned(store), isEmpty);
-      await store.updatePrefs(eveningCheck: true);
+      await store.updatePrefs(notices: {NoticeType.eveningCheck: true});
       await store.updateHabits(baseline: 0);
       expect(await planned(store), isEmpty);
     });

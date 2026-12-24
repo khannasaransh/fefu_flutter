@@ -19,4 +19,4 @@ Names that were dropped:
 The owner also looked at Airkin, Tiny Lungs, Bronki, Lungfish, Same Breath, Every Breath, Breathimal and Breathlet, and first chose Breathkin. In the second round, Anapana and Vayoo were dropped because meditation, breathing and air-quality apps already use them or names that sound the same.
 
 ## To change the name
-`appName` in `lib/ui/words.dart`, then `FeFu` in `web/`, `AndroidManifest.xml`, the iOS and macOS `Info.plist`, `linux/runner/my_application.cc`, `windows/runner/main.cpp` and `Runner.rc`.
+`appName` in `lib/ui/words.dart`, then `FeFu` in `web/`, `AndroidManifest.xml`, `android/app/src/main/res/values/widget.xml`, the iOS and macOS `Info.plist`, `linux/runner/my_application.cc`, `windows/runner/main.cpp` and `Runner.rc`.

@@ -2,6 +2,8 @@
 
 **What to build:** A release build shows real air for the user's place and quietly backs up their records. This has only run with made-up development air so far.
 
+**Note:** two limits to look at for abuse. Supabase allows 30 anonymous sign-ins an hour from one internet address, and many phones on one mobile network can share an address. The air server function also answers anyone who has the publishable key, even without signing in.
+
 **Blocked by:** [13: Create the Supabase project](13-create-supabase-project.md)
 
 **Status:** ready-for-agent

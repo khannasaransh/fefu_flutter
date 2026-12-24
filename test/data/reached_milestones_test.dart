@@ -372,15 +372,17 @@ void main() {
     test('have a switch of their own, and the news stays', () async {
       await thirdEvening();
       await store.confirmSmokeFree();
-      await store.updatePrefs(milestoneNotices: false);
+      await store.updatePrefs(notices: {NoticeType.milestone: false});
       final s = await store.load();
-      expect(s.milestoneNotices, isFalse);
+      expect(s.switchedOff, {NoticeType.milestone});
       expect(s.notices.map((n) => n.type).toSet(), {NoticeType.eveningCheck});
-      await store.updatePrefs(milestoneNotices: true, eveningCheck: false);
+      await store.updatePrefs(
+        notices: {NoticeType.milestone: true, NoticeType.eveningCheck: false},
+      );
       expect((await store.load()).notices.map((n) => n.type), [
         NoticeType.milestone,
       ]);
-      await store.updatePrefs(milestoneNotices: false);
+      await store.updatePrefs(notices: {NoticeType.milestone: false});
       now = DateTime(2026, 3, 4, 8);
       expect((await store.load()).news, hasLength(1));
     });
@@ -388,18 +390,20 @@ void main() {
     test('are never more than 2 a day, and the important ones win', () {
       final early = DateTime(2026, 3, 4, 7);
       DateTime at(int hour, [int day = 4]) => DateTime(2026, 3, day, hour);
-      List<DateTime> kept(DateTime now) => [
-        for (final n in withinDailyLimit([
-          Notice.milestones(at(9), const []),
-          Notice.milestones(at(12), const []),
-          Notice.eveningCheck(at(20)),
-          Notice.milestones(at(9, 5), const []),
-        ], now: now))
-          n.at,
-      ];
-      expect(kept(early), [at(9), at(20), at(9, 5)]);
-      // The one from 9:00 is out already and counts.
-      expect(kept(at(10)), [at(20), at(9, 5)]);
+      Notice notice(NoticeType type, DateTime at) =>
+          Notice(type, at, lungName: 'Puff');
+      expect(
+        [
+          for (final n in withinDailyLimit([
+            notice(NoticeType.milestone, at(9)),
+            notice(NoticeType.milestone, at(12)),
+            notice(NoticeType.eveningCheck, at(20)),
+            notice(NoticeType.milestone, at(9, 5)),
+          ], now: early))
+            n.at,
+        ],
+        [at(9), at(20), at(9, 5)],
+      );
     });
   });
 

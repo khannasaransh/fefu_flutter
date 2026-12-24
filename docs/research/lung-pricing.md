@@ -1,6 +1,6 @@
 # Paying once for a lung
 
-**Status:** Research · 2026-12-24 · The owner chose the gentle steps (2, 3, 5, 8 packs, then free) and free old age: [ADR-0035](../adr/0035-paying-for-a-lung.md) · Affects [ADR-0011](../adr/0011-air-quality-via-edge-function.md), [ADR-0018](../adr/0018-absence-and-rebirth.md), [ADR-0022](../adr/0022-crisis-death.md) and ticket [29](../tickets/29-paid-air-data.md)
+**Status:** Research · 2026-12-24 · The owner chose free old age, and steeper steps than suggested here (2, 4, 7, then always 15 packs): [ADR-0035](../adr/0035-paying-for-a-lung.md) · Affects [ADR-0011](../adr/0011-air-quality-via-edge-function.md), [ADR-0018](../adr/0018-absence-and-rebirth.md), [ADR-0022](../adr/0022-crisis-death.md) and ticket [29](../tickets/29-paid-air-data.md)
 
 The owner's idea: a lung is bought once. When it dies the user can buy another, and each one costs exponentially more. The first costs about 2 packs of cigarettes in the user's country.
 

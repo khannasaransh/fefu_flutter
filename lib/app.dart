@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import 'app_controller.dart';
 import 'data/app_state.dart';
+import 'data/notices.dart';
 import 'ui/breathe_screen.dart';
 import 'ui/catch_up_screen.dart';
 import 'ui/compare_screen.dart';
@@ -46,6 +47,12 @@ class _AppState extends ConsumerState<_App> {
   final _phase = ValueNotifier<AppPhase?>(null);
   late final AppLifecycleListener _lifecycle;
   late final Timer _clock;
+  late final StreamSubscription<NoticeType> _taps;
+
+  /// Where a tapped notification leads, and whether the app is there yet. Kept
+  /// until the next update, which can bring questions that come first.
+  String? _tapped;
+  var _followed = false;
 
   late final _router = GoRouter(
     initialLocation: '/loading',
@@ -126,10 +133,32 @@ class _AppState extends ConsumerState<_App> {
         refresh();
       }
     });
+    _taps = ref.read(servicesProvider).reminders.tapped().listen((type) {
+      _tapped = switch (type) {
+        NoticeType.step => '/plan',
+        // Its news, its questions and how it is doing are all there.
+        NoticeType.critical ||
+        NoticeType.eveningCheck ||
+        NoticeType.infection ||
+        NoticeType.milestone => '/',
+      };
+      _followed = false;
+      _followTap();
+    }, onError: (Object e) => debugPrint('Taps are not known: $e'));
+  }
+
+  void _followTap() {
+    final path = _tapped;
+    if (path == null || _followed) return;
+    if (_phase.value == AppPhase.alive) {
+      _followed = true;
+      _router.go(path);
+    }
   }
 
   @override
   void dispose() {
+    unawaited(_taps.cancel());
     _clock.cancel();
     _lifecycle.dispose();
     _router.dispose();
@@ -139,7 +168,15 @@ class _AppState extends ConsumerState<_App> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(appProvider, (_, next) => _phase.value = next.value?.phase);
+    ref.listen(appProvider, (_, next) {
+      _phase.value = next.value?.phase;
+      if (_phase.value != AppPhase.alive) {
+        _followed = false;
+      } else if (_followed) {
+        _tapped = null;
+      }
+      _followTap();
+    });
     return MaterialApp.router(
       title: appName,
       debugShowCheckedModeBanner: false,

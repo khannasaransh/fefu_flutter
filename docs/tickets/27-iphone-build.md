@@ -12,3 +12,4 @@
 - [ ] Swiping back works on every screen
 - [ ] It is possible to share a test build with others
 - [ ] Each problem found has its own ticket
+- [ ] The home-screen widget (ADR-0040) exists on iPhone too, or has a ticket of its own

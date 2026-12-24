@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:airapp_flutter/data/app_store.dart';
+import 'package:airapp_flutter/services/home_widget.dart';
 import 'package:airapp_flutter/services/places.dart';
 import 'package:airapp_flutter/services/reminders.dart';
 
@@ -51,6 +54,18 @@ class FakePlaces implements PlaceFinder {
   ];
 }
 
+class FakeHomeWidget implements HomeWidget {
+  /// Null until the app shows something.
+  AppSnapshot? shown;
+  bool broken = false;
+
+  @override
+  Future<void> show(AppSnapshot app) async {
+    if (broken) throw StateError('the widget is broken');
+    shown = app;
+  }
+}
+
 class FakeReminders implements Reminders {
   @override
   bool available = true;
@@ -60,6 +75,10 @@ class FakeReminders implements Reminders {
   /// What the user has decided on the device, and what they say when asked.
   bool isAllowed = true, saysYes = true;
   int openedSettings = 0;
+
+  /// The type of the notification that started the app.
+  NoticeType? startedBy;
+  final taps = StreamController<NoticeType>.broadcast();
   bool broken = false;
 
   @override
@@ -77,6 +96,12 @@ class FakeReminders implements Reminders {
 
   @override
   Future<void> openSettings() async => openedSettings++;
+
+  @override
+  Stream<NoticeType> tapped() async* {
+    if (startedBy case final type?) yield type;
+    yield* taps.stream;
+  }
 
   @override
   Future<void> plan(List<Notice> notices) async {

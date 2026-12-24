@@ -68,7 +68,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         place: _place!,
       );
       if (!notify) {
-        await store.updatePrefs(eveningCheck: false, milestoneNotices: false);
+        await store.updatePrefs(
+          notices: {for (final type in NoticeType.values) type: false},
+        );
       }
     });
     await app.refresh();
@@ -240,7 +242,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'It can also tell you about milestones, such as 7 smoke-free '
+              'It can also tell you when your digital lung needs help, when a '
+              'weekly step is over, and about milestones, such as 7 smoke-free '
               'days. You never get more than $noticesPerDay notifications a '
               'day.',
             ),

@@ -2,10 +2,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { type AirCache, handle } from "./handler.ts";
 import { openMeteo } from "./open_meteo.ts";
 
-const db = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-);
+// Supabase gives the function its secret keys by itself; every project has a
+// "default" one.
+const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")!);
+const db = createClient(Deno.env.get("SUPABASE_URL")!, secretKeys.default);
 
 const cache: AirCache = {
   async coverage(cell) {

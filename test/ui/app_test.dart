@@ -9,6 +9,7 @@ import 'package:airapp_flutter/lung3d/lung_3d.dart';
 import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:airapp_flutter/ui/open_sky.dart';
+import 'package:airapp_flutter/ui/plan_screen.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ void main() {
   late FakeAir air;
   late FakePlaces places;
   late FakeReminders reminders;
+  late FakeHomeWidget homeWidget;
   late AppStore store;
 
   // The map that comes with the app.
@@ -50,6 +52,7 @@ void main() {
     air = FakeAir();
     places = FakePlaces();
     reminders = FakeReminders();
+    homeWidget = FakeHomeWidget();
     store = AppStore(
       db: db,
       clock: () => now,
@@ -69,7 +72,12 @@ void main() {
     await tester.pumpWidget(
       LungApp(
         key: UniqueKey(),
-        services: Services(store: store, places: places, reminders: reminders),
+        services: Services(
+          store: store,
+          places: places,
+          reminders: reminders,
+          homeWidget: homeWidget,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -1561,6 +1569,86 @@ void main() {
     expect(find.text('Today Second Wind has breathed'), findsOneWidget);
   });
 
+  group('the widget outside the app', () {
+    testWidgets('changes with every cigarette logged and taken back', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      final before = homeWidget.shown!.lung!.breathedToday;
+      await hold(tester);
+      expect(homeWidget.shown!.lung!.breathedToday, before + 1);
+      await tester.tap(find.byTooltip('Undo the last one'));
+      await tester.pumpAndSettle();
+      expect(homeWidget.shown!.lung!.breathedToday, before);
+    });
+
+    testWidgets('hears that there is no lung, too', (tester) async {
+      await open(tester);
+      expect(homeWidget.shown?.phase, AppPhase.onboarding);
+    });
+
+    testWidgets('does not wait for the position, which is slow', (
+      tester,
+    ) async {
+      await live();
+      final found = Completer<void>();
+      places.slow = found.future;
+      await open(tester);
+      expect(homeWidget.shown?.phase, AppPhase.alive);
+      found.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('never stops the app when it fails', (tester) async {
+      homeWidget.broken = true;
+      await live();
+      await open(tester);
+      await hold(tester);
+      expect(find.text('1 smoked'), findsOneWidget);
+      expect(reminders.planned, isNotEmpty);
+    });
+
+    for (final screen in ['Settings', 'Plan', 'Change the look']) {
+      testWidgets('opens Home from $screen', (tester) async {
+        await live();
+        await open(tester);
+        if (screen == 'Change the look') {
+          await tester.tap(find.byTooltip(screen));
+          await tester.pumpAndSettle();
+        } else {
+          await go(tester, screen);
+        }
+        expect(find.bySemanticsLabel('Log one cigarette'), findsNothing);
+        // What Android sends when the widget is tapped.
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          SystemChannels.navigation.name,
+          SystemChannels.navigation.codec.encodeMethodCall(
+            const MethodCall('pushRouteInformation', {'location': 'fefu:///'}),
+          ),
+          (_) {},
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Log one cigarette'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('leads to the questions when they come first', (tester) async {
+      await live();
+      await store.load();
+      now = now.add(const Duration(days: 5));
+      tester.platformDispatcher.defaultRouteNameTestValue = 'fefu:///';
+      await open(tester);
+      expect(find.bySemanticsLabel('Log one cigarette'), findsNothing);
+      await store.answerCatchUp(5);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Log one cigarette'), findsOneWidget);
+    });
+  });
+
   group('trends and settings', () {
     testWidgets('trends list the days and past lungs', (tester) async {
       air.levels = {delhi.cell: 0};
@@ -1721,7 +1809,7 @@ void main() {
       await go(tester, 'Settings');
       await tap(tester, 'Milestones');
       final s = await store.load();
-      expect((s.milestoneNotices, s.eveningCheck), (false, true));
+      expect(s.switchedOff, {NoticeType.milestone});
       expect(reminders.planned, isNotEmpty);
     });
 
@@ -1730,8 +1818,31 @@ void main() {
       await live(baseline: 0);
       await open(tester);
       await go(tester, 'Settings');
-      expect(find.text('Milestones'), findsOneWidget);
+      for (final type in [
+        'Critical lung',
+        'Lung infections',
+        'Milestones',
+        'Weekly step',
+      ]) {
+        expect(find.text(type), findsOneWidget);
+      }
       expect(find.text('Evening check-in'), findsNothing);
+    });
+
+    testWidgets('each new type has a switch of its own', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      for (final (title, type) in [
+        ('Critical lung', NoticeType.critical),
+        ('Lung infections', NoticeType.infection),
+        ('Weekly step', NoticeType.step),
+      ]) {
+        await tap(tester, title);
+        expect((await store.load()).switchedOff, {type});
+        await tap(tester, title);
+        expect((await store.load()).switchedOff, isEmpty);
+      }
     });
 
     testWidgets('says when the phone allows no notifications, and helps', (
@@ -1770,10 +1881,107 @@ void main() {
       expect(find.text('Not allowed yet'), findsNothing);
     });
 
+    for (final type in NoticeType.values) {
+      testWidgets('a tapped ${type.name} notification opens what it is about', (
+        tester,
+      ) async {
+        await live();
+        await open(tester);
+        await go(tester, 'Settings');
+        reminders.taps.add(type);
+        await tester.pumpAndSettle();
+        expect(
+          type == NoticeType.step
+              ? find.byType(PlanScreen)
+              : find.bySemanticsLabel('Log one cigarette'),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('one that starts the app opens its screen, too', (
+      tester,
+    ) async {
+      await live();
+      reminders.startedBy = NoticeType.step;
+      await open(tester);
+      expect(find.byType(PlanScreen), findsOneWidget);
+    });
+
+    testWidgets('one tapped before the questions waits for the answers', (
+      tester,
+    ) async {
+      await live();
+      await store.load();
+      now = now.add(const Duration(days: 5));
+      reminders.startedBy = NoticeType.step;
+      await open(tester);
+      expect(find.byType(PlanScreen), findsNothing);
+      await store.answerCatchUp(5);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanScreen), findsOneWidget);
+    });
+
+    testWidgets('one tapped after days away waits for the answers, too', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      now = now.add(const Duration(days: 5));
+      reminders.taps.add(NoticeType.step);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanScreen), findsNothing);
+      await store.answerCatchUp(5);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanScreen), findsOneWidget);
+      // It leads there once.
+      await go(tester, 'Settings');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanScreen), findsNothing);
+    });
+
+    testWidgets('plans again before looking up the position, which is slow', (
+      tester,
+    ) async {
+      await live();
+      final found = Completer<void>();
+      places.slow = found.future;
+      await open(tester);
+      expect(reminders.planned, isNotEmpty);
+      found.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('what was planned is remembered for the daily limit', (
+      tester,
+    ) async {
+      await live();
+      await store.updatePrefs(notices: {NoticeType.eveningCheck: false});
+      await open(tester);
+      reminders.planned = [];
+      await store.noticesPlanned([
+        Notice(NoticeType.milestone, now, lungName: 'Puff'),
+        Notice(NoticeType.step, now, lungName: 'Puff'),
+      ]);
+      await go(tester, 'Settings');
+      await tap(tester, 'Evening check-in');
+      expect(reminders.planned.first.at, DateTime(2026, 3, 2, 20));
+    });
+
     testWidgets('does not ask for what is switched off', (tester) async {
       reminders.isAllowed = false;
       await live();
-      await store.updatePrefs(eveningCheck: false, milestoneNotices: false);
+      await store.updatePrefs(
+        notices: {for (final type in NoticeType.values) type: false},
+      );
       await open(tester);
       await go(tester, 'Settings');
       expect(find.text('Not allowed yet'), findsNothing);

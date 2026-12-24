@@ -1,41 +1,66 @@
+import 'dart:math';
+
 import 'package:lung_model/lung_model.dart';
 
 import 'milestones.dart';
 
-/// The types of notification, the most important first. The evening question
-/// comes before good news, because the lung goes by its answer (ADR-0038).
-enum NoticeType { eveningCheck, milestone }
+/// The types of notification, the most important first. A critical lung can die
+/// within two days. The evening question comes next, because the lung goes by
+/// its answer (ADR-0039).
+enum NoticeType {
+  critical('criticalNotices'),
+  eveningCheck('eveningCheck'),
+  infection('infectionNotices'),
+  milestone('milestoneNotices'),
+  step('stepNotices');
+
+  const NoticeType(this.prefKey);
+
+  /// What its switch is called in the records. Never change one.
+  final String prefKey;
+}
 
 /// A notification that the device shows later, also while the app is closed.
 class Notice {
-  const Notice.eveningCheck(this.at)
-    : type = NoticeType.eveningCheck,
-      milestones = const [];
-  const Notice.milestones(this.at, this.milestones)
-    : type = NoticeType.milestone;
+  const Notice(
+    this.type,
+    this.at, {
+    required this.lungName,
+    this.milestones = const [],
+  });
 
   final NoticeType type;
   final DateTime at;
+  final String lungName;
 
-  /// All that it tells, the most important first.
+  /// All that a [NoticeType.milestone] tells, the most important first.
   final List<Milestone> milestones;
 }
 
 /// The most notifications on one day, of all types together (ADR-0015).
 const noticesPerDay = 2;
 
-/// The ones to plan now, soonest first. The more important types win. One
-/// whose time has passed today is already out, so it still counts.
-List<Notice> withinDailyLimit(List<Notice> wanted, {required DateTime now}) {
+/// The ones to plan now, soonest first. The more important types win. Those that
+/// [arrivedToday] count too, and none of them comes a second time.
+List<Notice> withinDailyLimit(
+  List<Notice> wanted, {
+  required DateTime now,
+  List<NoticeType> arrivedToday = const [],
+}) {
+  final today = dayOf(now);
   final byDay = <int, List<Notice>>{};
   for (final notice in wanted) {
-    (byDay[dayOf(notice.at)] ??= []).add(notice);
+    final day = dayOf(notice.at);
+    if (!notice.at.isAfter(now)) continue;
+    if (day == today && arrivedToday.contains(notice.type)) continue;
+    (byDay[day] ??= []).add(notice);
   }
   return [
-      for (final day in byDay.values)
-        ...(day..sort((a, b) => a.type.index.compareTo(b.type.index))).take(
-          noticesPerDay,
-        ),
-    ].where((n) => n.at.isAfter(now)).toList()
-    ..sort((a, b) => a.at.compareTo(b.at));
+    for (final MapEntry(key: day, value: notices) in byDay.entries)
+      ...(notices..sort((a, b) => a.type.index.compareTo(b.type.index))).take(
+        day == today
+            ? max(0, noticesPerDay - arrivedToday.length)
+            : noticesPerDay,
+      ),
+  ]..sort((a, b) => a.at.compareTo(b.at));
 }

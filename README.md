@@ -17,9 +17,10 @@ Without server settings, debug builds call Open-Meteo directly and nothing is ba
 
 ## Connect Supabase
 
-1. Create a project and turn on **anonymous sign-ins** (Authentication settings).
-2. With the Supabase CLI: `supabase link`, `supabase db push`, then `supabase functions deploy air`.
-3. Run with `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_KEY=...` (the publishable key).
+1. Create a project and turn on **anonymous sign-ins** (Authentication settings). Ticket [13](docs/tickets/13-create-supabase-project.md) has every step.
+2. Put the project address and the **publishable** key in `server.json`. Both end up inside the app, so they may be committed. The secret key may not: a test fails if it is there.
+3. With the Supabase CLI (`npx supabase`): `login`, `init` once for its own settings file, `link`, `db push --remote`, then `functions deploy air`. `link` may ask for the database password.
+4. Add `--dart-define-from-file=server.json` to `flutter run` and `flutter build`.
 
 ## Test
 

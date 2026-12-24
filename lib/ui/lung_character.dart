@@ -125,7 +125,7 @@ class _LungCharacterState extends State<LungCharacter>
 
   /// Shading a new body takes a while, so it is kept until something changes.
   _Body _bodyFor(double harm) {
-    final ill = widget.mood == Mood.sick || widget.mood == Mood.critical;
+    final ill = _looksIll(widget.mood);
     final yaw = _yaw.value, style = _styles[widget.look]!;
     final old = _body;
     if (old != null &&
@@ -173,7 +173,44 @@ class _LungCharacterState extends State<LungCharacter>
   }
 }
 
+/// The same lung as a PNG file, standing still on nothing, for places where
+/// Flutter cannot draw.
+Future<Uint8List> lungPicture({
+  required CharacterLook look,
+  required double health,
+  required Mood mood,
+}) async {
+  // Twice the size that it is drawn in: sharp on a phone, and well below what
+  // Android accepts in a widget.
+  const width = 610, height = 564;
+  final body = _Body(
+    style: _styles[look]!,
+    harm: 1 - health / 100,
+    yaw: 0,
+    ill: _looksIll(mood),
+  );
+  const still = AlwaysStoppedAnimation(0.0);
+  final recorder = ui.PictureRecorder();
+  _LungPainter(
+    body,
+    mood,
+    still,
+    still,
+    still,
+    null,
+  ).paint(Canvas(recorder), Size(width.toDouble(), height.toDouble()));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  picture.dispose();
+  body.dispose();
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return png!.buffer.asUint8List();
+}
+
 const _lefts = -1, _rights = 1;
+
+bool _looksIll(Mood mood) => mood == Mood.sick || mood == Mood.critical;
 
 /// The shaded lobes, seen from one angle.
 class _Body {

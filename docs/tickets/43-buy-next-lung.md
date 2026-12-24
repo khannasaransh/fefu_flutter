@@ -1,13 +1,13 @@
 # 43: A new lung after a death
 
-**What to build:** When a lung dies of a crisis, the user can buy a new one at the next price. When it dies of old age, the new one is free. After the fourth bought lung, every new one is free.
+**What to build:** When a lung dies of a crisis, the user can buy a new one at the next price. When it dies of old age, the new one is free. From the fourth bought lung on, the price stays the same.
 
 | Bought lung | Price in packs |
 |---|---|
 | 1st | 2 |
-| 2nd | 3 |
-| 3rd | 5 |
-| 4th | 8 |
+| 2nd | 4 |
+| 3rd | 7 |
+| 4th | 15 |
 | Every one after that | 15 |
 
 **Decisions** ([ADR-0035](../adr/0035-paying-for-a-lung.md))
@@ -22,9 +22,10 @@
 
 - [ ] After a crisis the user sees the next price, and can also choose "Not now"
 - [ ] After "Not now", everything that is always free still works, and a lung can be bought later at the same price
-- [ ] After old age, a free replacement or the fourth lung, the new lung starts without the store
+- [ ] After old age, or as a free replacement, the new lung starts without the store
 - [ ] The next price can be seen in Settings at any time
-- [ ] Before the last paid lung, the app says that all later ones are free
+- [ ] From the fourth lung on, the app says that the price no longer goes up
+- [ ] A fifth and a sixth lung can be bought. The server remembers each one, because the store does not
 - [ ] When a lung is critical, the app talks about health and help, never about money
 - [ ] No text suggests logging fewer cigarettes, or says that paying helps people quit
 - [ ] The price step is the same after a reinstall and on a new phone with the same store account

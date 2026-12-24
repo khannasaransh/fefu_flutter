@@ -12,7 +12,7 @@
 - [ ] Weekly steps, days away and breathing sessions (ADR-0034) are included in both
 - [ ] "Delete my data" says exactly what will be lost, and asks once more before doing it
 - [ ] After deleting, the user's records and hidden account are gone from the server, and the app is back at onboarding
-- [ ] Planned notifications are cancelled too
+- [ ] Planned notifications are cancelled too, and the home-screen widget (ADR-0040) is cleared
 - [ ] Without a connection nothing is half deleted: the app says it could not finish and what to do
 - [ ] A user can never delete someone else's data
 - [ ] Tests cover export, delete, and delete without a connection

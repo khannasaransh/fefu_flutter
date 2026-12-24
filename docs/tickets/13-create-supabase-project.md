@@ -6,6 +6,22 @@
 
 **Status:** ready-for-human
 
+**Steps for the owner**
+1. Create an account and a project at [supabase.com/dashboard](https://supabase.com/dashboard). Choose the exact region: **South Asia (Mumbai)** if the users are mainly in India. The general “APAC” choice means Singapore. The users' records are stored there, and the region **cannot be changed** later. Keep the database password you choose here in a password manager: ticket 14 may need it.
+2. Leave **Automatically expose new tables** off, as it is by default. Our own setup gives access table by table.
+3. Turn on **anonymous sign-ins** on the [sign-in providers page](https://supabase.com/dashboard/project/_/auth/providers).
+4. Copy the project address (`https://….supabase.co`) and the key that starts with `sb_publishable_` from the project's **Connect** window into `server.json`. Not the key that starts with `sb_secret_`, and not a long one that starts with `eyJ`: those are the older kind, which Supabase is phasing out from early 2027.
+
+The free plan may pause a project that is hardly used for 7 days. It can be started again from the dashboard, but until then the app gets no new air and backs nothing up.
+
+After that, ticket [14](14-connect-supabase.md) can start.
+
+**Prepared on 2026-12-24**
+- `server.json` holds the two settings, still empty, and the README says how builds use it. A test fails if a secret key is put there.
+- The database setup (`supabase/migrations/`) now says who may use which table. Without that, a project made today would have refused every record and all shared air, and an older kind of project would have given users more rights than they need. Checked on a local Postgres, not on Supabase itself.
+- The air server function uses the current kind of secret key, which Supabase gives it by itself.
+- No secret key is in the repository.
+
 - [ ] A Supabase project exists, in a region chosen with the users' privacy in mind
 - [ ] Anonymous sign-in is turned on (ADR-0012)
 - [ ] The project address and the publishable key are available for builds, following the README

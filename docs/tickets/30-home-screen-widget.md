@@ -4,11 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Decisions:** [ADR-0040](../adr/0040-home-screen-widget.md). Tried on Android 14 and 11 emulators, not on a real phone.
 
-- [ ] The widget shows the lung in the user's look and mood, with today's dose in cigarettes
-- [ ] It shows when it was last updated, and never shows old air as if it were new
-- [ ] It changes after a cigarette is logged in the app
-- [ ] Tapping it opens Home; a cigarette cannot be logged by touching the widget by accident
-- [ ] It looks right in light and dark mode and at the sizes Android allows
-- [ ] Before onboarding and after a death it shows something sensible
+**Status:** Android done (2026-12-24, not committed). iPhone: with ticket [27](27-iphone-build.md)
+
+- [x] The widget shows the lung in the user's look and mood, with today's dose in cigarettes
+- [x] It shows when it was last updated, and never shows old air as if it were new
+- [x] It changes after a cigarette is logged in the app
+- [x] Tapping it opens Home; a cigarette cannot be logged by touching the widget by accident
+- [x] It looks right in light and dark mode and at the sizes Android allows
+- [x] Before onboarding and after a death it shows something sensible

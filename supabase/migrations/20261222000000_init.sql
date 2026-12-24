@@ -30,3 +30,10 @@ create table public.air_cells (
 );
 alter table public.air_hours enable row level security;
 alter table public.air_cells enable row level security;
+
+-- Who may use which table at all. New projects give no access by themselves and
+-- older ones give too much, so start from none.
+revoke all on public.records, public.air_hours, public.air_cells
+  from anon, authenticated, service_role;
+grant select, insert on public.records to authenticated;
+grant select, insert, update on public.air_hours, public.air_cells to service_role;

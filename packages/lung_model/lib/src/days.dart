@@ -110,6 +110,9 @@ class ResolvedDay {
 
   /// Nothing was measured for this day, so an earlier value stands in.
   final bool airEstimated;
+
+  /// Nothing was ever measured, so there is no earlier value either.
+  bool get hasNoAir => airEstimated && pm25 == 0;
   final bool n95;
   final double hoursOutside;
   final bool purifier;

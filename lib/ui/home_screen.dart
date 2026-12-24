@@ -470,7 +470,7 @@ class _Tally extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final today = lung.today, logged = today.logged ?? 0;
-    final noAir = today.airEstimated && today.pm25 == 0;
+    final noAir = today.hasNoAir;
     return Column(
       children: [
         Text(
@@ -481,7 +481,7 @@ class _Tally extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: RollingText(
-            cigarettes(logged + today.airDose),
+            cigarettes(lung.breathedToday),
             style: text.displaySmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
@@ -554,9 +554,7 @@ class _LungView extends StatelessWidget {
               children: [
                 Semantics(
                   image: true,
-                  label:
-                      '${lung.name}: ${state.mood.name}, '
-                      'health ${state.health.round()} of 100',
+                  label: lungInWords(lung),
                   child: Reveal(
                     order: 1,
                     from: const Offset(0, 30),

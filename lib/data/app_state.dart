@@ -5,6 +5,9 @@ import 'milestones.dart';
 import 'notices.dart';
 import 'plan.dart';
 
+/// Days without the app after which it asks about them (ADR-0018).
+const absenceDays = 3;
+
 /// What the app has to show first.
 enum AppPhase { onboarding, catchUp, alive, dead }
 
@@ -134,11 +137,16 @@ class Lung {
   /// All but today.
   List<ResolvedDay> get finishedDays => days.sublist(0, days.length - 1);
   LungState get state => states.last;
+
+  /// Cigarette-equivalents so far today. A day without an answer counts as
+  /// usual only once it is over.
+  double get breathedToday => (today.logged ?? 0) + today.airDose;
 }
 
 /// Everything the screens need, worked out fresh from the records.
 class AppSnapshot {
   const AppSnapshot({
+    required this.at,
     required this.phase,
     this.lung,
     this.plan,
@@ -149,8 +157,7 @@ class AppSnapshot {
     this.memorials = const [],
     this.aqiScale = AqiScale.us,
     this.aqiScaleIsAuto = true,
-    this.eveningCheck = true,
-    this.milestoneNotices = true,
+    this.switchedOff = const {},
     this.look = CharacterLook.fefu,
     this.autoBackdrop = Backdrop.sky,
     this.pickedBackdrop,
@@ -158,7 +165,11 @@ class AppSnapshot {
     this.milestones = const [],
     this.news = const [],
     this.smokeFreeDays,
+    this.oldAirAt,
   });
+
+  /// The moment for which it was worked out.
+  final DateTime at;
   final AppPhase phase;
 
   final AqiScale aqiScale;
@@ -174,14 +185,17 @@ class AppSnapshot {
 
   Backdrop get backdrop => pickedBackdrop ?? autoBackdrop;
 
-  /// Whether the user wants the evening notification.
-  final bool eveningCheck;
+  /// The types of notification that the user does not want.
+  final Set<NoticeType> switchedOff;
 
-  /// Whether the user wants a notification for a milestone.
-  final bool milestoneNotices;
+  /// The types of notification that this user can get, if switched on.
+  List<NoticeType> get noticeTypes => [
+    for (final type in NoticeType.values)
+      if (type != NoticeType.eveningCheck || habits.smokes) type,
+  ];
 
-  /// Whether any type of notification that this user can get is switched on.
-  bool get wantsNotices => milestoneNotices || habits.smokes && eveningCheck;
+  /// Whether any of [noticeTypes] is switched on.
+  bool get wantsNotices => noticeTypes.any((t) => !switchedOff.contains(t));
 
   /// What the device should tell in the coming days, as far as it is known now.
   final List<Notice> notices;
@@ -210,5 +224,8 @@ class AppSnapshot {
   final BreathingWeek? breathing;
 
   final Place? place;
+
+  /// When the air was last fetched for [place], if newer data is overdue.
+  final DateTime? oldAirAt;
   final Habits habits;
 }

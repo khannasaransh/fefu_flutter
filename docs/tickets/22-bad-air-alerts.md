@@ -4,6 +4,8 @@
 
 **Changes to earlier decisions:** ADR-0015 planned a background task on the phone. A message from the server is more reliable, because phones often stop background tasks. Update that ADR. The owner dropped the words "Mask up", so do not use them.
 
+**Limit:** the phone remembers what it planned itself and counts it ([ADR-0039](../adr/0039-lung-and-step-notifications.md)). An alert from the server has to join that count, and needs its place in the order.
+
 **Blocked by:** [11: Milestones and notification switches](11-milestones-and-switches.md), [14: Connect Supabase](14-connect-supabase.md), [19: Create the Firebase project](19-create-firebase-project.md)
 
 **Status:** ready-for-agent

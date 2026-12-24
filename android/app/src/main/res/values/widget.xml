@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget. The text colours are onSurface and
+     onSurfaceVariant of the app's theme (lib/ui/theme.dart). -->
+<resources>
+    <string name="widget_name">Your lung</string>
+    <string name="widget_about">How your lung is doing, and what it has breathed today</string>
+    <!-- Until the app has said something. -->
+    <string name="widget_title">FeFu</string>
+    <string name="widget_text">How is your lung?</string>
+    <string name="widget_note">Open FeFu</string>
+    <color name="widget_ground">@color/launch_background</color>
+    <color name="widget_text">#171D1B</color>
+    <color name="widget_quiet">#3F4946</color>
+</resources>

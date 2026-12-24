@@ -10,13 +10,15 @@ import 'app.dart';
 import 'data/app_store.dart';
 import 'data/database.dart';
 import 'services/air_api.dart';
+import 'services/device_home_widget.dart';
 import 'services/device_places.dart';
 import 'services/device_reminders.dart';
+import 'services/home_widget.dart';
 import 'services/land_file.dart';
 import 'services/reminders.dart';
 import 'services/supabase_cloud.dart';
 
-// Set with --dart-define. See README.md.
+// From server.json, with --dart-define-from-file. See README.md.
 const _url = String.fromEnvironment('SUPABASE_URL');
 const _key = String.fromEnvironment('SUPABASE_KEY');
 
@@ -61,6 +63,9 @@ Future<void> main() async {
         reminders: DeviceReminders.supported
             ? DeviceReminders()
             : const NoReminders(),
+        homeWidget: DeviceHomeWidget.supported
+            ? DeviceHomeWidget()
+            : const NoHomeWidget(),
         cloud: supabase == null ? null : SupabaseCloud(supabase),
       ),
     ),
