@@ -9,6 +9,7 @@ import 'air_source.dart';
 import 'app_state.dart';
 import 'breathing.dart';
 import 'database.dart';
+import 'land.dart';
 import 'plan.dart';
 import 'record_cloud.dart';
 import 'steps.dart';
@@ -33,11 +34,20 @@ const _minHours = 16;
 /// The only way the screens read or change anything. Every change adds a
 /// record; [load] works everything out from the records (ADR-0010).
 class AppStore {
-  AppStore({required this._db, required this._clock, required this._air});
+  AppStore({
+    required this._db,
+    required this._clock,
+    required this._air,
+    this._loadLand,
+  });
 
   final AppDatabase _db;
   final DateTime Function() _clock;
   final AirSource _air;
+
+  /// Without a map, the automatic backdrop is the open sky.
+  final Future<LandMap?> Function()? _loadLand;
+  late final _land = _loadLand?.call();
 
   Future<void> _add(String kind, Map<String, dynamic> payload, {String? id}) {
     final now = _clock();
@@ -64,6 +74,9 @@ class AppStore {
     await _add('profile', {'age': age});
     await _add('habits', {'baseline': baseline});
     await _add('place', place.toJson());
+    // Only for new users: without this, the backdrop is the one that everybody
+    // had before there was a choice (ADR-0037).
+    await updatePrefs(autoBackdrop: true);
     await _add('born', {
       'name': lungName,
       'startAge': age,
@@ -170,11 +183,12 @@ class AppStore {
     bool? eveningCheck,
     CharacterLook? look,
     Backdrop? backdrop,
+    bool autoBackdrop = false,
   }) => _add('prefs', {
     if (aqiScale != null || autoAqiScale) 'aqiScale': aqiScale?.name,
     'eveningCheck': ?eveningCheck,
     'look': ?look?.name,
-    'backdrop': ?backdrop?.name,
+    if (backdrop != null || autoBackdrop) 'backdrop': backdrop?.name,
   });
 
   Future<void> setPlace(Place place) => _add('place', place.toJson());
@@ -472,7 +486,8 @@ class AppStore {
       aqiScaleIsAuto: recorded.pickedScale == null,
       eveningCheck: recorded.eveningCheck,
       look: recorded.look,
-      backdrop: recorded.backdrop,
+      autoBackdrop: backdropFor(place, now, await _land),
+      pickedBackdrop: recorded.pickedBackdrop,
       reminders: [
         if (habits.smokes && recorded.eveningCheck)
           for (var i = answered ? 1 : 0; i < 7; i++)
@@ -628,8 +643,12 @@ class _RecordState {
           recorded.look = p['look'] == 'mochi'
               ? CharacterLook.fefu
               : CharacterLook.values.asNameMap()[p['look']] ?? recorded.look;
-          recorded.backdrop =
-              Backdrop.values.asNameMap()[p['backdrop']] ?? recorded.backdrop;
+          if (p.containsKey('backdrop')) {
+            final name = p['backdrop'] as String?;
+            recorded.pickedBackdrop = name == null
+                ? null
+                : Backdrop.values.asNameMap()[name] ?? recorded.pickedBackdrop;
+          }
         case 'plan':
           final newGoal = p.containsKey('goal');
           final goal = p['goal'] as String?;
@@ -688,7 +707,9 @@ class _RecordState {
   AqiScale? pickedScale;
   var eveningCheck = true;
   var look = CharacterLook.fefu;
-  var backdrop = Backdrop.sky;
+
+  /// Null while the place decides.
+  Backdrop? pickedBackdrop = Backdrop.sky;
   var choices = const PlanChoices();
   var steps = StepLog();
   int? breathingSince;

@@ -9,12 +9,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (2026-12-24, not committed)
 
-- [ ] "Auto" is the first choice for backgrounds, and shows which one it picks now
-- [ ] New users start on Auto; people who already use the app keep the backdrop they have
-- [ ] Moving to another place changes the backdrop at the next location update
-- [ ] Known places give the expected backdrop, for example Mumbai, Leh, Delhi, Tromsø at night, and a village inland
-- [ ] It works offline and with a city picked by hand
-- [ ] The bundled map is small, its source and licence are noted, and home does not open noticeably slower
-- [ ] Tests cover the rule, including no location and the order when two backdrops fit
+- [x] "Auto" is the first choice for backgrounds, and shows which one it picks now
+- [x] New users start on Auto; people who already use the app keep the backdrop they have
+- [x] Moving to another place changes the backdrop at the next location update
+- [x] Known places give the expected backdrop, for example Mumbai, Leh, Delhi, Tromsø at night, and a village inland
+- [x] It works offline and with a city picked by hand
+- [x] The bundled map is small, its source and licence are noted, and home does not open noticeably slower
+- [x] Tests cover the rule, including no location and the order when two backdrops fit
+
+**Decided while building:** [ADR-0037](../adr/0037-automatic-backdrop.md)
+
+**Notes:**
+- When two backdrops fit, the order is aurora, coast, mountains, city. So Mumbai is coast, and Tromsø is coast by day.
+- “At night” goes by the sun over the place, not by the phone's clock or dark mode.
+- Not tried on a real phone.

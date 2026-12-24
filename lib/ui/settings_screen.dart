@@ -92,7 +92,8 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.palette_outlined),
                   title: const Text('Lung and background'),
                   subtitle: Text(
-                    '${lookWords(app.look).$1}, ${backdropName(app.backdrop)}',
+                    '${lookWords(app.look).$1}, '
+                    '${backdropChoice(app.pickedBackdrop, app.autoBackdrop)}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/looks', extra: openFrom(context)),

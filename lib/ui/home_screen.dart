@@ -71,7 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final lung = app?.lung;
     if (app == null || lung == null) return const Scaffold();
     Widget sky([ValueListenable<double>? lift]) =>
-        OpenSky(pm25: lung.today.pm25, backdrop: app.backdrop, lift: lift);
+        ChangingSky(pm25: lung.today.pm25, backdrop: app.backdrop, lift: lift);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,

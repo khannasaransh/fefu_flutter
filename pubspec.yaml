@@ -78,6 +78,8 @@ flutter:
   # Written by tool/build_lung.dart.
   assets:
     - assets/lung.bin
+    # Written by tool/build_land.dart.
+    - assets/land.bin
     # Written by tool/build_icons.dart.
     - assets/icon.png
 

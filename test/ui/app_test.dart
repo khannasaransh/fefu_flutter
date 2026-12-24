@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:airapp_flutter/app.dart';
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
+import 'package:airapp_flutter/data/land.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
 import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
@@ -23,6 +24,11 @@ void main() {
   late FakePlaces places;
   late FakeReminders reminders;
   late AppStore store;
+
+  // The map that comes with the app.
+  final land = LandMap(
+    ByteData.sublistView(File('assets/land.bin').readAsBytesSync()),
+  );
 
   // The test font is far wider than the one on phones, so layouts would be
   // checked against text nobody sees.
@@ -44,7 +50,12 @@ void main() {
     air = FakeAir();
     places = FakePlaces();
     reminders = FakeReminders();
-    store = AppStore(db: db, clock: () => now, air: air);
+    store = AppStore(
+      db: db,
+      clock: () => now,
+      air: air,
+      loadLand: () async => land,
+    );
   });
   tearDown(() => db.close());
 
@@ -2155,6 +2166,68 @@ void main() {
         (again.look, again.backdrop),
         (CharacterLook.sprout, Backdrop.coast),
       );
+    });
+
+    Backdrop shown(WidgetTester tester) =>
+        tester.widget<OpenSky>(find.byType(OpenSky)).backdrop;
+
+    testWidgets('starts with the backdrop on auto, and says which it is', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      expect(shown(tester), Backdrop.city);
+      await go(tester, 'Settings');
+      expect(find.text('FeFu, Auto: City'), findsOneWidget);
+      await tap(tester, 'Lung and background');
+      expect(find.text('Auto: City'), findsOneWidget);
+      final auto = tester.getCenter(
+        find.bySemanticsLabel('Auto background, now City'),
+      );
+      final sky = tester.getCenter(
+        find.bySemanticsLabel('Open sky background'),
+      );
+      expect(auto.dx, lessThan(sky.dx));
+      expect(auto.dy, sky.dy);
+    });
+
+    testWidgets('can go back to auto', (tester) async {
+      await live();
+      await store.updatePrefs(backdrop: Backdrop.meadow);
+      await open(tester);
+      expect(shown(tester), Backdrop.meadow);
+      await tester.tap(find.byTooltip('Change the look'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meadow'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Auto background, now City'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Use this look');
+      expect(shown(tester), Backdrop.city);
+      expect((await store.load()).pickedBackdrop, isNull);
+    });
+
+    testWidgets('changes its backdrop when the phone is somewhere else', (
+      tester,
+    ) async {
+      await live();
+      places.here = const Place(lat: 34.2, lon: 77.6, label: 'Your area');
+      await open(tester);
+      expect(shown(tester), Backdrop.mountains);
+    });
+
+    testWidgets('changes its backdrop as it gets dark in the far north', (
+      tester,
+    ) async {
+      const tromso = Place(lat: 69.6, lon: 19, label: 'Tromsø');
+      now = DateTime.utc(2026, 3, 1, 12).toLocal();
+      await live();
+      await store.setPlace(tromso.asManual());
+      await open(tester);
+      expect(shown(tester), Backdrop.coast);
+      now = DateTime.utc(2026, 3, 1, 20).toLocal();
+      await tester.pump(const Duration(minutes: 10)); // Until it looks again.
+      await tester.pumpAndSettle();
+      expect(shown(tester), Backdrop.aurora);
     });
 
     testWidgets('does not change when the screen is closed', (tester) async {

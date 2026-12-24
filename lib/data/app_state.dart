@@ -149,7 +149,8 @@ class AppSnapshot {
     this.aqiScaleIsAuto = true,
     this.eveningCheck = true,
     this.look = CharacterLook.fefu,
-    this.backdrop = Backdrop.sky,
+    this.autoBackdrop = Backdrop.sky,
+    this.pickedBackdrop,
     this.reminders = const [],
   });
   final AppPhase phase;
@@ -158,7 +159,14 @@ class AppSnapshot {
   final bool aqiScaleIsAuto;
 
   final CharacterLook look;
-  final Backdrop backdrop;
+
+  /// The one that suits the place now, also while another is picked.
+  final Backdrop autoBackdrop;
+
+  /// Null while the place decides.
+  final Backdrop? pickedBackdrop;
+
+  Backdrop get backdrop => pickedBackdrop ?? autoBackdrop;
 
   /// Whether the user wants the evening notification.
   final bool eveningCheck;

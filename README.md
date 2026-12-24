@@ -43,5 +43,7 @@ The 3D lung is generated. After changing its shape in `tool/build_lung.dart`, ru
 dart run tool/build_lung.dart
 ```
 
+The map behind the automatic backdrop is generated from public data. `tool/build_land.dart` says what to download and how to run it.
+
 After changing a table in `lib/data/database.dart`: `dart run build_runner build`.
 After upgrading drift or sqlite3, rebuild `web/drift_worker.js` (see `web/drift_worker.dart`) and replace `web/sqlite3.wasm` with the one from the matching [sqlite3.dart release](https://github.com/simolus3/sqlite3.dart/releases). The wrong version stops the web app from loading.

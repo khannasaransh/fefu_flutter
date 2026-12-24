@@ -114,6 +114,34 @@ class _OpenSkyState extends State<OpenSky> with SingleTickerProviderStateMixin {
   }
 }
 
+/// An [OpenSky] that fades over when its backdrop changes.
+class ChangingSky extends StatelessWidget {
+  const ChangingSky({
+    super.key,
+    required this.pm25,
+    required this.backdrop,
+    this.lift,
+  });
+  final double pm25;
+  final Backdrop backdrop;
+  final ValueListenable<double>? lift;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 500),
+    layoutBuilder: (now, before) =>
+        Stack(fit: StackFit.expand, children: [...before, ?now]),
+    child: OpenSky(
+      key: ValueKey(backdrop),
+      pm25: pm25,
+      backdrop: backdrop,
+      lift: lift,
+    ),
+  );
+}
+
 class _Specks extends CustomPainter {
   _Specks(this.flow, this.count, this.color) : super(repaint: flow);
   final Animation<double> flow;

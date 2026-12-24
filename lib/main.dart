@@ -12,6 +12,7 @@ import 'data/database.dart';
 import 'services/air_api.dart';
 import 'services/device_places.dart';
 import 'services/device_reminders.dart';
+import 'services/land_file.dart';
 import 'services/reminders.dart';
 import 'services/supabase_cloud.dart';
 
@@ -54,6 +55,7 @@ Future<void> main() async {
           ),
           clock: DateTime.now,
           air: air,
+          loadLand: loadLand,
         ),
         places: DevicePlaces(air),
         reminders: DeviceReminders.supported

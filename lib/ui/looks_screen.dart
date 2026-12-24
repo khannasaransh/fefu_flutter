@@ -28,6 +28,10 @@ String backdropName(Backdrop b) => switch (b) {
   Backdrop.aurora => 'Aurora',
 };
 
+/// What is chosen, with null for the one that suits the place, which is [auto].
+String backdropChoice(Backdrop? picked, Backdrop auto) =>
+    picked == null ? 'Auto: ${backdropName(auto)}' : backdropName(picked);
+
 /// Picks how the lung looks and what it stands in. Shown with the lung's real
 /// health and today's real air (ADR-0031).
 class LooksScreen extends ConsumerStatefulWidget {
@@ -38,7 +42,9 @@ class LooksScreen extends ConsumerStatefulWidget {
 
 class _LooksScreenState extends ConsumerState<LooksScreen> {
   late var _look = ref.read(appProvider).value?.look ?? CharacterLook.fefu;
-  late var _backdrop = ref.read(appProvider).value?.backdrop ?? Backdrop.sky;
+
+  /// Null for auto.
+  late var _backdrop = ref.read(appProvider).value?.pickedBackdrop;
   late final _pages = PageController(
     viewportFraction: 0.64,
     initialPage: _look.index,
@@ -60,10 +66,16 @@ class _LooksScreenState extends ConsumerState<LooksScreen> {
 
   Future<void> _save() async {
     final app = ref.read(appProvider).value;
-    if (app?.look != _look || app?.backdrop != _backdrop) {
+    if (app?.look != _look || app?.pickedBackdrop != _backdrop) {
       await ref
           .read(appProvider.notifier)
-          .run((s) => s.updatePrefs(look: _look, backdrop: _backdrop));
+          .run(
+            (s) => s.updatePrefs(
+              look: _look,
+              backdrop: _backdrop,
+              autoBackdrop: _backdrop == null,
+            ),
+          );
     }
     if (mounted) _close();
   }
@@ -73,21 +85,15 @@ class _LooksScreenState extends ConsumerState<LooksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lung = ref.watch(appProvider).value?.lung;
-    if (lung == null) return const Scaffold();
+    final app = ref.watch(appProvider).value, lung = app?.lung;
+    if (app == null || lung == null) return const Scaffold();
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
         children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 500),
-            layoutBuilder: (now, before) =>
-                Stack(fit: StackFit.expand, children: [...before, ?now]),
-            child: OpenSky(
-              key: ValueKey(_backdrop),
-              pm25: lung.today.pm25,
-              backdrop: _backdrop,
-            ),
+          ChangingSky(
+            pm25: lung.today.pm25,
+            backdrop: _backdrop ?? app.autoBackdrop,
           ),
           SafeArea(
             child: LayoutBuilder(
@@ -110,6 +116,7 @@ class _LooksScreenState extends ConsumerState<LooksScreen> {
                 final name = _Name(look: _look, onTurn: _turnTo);
                 final backdrops = _Backdrops(
                   chosen: _backdrop,
+                  auto: app.autoBackdrop,
                   pm25: lung.today.pm25,
                   onChoose: (b) => setState(() => _backdrop = b),
                 );
@@ -285,12 +292,18 @@ class _Carousel extends StatelessWidget {
 class _Backdrops extends StatelessWidget {
   const _Backdrops({
     required this.chosen,
+    required this.auto,
     required this.pm25,
     required this.onChoose,
   });
-  final Backdrop chosen;
+
+  /// Null for auto.
+  final Backdrop? chosen;
+
+  /// The one that auto stands for now.
+  final Backdrop auto;
   final double pm25;
-  final ValueChanged<Backdrop> onChoose;
+  final ValueChanged<Backdrop?> onChoose;
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +311,7 @@ class _Backdrops extends StatelessWidget {
     return Column(
       children: [
         RollingText(
-          backdropName(chosen),
+          backdropChoice(chosen, auto),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -307,7 +320,8 @@ class _Backdrops extends StatelessWidget {
         LayoutBuilder(
           builder: (context, box) {
             const gap = 8.0;
-            final count = Backdrop.values.length;
+            const choices = [null, ...Backdrop.values];
+            final count = choices.length;
             // All of them side by side: nothing is hidden past an edge.
             final wide = min(
               64.0,
@@ -317,15 +331,17 @@ class _Backdrops extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: gap,
               children: [
-                for (final b in Backdrop.values)
+                for (final b in choices)
                   Semantics(
                     button: true,
                     selected: b == chosen,
-                    label: '${backdropName(b)} background',
+                    label: b == null
+                        ? 'Auto background, now ${backdropName(auto)}'
+                        : '${backdropName(b)} background',
                     excludeSemantics: true,
                     onTap: () => onChoose(b),
                     child: Tooltip(
-                      message: backdropName(b),
+                      message: b == null ? 'Auto' : backdropName(b),
                       child: Springy(
                         child: InkWell(
                           onTap: () => onChoose(b),
@@ -349,11 +365,23 @@ class _Backdrops extends StatelessWidget {
                               borderRadius: BorderRadius.circular(
                                 b == chosen ? 11 : 15,
                               ),
-                              child: OpenSky(
-                                // In very dirty air they would all look the same.
-                                pm25: min(pm25, 25),
-                                backdrop: b,
-                                still: true,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  OpenSky(
+                                    // In very dirty air they would all look
+                                    // the same.
+                                    pm25: min(pm25, 25),
+                                    backdrop: b ?? auto,
+                                    still: true,
+                                  ),
+                                  if (b == null)
+                                    Icon(
+                                      Icons.near_me,
+                                      size: 20,
+                                      color: scheme.onSurface,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
