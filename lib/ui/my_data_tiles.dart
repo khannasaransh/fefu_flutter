@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
 import 'my_data.dart';
+import 'theme.dart';
 import 'words.dart';
 
 /// Saves a copy of everything the app holds about the user (ADR-0042).
@@ -21,6 +22,7 @@ class ExportMyData extends ConsumerWidget {
         final file = myDataFile(
           await services.store.records(),
           account: services.cloud?.accountId,
+          google: services.cloud?.google,
           now: ref.read(appProvider).requireValue.at,
         );
         if (await services.files.save(file.name, file.bytes)) {
@@ -77,48 +79,65 @@ class _WhatIsLost extends ConsumerWidget {
   final String lungName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AlertDialog(
-    title: const Text('Delete my data?'),
-    scrollable: true,
-    content: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        const Text(
-          'This deletes all $appName knows about you, on this device and on '
-          'the server:',
-        ),
-        for (final lost in [
-          '$lungName and its whole life, and every lung before it',
-          'Every cigarette and N95 you logged',
-          'Your plan, weekly steps, breathing sessions and milestones',
-          'Your age, habits, places and settings',
-          if (ref.watch(servicesProvider).reminders.available)
-            'Planned notifications',
-        ])
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const ExcludeSemantics(child: Text('•  ')),
-              Expanded(child: Text(lost)),
-            ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(accountProvider).value;
+    return AlertDialog(
+      title: const Text('Delete my data?'),
+      scrollable: true,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          const Text(
+            'This deletes all $appName knows about you, on this device and on '
+            'the server:',
           ),
-        const Text(
-          'It cannot be undone. If you want a copy, export your data first.',
+          for (final lost in [
+            '$lungName and its whole life, and every lung before it',
+            'Every cigarette and N95 you logged',
+            'Your plan, weekly steps, breathing sessions and milestones',
+            'Your age, habits, places and settings',
+            if (account?.google != null)
+              'The link to your Google account, with your name, email address and '
+                  'picture',
+            if (ref.watch(servicesProvider).reminders.available)
+              'Planned notifications',
+          ])
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ExcludeSemantics(child: Text('•  ')),
+                Expanded(child: Text(lost)),
+              ],
+            ),
+          if (account?.google != null)
+            const Text(
+              'Your Google account itself stays. $appName may still be listed '
+              'there under connected apps, where you can remove it. Another phone '
+              'with this lung keeps its copy until you delete it there too.',
+            ),
+          if (account?.signedOut ?? false)
+            const Text(
+              'You are signed out of Google, so the backup in that account '
+              'stays. To delete it too, sign in again first.',
+            ),
+          const Text(
+            'It cannot be undone. If you want a copy, export your data first.',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Continue'),
         ),
       ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context, true),
-        child: const Text('Continue'),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _LastQuestion extends ConsumerStatefulWidget {
@@ -155,7 +174,6 @@ class _LastQuestionState extends ConsumerState<_LastQuestion> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
@@ -184,10 +202,7 @@ class _LastQuestionState extends ConsumerState<_LastQuestion> {
                   child: Text(_failed ? 'Not now' : 'Keep everything'),
                 ),
                 FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.error,
-                    foregroundColor: colors.onError,
-                  ),
+                  style: deleteButton(context),
                   onPressed: _delete,
                   child: Text(_failed ? 'Try again' : 'Delete everything'),
                 ),

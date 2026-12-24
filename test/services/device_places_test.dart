@@ -21,7 +21,7 @@ void main() {
   group('with location off', () {
     setUp(() => phone.locationOn = false);
 
-    test('looking in the background asks nothing', () async {
+    test('looking by itself asks nothing', () async {
       expect(await places.current(ask: false), isNull);
       expect(phone.questions, 0);
     });
@@ -49,13 +49,10 @@ void main() {
   group('with Google’s location service off', () {
     setUp(() => phone.googleOn = false);
 
-    test(
-      'looking in the background asks nothing, and still finds it',
-      () async {
-        expect(await places.current(ask: false), isNotNull);
-        expect(phone.questions, 0);
-      },
-    );
+    test('looking by itself asks nothing, and still finds it', () async {
+      expect(await places.current(ask: false), isNotNull);
+      expect(phone.questions, 0);
+    });
 
     test('the phone’s own way needs no question', () async {
       expect(await places.current(ask: true), isNotNull);
@@ -63,7 +60,7 @@ void main() {
     });
   });
 
-  test('in the background, an old Android gives its last position', () async {
+  test('by itself, it gets the last position from an old Android', () async {
     phone.ownWayWorks = false;
     expect(await places.current(ask: false), isNotNull);
     expect(phone.questions, 0);

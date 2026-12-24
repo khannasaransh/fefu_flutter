@@ -6,6 +6,8 @@
 
 **Limit:** the phone remembers what it planned itself and counts it ([ADR-0039](../adr/0039-lung-and-step-notifications.md)). An alert from the server has to join that count, and needs its place in the order.
 
+**The place can be old:** the app learns of a trip only when it is opened ([ADR-0043](../adr/0043-no-background-location.md)). So the alert should name the place it is about.
+
 **Blocked by:** [11: Milestones and notification switches](11-milestones-and-switches.md), [14: Connect Supabase](14-connect-supabase.md), [19: Create the Firebase project](19-create-firebase-project.md)
 
 **Status:** ready-for-agent

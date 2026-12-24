@@ -12,8 +12,11 @@ void main() {
   final url = settings['SUPABASE_URL'] as String;
   final key = settings['SUPABASE_KEY'] as String;
 
-  test('server.json holds only the address and the key', () {
-    expect(settings.keys, unorderedEquals(['SUPABASE_URL', 'SUPABASE_KEY']));
+  test('server.json holds only what the app may know', () {
+    expect(
+      settings.keys,
+      unorderedEquals(['SUPABASE_URL', 'SUPABASE_KEY', 'GOOGLE_CLIENT_ID']),
+    );
   });
 
   test('the key is the publishable one, or not filled in yet', () {
@@ -23,6 +26,13 @@ void main() {
       reason:
           'Use the key that starts with sb_publishable_. If this was a secret '
           'key, replace it in the Supabase dashboard now.',
+    );
+  });
+
+  test('the Google id is a client id, and not its secret', () {
+    expect(
+      settings['GOOGLE_CLIENT_ID'],
+      matches(r'^([0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com)?$'),
     );
   });
 

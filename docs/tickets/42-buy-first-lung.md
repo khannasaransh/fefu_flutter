@@ -20,7 +20,7 @@
 - [ ] The server checks each purchase with the store before the lung is unlocked, and confirms it in time, so that Google does not refund it after 3 days
 - [ ] A cancelled, failed or slow payment gives a clear message and never charges twice. A payment that arrives after the app was closed still unlocks the lung
 - [ ] A bought lung works offline
-- [ ] After a reinstall, "Restore purchase" brings back the right to a lung without paying again. The app says that the old records only come back with phone sign-in ([17](17-phone-sign-in.md))
+- [ ] After a reinstall, "Restore purchase" brings back the right to a lung without paying again. The app says that the old records only come back with Google sign-in ([17](17-phone-sign-in.md))
 - [ ] The server remembers which purchase belongs to a dead lung, so a reinstall does not bring a free one
 - [ ] A refunded purchase pauses the lung and says why
 - [ ] "Delete my data" says that the purchase stays with the store, and what little the server keeps about it

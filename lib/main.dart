@@ -11,9 +11,11 @@ import 'data/app_store.dart';
 import 'data/database.dart';
 import 'services/air_api.dart';
 import 'services/device_file_saver.dart';
+import 'services/device_google_accounts.dart';
 import 'services/device_home_widget.dart';
 import 'services/device_places.dart';
 import 'services/device_reminders.dart';
+import 'services/google_accounts.dart';
 import 'services/home_widget.dart';
 import 'services/land_file.dart';
 import 'services/reminders.dart';
@@ -22,6 +24,9 @@ import 'services/supabase_cloud.dart';
 // From server.json, with --dart-define-from-file. See README.md.
 const _url = String.fromEnvironment('SUPABASE_URL');
 const _key = String.fromEnvironment('SUPABASE_KEY');
+
+/// Empty until the owner has set up Google sign-in, which is not offered then.
+const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,11 +73,27 @@ Future<void> main() async {
             ? DeviceHomeWidget()
             : const NoHomeWidget(),
         files: const DeviceFileSaver(),
-        cloud: supabase == null ? null : SupabaseCloud(supabase),
+        googleAccounts:
+            DeviceGoogleAccounts.supported && _googleClientId.isNotEmpty
+            ? const DeviceGoogleAccounts(_googleClientId)
+            : const NoGoogleAccounts(),
+        cloud: supabase == null
+            ? null
+            : SupabaseCloud(supabase, beside: _besideClient),
       ),
     ),
   );
 }
+
+/// Keeps its session in memory only.
+SupabaseClient _besideClient() => SupabaseClient(
+  _url,
+  _key,
+  authOptions: const AuthClientOptions(
+    authFlowType: AuthFlowType.implicit,
+    autoRefreshToken: false,
+  ),
+);
 
 class _NotConfigured extends StatelessWidget {
   const _NotConfigured();

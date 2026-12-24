@@ -11,6 +11,7 @@ import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:airapp_flutter/ui/open_sky.dart';
 import 'package:airapp_flutter/ui/plan_screen.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ void main() {
   late FakeHomeWidget homeWidget;
   late FakeFileSaver files;
   late FakeCloud cloud;
+  late FakeGoogle google;
   late AppStore store;
 
   // The map that comes with the app.
@@ -58,6 +60,7 @@ void main() {
     homeWidget = FakeHomeWidget();
     files = FakeFileSaver();
     cloud = FakeCloud();
+    google = FakeGoogle();
     store = AppStore(
       db: db,
       clock: () => now,
@@ -83,6 +86,7 @@ void main() {
           reminders: reminders,
           homeWidget: homeWidget,
           files: files,
+          googleAccounts: google,
           cloud: cloud,
         ),
       ),
@@ -1517,6 +1521,44 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the position is looked up only while the app is open', (
+    tester,
+  ) async {
+    await live();
+    await open(tester);
+    // It looks again every ten minutes.
+    await tester.pump(const Duration(minutes: 11));
+    final before = places.lookups;
+    expect(before, greaterThan(1));
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(hours: 3));
+    expect(places.lookups, before);
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(places.lookups, before + 1);
+  });
+
+  testWidgets('choosing a place says when the position is looked up', (
+    tester,
+  ) async {
+    await live();
+    await open(tester);
+    await tap(tester, 'Delhi');
+    expect(find.textContaining('only while it is open'), findsOneWidget);
+  });
+
   group('the country of the area being followed', () {
     Place area(String? country, {double lat = 28.7}) =>
         Place(lat: lat, lon: 77.2, label: 'Your area', country: country);
@@ -2889,5 +2931,206 @@ void main() {
     await wait();
     expect(find.byTooltip('Change the look').hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('signing in with Google', () {
+    Future<void> live([String name = 'Puff']) => store.completeOnboarding(
+      lungName: name,
+      age: 30,
+      baseline: 5,
+      place: delhi,
+    );
+
+    /// Another phone, whose lung is kept with Ann's Google account.
+    Future<AppStore> anns({String name = 'Old'}) async {
+      final old = AppDatabase(NativeDatabase.memory());
+      addTearDown(old.close);
+      final phone = AppStore(db: old, clock: () => now, air: air);
+      await phone.completeOnboarding(
+        lungName: name,
+        age: 40,
+        baseline: 9,
+        place: goa,
+      );
+      await phone.signIn(
+        FakeCloud(cloud.server),
+        proofOf('ann'),
+        choose: (_, _) async => null,
+      );
+      return phone;
+    }
+
+    setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+
+    testWidgets('is offered in Settings, with the reason', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.textContaining('survives a new phone'), findsOneWidget);
+      expect(find.textContaining('email address and picture'), findsOneWidget);
+      expect(google.asked, 0);
+
+      await tap(tester, 'Sign in with Google');
+      expect(
+        find.textContaining('Signed in. Your lung is kept'),
+        findsOneWidget,
+      );
+      expect(find.text('Signed in with Google'), findsOneWidget);
+      expect(find.textContaining('ann@example.com'), findsOneWidget);
+      expect((await store.load()).lung!.name, 'Puff');
+    });
+
+    testWidgets('is not offered where it cannot work', (tester) async {
+      google.available = false;
+      await open(tester);
+      expect(find.text('Sign in with Google'), findsNothing);
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.text('Sign in with Google'), findsNothing);
+    });
+
+    testWidgets('changes nothing when cancelled, and says why it failed', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      google.picks = null;
+      await tap(tester, 'Sign in with Google');
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Sign in with Google'), findsOneWidget);
+
+      google.broken = true;
+      await tap(tester, 'Sign in with Google');
+      expect(find.textContaining('Google could not'), findsOneWidget);
+
+      google
+        ..broken = false
+        ..picks = 'ann';
+      cloud.offline = true;
+      await tap(tester, 'Sign in with Google');
+      expect(find.textContaining('No lung was lost'), findsOneWidget);
+      cloud.offline = false;
+      await tap(tester, 'Sign in with Google');
+      expect(find.text('Signed in with Google'), findsOneWidget);
+    });
+
+    testWidgets('brings a lung back from the first screen', (tester) async {
+      await anns();
+      places.here = delhi;
+      await open(tester);
+      await tap(tester, 'Sign in with Google');
+      expect(find.text('Look after a digital lung'), findsNothing);
+      expect(find.textContaining('Welcome back'), findsOneWidget);
+      final app = await store.load();
+      expect(app.lung!.name, 'Old');
+      expect(app.place!.label, 'Delhi', reason: 'it follows this phone now');
+      expect(reminders.asked, 1);
+    });
+
+    testWidgets('keeps the first questions waiting meanwhile', (tester) async {
+      await anns();
+      await open(tester);
+      final answer = Completer<void>();
+      cloud.slow = answer.future;
+      await tap(tester, 'Sign in with Google');
+      await tap(tester, 'I understand');
+      expect(find.text('How old are you?'), findsNothing);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect((await store.load()).lung!.name, 'Old');
+    });
+
+    testWidgets('goes on to a new lung when there is none', (tester) async {
+      await open(tester);
+      await tap(tester, 'Sign in with Google');
+      expect(find.textContaining('has no lung yet'), findsOneWidget);
+      expect(find.textContaining('as ann@example.com'), findsOneWidget);
+      expect(find.text('I understand'), findsOneWidget);
+    });
+
+    testWidgets('asks which of two lungs to keep', (tester) async {
+      await anns();
+      now = DateTime(2026, 3, 9, 9);
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      final before = await store.records();
+
+      await tap(tester, 'Sign in with Google');
+      expect(find.text('Which lung do you want to keep?'), findsOneWidget);
+      expect(
+        find.textContaining('Goa. Started at age 40 on 1 Mar 2026'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Delhi. Started at age 30 on 9 Mar 2026'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Cancel');
+      expect(await store.records(), before);
+
+      await tap(tester, 'Sign in with Google');
+      await tap(tester, 'Old');
+      expect(find.textContaining('Puff on this phone'), findsOneWidget);
+      await tap(tester, 'Back');
+      await tap(tester, 'Puff');
+      expect(find.textContaining('Old in your Google account'), findsOneWidget);
+      await tap(tester, 'Delete it');
+      expect(find.text('Signed in with Google'), findsOneWidget);
+      expect((await store.load()).lung!.name, 'Puff');
+      expect(cloud.server.accounts, hasLength(1));
+    });
+
+    testWidgets('is asked for again after being signed out', (tester) async {
+      await live();
+      await store.signIn(cloud, proofOf('ann'), choose: (_, _) async => null);
+      cloud.accountId = null;
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.textContaining('nothing new is backed up'), findsOneWidget);
+      await tap(tester, 'Delete my data');
+      expect(find.textContaining('sign in again first'), findsOneWidget);
+      await tap(tester, 'Cancel');
+      await tap(tester, 'Sign in again');
+      expect(find.text('Signed in with Google'), findsOneWidget);
+    });
+
+    testWidgets('is undone by deleting everything', (tester) async {
+      await live();
+      await store.signIn(cloud, proofOf('ann'), choose: (_, _) async => null);
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Delete my data');
+      expect(find.textContaining('your name, email address'), findsOneWidget);
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      expect(cloud.server.googles, isEmpty);
+      expect(cloud.server.accounts, isEmpty);
+      expect(google.forgotten, 1);
+    });
+
+    testWidgets('leaves the location to the phone in use', (tester) async {
+      await live();
+      await store.signIn(cloud, proofOf('ann'), choose: (_, _) async => null);
+      final next = AppDatabase(NativeDatabase.memory());
+      addTearDown(next.close);
+      await AppStore(db: next, clock: () => now, air: air).signIn(
+        FakeCloud(cloud.server),
+        proofOf('ann'),
+        choose: (_, _) async => null,
+      );
+      places.here = goa;
+      await open(tester);
+      expect(places.lookups, 0);
+      expect((await store.load()).place!.label, 'Delhi');
+      await go(tester, 'Settings');
+      expect(find.textContaining('where your other phone is'), findsOneWidget);
+      await tap(tester, 'Location');
+      await tap(tester, 'Follow my location');
+      expect((await store.load()).place!.label, 'Goa');
+      expect(find.textContaining('your other phone is'), findsNothing);
+    });
   });
 }

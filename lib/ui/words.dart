@@ -217,9 +217,9 @@ String longDate(int day) => '${shortDate(day)} ${dayStart(day).year}';
 
 /// Said wherever the app offers to use the device's position.
 const locationUse =
-    'Only your rough area is used, about 11 km across. Phones and Macs ask '
-    'Google or Apple which country it is in, for the right AQI scale and '
-    'quitline.';
+    'The app looks up only your rough area, about 11 km across, and only while '
+    'it is open. Phones and Macs ask Google or Apple which country it is in, for '
+    'the right AQI scale and quitline.';
 
 /// Who to call for help with stopping smoking, by two-letter country code.
 /// Checked against the health services' own pages on 2026-12-22.

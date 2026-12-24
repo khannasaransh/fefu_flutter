@@ -59,6 +59,19 @@ Future<void> main(List<String> args) async {
     second.status == 200 && jsonEncode(second.body) == jsonEncode(first.body),
     'It said: ${second.status} ${second.body}',
   );
+  // For a lung that comes back on another phone (ADR-0044).
+  final old = await ask('POST', 'functions/v1/air', ann.token, {
+    'action': 'hourly',
+    'cell': '28.7,77.2',
+    'fromDay': hour ~/ 24 - 200,
+    'toDay': hour ~/ 24 - 199,
+  });
+  report(
+    'Older air is asked of what the server saved',
+    old.status == 200,
+    'It said: ${old.status} ${old.body}. Send the newest function with: '
+        'npx supabase functions deploy air --use-api',
+  );
   // Never cached, so this always reaches the provider and the daily count.
   final search = await ask('POST', 'functions/v1/air', ann.token, {
     'action': 'search',

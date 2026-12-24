@@ -278,6 +278,7 @@ void main() {
             reminders: FakeReminders(),
             homeWidget: FakeHomeWidget(),
             files: FakeFileSaver(),
+            googleAccounts: FakeGoogle()..available = false,
           ),
         ),
       ),

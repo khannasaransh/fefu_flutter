@@ -21,7 +21,7 @@ The user wants to see the lung and today's dose without opening the app. The app
 - **Not on the lock screen,** where others could read it. Android 16 and later respect this.
 
 ## Consequences
-- While the app is closed, the dose stands still until midnight. New air needs background work: ticket [16](../tickets/16-background-location.md).
+- While the app is closed, the dose stands still until midnight. New air for the last known place would need background work, but no location in the background ([ADR-0043](0043-no-background-location.md)). No ticket plans it yet.
 - "Delete my data" has to clear the widget too (ticket [15](../tickets/15-export-and-delete-data.md)). The app without a lung already does that when it opens.
 - The iPhone widget needs its own layout in Swift, but can use the same words and picture.
 - With the largest text in the smallest size, the words take the place of the lung.

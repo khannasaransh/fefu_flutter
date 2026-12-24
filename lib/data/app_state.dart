@@ -166,6 +166,7 @@ class AppSnapshot {
     this.news = const [],
     this.smokeFreeDays,
     this.oldAirAt,
+    this.isPrimary = true,
   });
 
   /// The moment for which it was worked out.
@@ -224,6 +225,9 @@ class AppSnapshot {
   final BreathingWeek? breathing;
 
   final Place? place;
+
+  /// Whether [place] follows this phone, and not another one of the user's.
+  final bool isPrimary;
 
   /// When the air was last fetched for [place], if newer data is overdue.
   final DateTime? oldAirAt;

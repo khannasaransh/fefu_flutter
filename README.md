@@ -33,6 +33,25 @@ Without server settings, debug builds call Open-Meteo directly and nothing is ba
 
 After a change to the function or the settings, run the matching command of step 2 again. The database is different: `db push` sends each file in `supabase/migrations/` only once. After the first push, make every change in a **new** file there, also a change of the daily limits ([ADR-0041](docs/adr/0041-server-limits.md)).
 
+## Google sign-in
+
+Without these steps the app works, but does not offer to sign in ([ADR-0044](docs/adr/0044-google-sign-in.md)).
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), make a project for FeFu and fill in the consent screen: the name, your email address, and who may use it. While it is in testing, only the accounts you list there may be able to sign in.
+2. Create two OAuth clients in it:
+   - **Web application**. It needs no addresses. Its client ID goes into `server.json` as `GOOGLE_CLIENT_ID`. Its secret does not.
+   - **Android**, with the package name `com.app.fefu` and the SHA-1 of the key that signs the app. For test builds from this computer, this shows it:
+
+     ```
+     keytool -list -v -alias androiddebugkey -storepass android -keystore %USERPROFILE%\.android\debug.keystore
+     ```
+
+     Each signing key needs an Android client of its own: later also the release key, and the one Google Play signs with.
+3. In Supabase, under Authentication, Sign In / Providers, turn on **Google** and paste the web client ID under Client IDs. Leave the nonce check on.
+4. Turn on manual linking with `npx supabase config push`, and send the air function again with `npx supabase functions deploy air --use-api`.
+
+If the account chooser closes and nothing happens, the setup at Google is usually wrong: Android reports that like a cancelled sign-in.
+
 ## Test
 
 ```

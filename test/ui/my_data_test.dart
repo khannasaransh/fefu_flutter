@@ -226,4 +226,25 @@ void main() {
     );
     expect(lines.last.last, '{"thing":"new"}');
   });
+
+  test('it has all that came with the Google account', () {
+    final file = myDataFile(
+      const [],
+      account: 'abc',
+      google: const GoogleAccount(
+        email: 'ann@example.com',
+        name: 'Ann',
+        stored: {'full_name': 'Ann', 'picture': 'https://x/ann.jpg'},
+      ),
+      now: now,
+    );
+    final rows = parse(utf8.decode(file.bytes));
+    expect(rows.any((r) => r[2] == 'Account' && r[3] == 'abc'), isTrue);
+    final google = rows.singleWhere((r) => r[2] == 'Google account');
+    expect(google[3], 'Ann, ann@example.com');
+    expect(jsonDecode(google[7]), {
+      'full_name': 'Ann',
+      'picture': 'https://x/ann.jpg',
+    });
+  });
 }

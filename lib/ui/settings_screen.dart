@@ -10,6 +10,7 @@ import 'motion.dart';
 import 'my_data_tiles.dart';
 import 'number_dialog.dart';
 import 'place_sheet.dart';
+import 'sign_in.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -174,7 +175,12 @@ class SettingsScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.location_on_outlined),
                 title: const Text('Location'),
-                subtitle: Text(app.place?.label ?? 'Not set'),
+                subtitle: Text(switch (app.place) {
+                  null => 'Not set',
+                  final place when !place.manual && !app.isPrimary =>
+                    '${place.label}, where your other phone is',
+                  final place => place.label,
+                }),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => choosePlace(context),
               ),
@@ -214,6 +220,11 @@ class SettingsScreen extends ConsumerWidget {
             ],
             const SectionTitle('Your data'),
             _Group([
+              if (ref.watch(accountProvider).value case final account?)
+                SignInTile(
+                  account: account,
+                  lungName: app.lung?.name ?? 'your lung',
+                ),
               const ExportMyData(),
               DeleteMyData(lungName: app.lung?.name ?? 'Your lung'),
             ]),

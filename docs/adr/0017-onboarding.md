@@ -1,6 +1,6 @@
 # ADR-0017: Onboarding flow
 
-**Status:** Accepted · 2026-12-22 · Naming the lung was taken out on 2026-12-24
+**Status:** Accepted · 2026-12-22 · Naming the lung was taken out on 2026-12-24 · The first screen also offers to sign in: [ADR-0044](0044-google-sign-in.md)
 
 ## Decision
 1. A short intro and the "estimate, not medical advice" disclaimer.

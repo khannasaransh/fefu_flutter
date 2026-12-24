@@ -43,7 +43,7 @@ FOLLOW THE TREND
 Charts show the years your lung loses at this rate, your daily cigarette count from smoking and air, and your lung’s health.
 
 PRIVATE FROM THE START
-There is no sign-up. Only your rough area is used, about 11 km across, or pick a city by hand.
+There is no sign-up. FeFu looks up only your rough area, about 11 km across, and only while the app is open. Or pick a city by hand.
 
 Everything FeFu shows is an estimate. Some of the numbers come from published research, and some are our own judgement. It is not medical advice, it does not measure your own lungs, and it cannot diagnose or treat any condition. For your health or for help with quitting, talk to a doctor or pharmacist. For adults aged 18 and over.
 ```

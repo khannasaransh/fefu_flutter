@@ -25,7 +25,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Smoking baseline** | The user's typical cigarettes/day, entered at onboarding. Used for days with no logged data. ([ADR-0003](docs/adr/0003-smoking-input.md)) |
 | **Smoke log** | A record of each cigarette, made by holding the button on the home screen, plus an optional "I smoked N today" catch-up. |
 | **Exposure** | Hourly PM2.5 at the user's location, from location samples + an air-quality API. ([ADR-0004](docs/adr/0004-exposure-acquisition.md)) |
-| **Location sample** | A coarse (city-level) position, taken on app open and by best-effort background fetch. Manual city if location is denied. |
+| **Location sample** | A coarse (city-level) position, taken only while the app is open. Manual city if location is denied. ([ADR-0043](docs/adr/0043-no-background-location.md)) |
 | **Sim time / Lung age** | The lung's simulated clock. 1 real day = 10 sim days, using that real day's dose. Starts at the user's real age ([ADR-0020](docs/adr/0020-starting-age.md)). ([ADR-0005](docs/adr/0005-time-scale.md)) |
 | **Reversible damage** | Damage that heals when exposure is low. ([ADR-0007](docs/adr/0007-damage-model-and-lifespan.md)) |
 | **Permanent scarring** | Damage that never heals. It lowers the highest health the lung can recover to. |
@@ -38,7 +38,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Death / Memorial** | From reaching the lifespan or from a crisis: a memorial screen with stats, then a new lung. |
 | **Bought lung** | Planned: a lung paid for once, after 7 free days. The price goes up after a crisis (2, 4, 7, then always 15 packs of cigarettes), never after old age. ([ADR-0035](docs/adr/0035-paying-for-a-lung.md)) |
 | **Smoke-free check** | The evening "Smoke-free today?" prompt for smokers. If unanswered and nothing was logged, the day counts at the baseline. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md)) |
-| **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. Never changed or deleted, except all at once with “Delete my data”. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md), [ADR-0042](docs/adr/0042-export-and-delete.md)) |
+| **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. Never changed or deleted, except all at once with “Delete my data”, or when the user gives up a lung for another one while signing in. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md), [ADR-0042](docs/adr/0042-export-and-delete.md), [ADR-0044](docs/adr/0044-google-sign-in.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
 | **Weekly step** | One small thing to do on some days of one week, such as “9 or fewer cigarettes on 5 of 7 days” or an N95 on bad-air days. How it went decides the next one. ([ADR-0034](docs/adr/0034-weekly-steps.md)) |
 | **Final goal** | Where the user wants to get to in the end. For smokers: smoke-free, from a chosen day or one step at a time, or “no more than 3 a day” as a step on the way. For others: an N95 on every bad-air day, or a purifier. ([ADR-0036](docs/adr/0036-final-goal-and-milestone.md)) |
@@ -52,7 +52,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Usual day** | How the lung lives now: the mean of its last 7 finished days, with the current hours outside and purifier. Plan and the comparison look ahead with it. |
 | **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, in another city’s air, with an N95 or a purifier, or any of these together, beside the days as they were. It can also look 30 days ahead. No infections, and today is left out until it is over. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
 | **Home-screen widget** | A small view of the lung and today’s cigarettes on the phone’s own home screen, outside the app. Android only for now. It only shows: a touch opens the app. Elsewhere here, “home screen” means the app’s own Lung screen. ([ADR-0040](docs/adr/0040-home-screen-widget.md)) |
-| **Primary device** | The phone. Only it contributes location samples. |
+| **Primary phone** | The one phone whose location the lung follows: where the user signed in last, or tapped “Follow my location”. No other device adds location samples. ([ADR-0044](docs/adr/0044-google-sign-in.md)) |
 | **Grid cell** | A coarse map square. Air quality is fetched and cached per cell by a Supabase server function. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) |
 
 ## Platforms & data
@@ -62,7 +62,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - Every lung starts **fully healthy**. Onboarding does not ask about smoking history. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md))
 - Air quality comes only through a Supabase server function. Free Open-Meteo until the app makes money, then a commercial plan. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) Daily limits per user and for everyone protect it. ([ADR-0041](docs/adr/0041-server-limits.md))
 
-- **Auth:** no login screen during testing; a hidden anonymous Supabase session, called the **hidden account**. Phone-number sign-in comes later and links to that session. ([ADR-0012](docs/adr/0012-auth.md))
+- **Auth:** no login screen during testing; a hidden anonymous Supabase session, called the **hidden account**. On Android the user can link a **Google account** to it, so that the lung survives a new phone. ([ADR-0012](docs/adr/0012-auth.md), [ADR-0044](docs/adr/0044-google-sign-in.md))
 - **Your data:** Settings can export everything as one CSV file, and delete it from the phone and the server. ([ADR-0042](docs/adr/0042-export-and-delete.md))
 
 ## Experience

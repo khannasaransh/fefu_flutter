@@ -8,6 +8,6 @@
 - **Backend:** Supabase.
 
 ## Consequences
-- Background work (location samples, AQI fetches) only exists on mobile. Web and desktop catch up when opened.
+- Every platform catches up on places and air when the app is opened. There are no location samples in the background (ADR-0043).
 - Location support differs by platform. Linux has the weakest support, so the manual-city fallback (ADR-0004) is essential there.
 - Sync and multi-device: ADR-0010. Auth: ADR-0012.

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/services/file_saver.dart';
+import 'package:airapp_flutter/services/google_accounts.dart';
 import 'package:airapp_flutter/services/home_widget.dart';
 import 'package:airapp_flutter/services/places.dart';
 import 'package:airapp_flutter/services/reminders.dart';
@@ -41,50 +42,162 @@ class FakeAir implements AirSource {
   }
 }
 
-/// The backend, with one hidden account.
+/// The backend, which any number of phones can use.
+class FakeServer {
+  /// The records of each account, by its id.
+  final accounts = <String, Map<String, RecordRow>>{};
+
+  /// The account that each Google account opens.
+  final googles = <String, String>{};
+  var _made = 0;
+
+  /// What fails, by the name of the method.
+  final broken = <String>{};
+
+  String add() {
+    final id = 'account${++_made}';
+    accounts[id] = {};
+    return id;
+  }
+}
+
+/// The proof that Google gives for the account with this name.
+GoogleProof proofOf(String google) => (idToken: google, nonce: 'n');
+
+/// What one phone has of the backend.
 class FakeCloud implements RecordCloud {
-  final rows = <String, RecordRow>{};
+  FakeCloud([FakeServer? server]) : server = server ?? FakeServer();
+  final FakeServer server;
   bool offline = false;
 
-  /// Null before the first contact and after deleting.
+  /// Null before the first contact and after deleting. Set it to null to make
+  /// the phone lose its account.
   @override
   String? accountId;
+
+  Map<String, RecordRow> get rows => server.accounts[accountId] ?? {};
 
   /// Set to make every answer take until this completes.
   Future<void>? slow;
 
-  Future<void> _reach() async {
+  /// The other accounts that were opened and not closed yet.
+  var opened = 0;
+  FakeCloud? _opener;
+
+  Future<void> _reach(String what) async {
     await slow;
-    if (offline) throw Exception('offline');
+    if (offline || server.broken.contains(what)) throw Exception('no $what');
+  }
+
+  Map<String, RecordRow> _records(String account) {
+    if (account != accountId) throw Exception('not your account');
+    return server.accounts[account] ?? (throw Exception('it is gone'));
   }
 
   @override
-  Future<void> push(List<RecordRow> records) async {
-    await _reach();
-    accountId ??= 'account';
+  GoogleAccount? get google {
+    final name = server.googles.entries
+        .where((e) => e.value == accountId)
+        .firstOrNull
+        ?.key;
+    return name == null
+        ? null
+        : GoogleAccount(
+            email: '$name@example.com',
+            name: name,
+            stored: {'full_name': name, 'picture': 'https://x/$name.jpg'},
+          );
+  }
+
+  @override
+  Future<String> connect() async {
+    await _reach('connect');
+    return accountId ??= server.add();
+  }
+
+  @override
+  Future<void> push(String account, List<RecordRow> records) async {
+    await _reach('push');
+    final kept = _records(account);
     for (final r in records) {
-      rows.putIfAbsent(r.id, () => r);
+      kept.putIfAbsent(r.id, () => r);
     }
   }
 
   @override
-  Future<List<RecordRow>> pull() async {
-    await _reach();
-    accountId ??= 'account';
-    return rows.values.toList();
+  Future<List<RecordRow>> pull(String account) async {
+    await _reach('pull');
+    // By the time, then by the id, like the real one.
+    return _records(account).values.toList()..sort(
+      (a, b) => a.at == b.at ? a.id.compareTo(b.id) : a.at.compareTo(b.at),
+    );
   }
 
   @override
-  Future<void> deleteAccount() async {
-    await _reach();
-    accountId = null;
-    rows.clear();
+  Future<bool> linkGoogle(GoogleProof proof) async {
+    final id = await connect();
+    await _reach('linkGoogle');
+    if (server.googles.containsKey(proof.idToken)) return false;
+    server.googles[proof.idToken] = id;
+    return true;
   }
+
+  @override
+  Future<RecordCloud> open(GoogleProof proof) async {
+    await _reach('open');
+    opened++;
+    return FakeCloud(server)
+      .._opener = this
+      ..accountId = server.googles[proof.idToken] ??= server.add();
+  }
+
+  @override
+  Future<void> become(FakeCloud other) async {
+    await _reach('become');
+    accountId = other.accountId;
+  }
+
+  @override
+  Future<void> leave() async => accountId = null;
+
+  @override
+  Future<void> close() async => _opener!.opened--;
+
+  @override
+  Future<void> deleteAccount() async {
+    await _reach('deleteAccount');
+    server.accounts.remove(accountId);
+    server.googles.removeWhere((_, account) => account == accountId);
+    accountId = null;
+  }
+}
+
+class FakeGoogle implements GoogleAccounts {
+  @override
+  bool available = true;
+
+  /// The account the user picks; null when they cancel.
+  String? picks = 'ann';
+  bool broken = false;
+  int asked = 0, forgotten = 0;
+
+  @override
+  Future<GoogleProof?> ask() async {
+    asked++;
+    if (broken) throw Exception('no answer from Google');
+    return picks == null ? null : proofOf(picks!);
+  }
+
+  @override
+  Future<void> forget() async => forgotten++;
 }
 
 class FakePlaces implements PlaceFinder {
   /// What the device reports; null when permission is refused.
   Place? here = delhi;
+
+  /// How often the position was asked for.
+  var lookups = 0;
 
   /// Set to make finding the position take until this completes.
   Future<void>? slow;
@@ -98,6 +211,7 @@ class FakePlaces implements PlaceFinder {
 
   @override
   Future<Place?> current({required bool ask}) async {
+    lookups++;
     await slow;
     return here;
   }

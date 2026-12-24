@@ -8,8 +8,8 @@ A person who knows the law should read it before launch.
 
 **Status:** ready-for-agent
 
-- [ ] It covers smoking records, rough location, the hidden account, crash reports, analytics, alerts and purchases, including what the server keeps about a purchase after deleting
-- [ ] It names the services that receive data: Supabase, Firebase, the air data provider, and Google and Apple for payments
+- [ ] It covers smoking records, rough location (only while the app is open, [ADR-0043](../adr/0043-no-background-location.md)), the hidden account, what Google passes on when signing in (name, email address, picture address, [ADR-0044](../adr/0044-google-sign-in.md)), crash reports, analytics, alerts and purchases, including what the server keeps about a purchase after deleting
+- [ ] It names the services that receive data: Supabase, Firebase, the air data provider, Google for signing in, and Google and Apple for payments
 - [ ] It says how long Supabase keeps technical logs after deleting, and that an exported file stays with the user ([ADR-0042](../adr/0042-export-and-delete.md))
 - [ ] It explains how to export and delete data, and how to reach the owner
 - [ ] Every claim is checked against the app and the server

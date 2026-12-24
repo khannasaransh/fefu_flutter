@@ -19,6 +19,7 @@ import 'words.dart';
 ({String name, Uint8List bytes}) myDataFile(
   List<RecordRow> records, {
   required String? account,
+  GoogleAccount? google,
   required DateTime now,
 }) {
   final names = <String, String>{};
@@ -43,7 +44,28 @@ import 'words.dart';
       '',
       '',
     ],
-    if (account != null) ['', '', 'Hidden account', account, '', '', '', ''],
+    if (account != null)
+      [
+        '',
+        '',
+        google == null ? 'Hidden account' : 'Account',
+        account,
+        '',
+        '',
+        '',
+        '',
+      ],
+    if (google != null)
+      [
+        '',
+        '',
+        'Google account',
+        [?google.name, ?google.email].join(', '),
+        '',
+        '',
+        '',
+        jsonEncode(google.stored),
+      ],
   ];
   for (final r in records) {
     final at = DateTime.fromMillisecondsSinceEpoch(r.at);
@@ -114,6 +136,8 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
         '${place.label} (${place.lat}, ${place.lon})'
             '${place.manual ? ', picked by hand' : ''}',
       );
+    case 'phone':
+      return ('Primary phone', 'The lung follows the location of this one');
     case 'prefs':
       return ('Settings', _prefs(p));
     case 'born':

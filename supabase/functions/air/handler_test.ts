@@ -204,3 +204,20 @@ test("over the limit a complete cache still answers", async () => {
   assert.equal((await ask()).status, 200);
   assert.equal(calls.length, 1);
 });
+
+test("days that the provider no longer has come from what was saved", async () => {
+  const old = DAY - 200;
+  for (let h = old * 24; h < (old + 1) * 24; h++) hours.set(`28.7,77.2|${h}`, 70);
+  const res = await ask({ cell: "28.7,77.2", fromDay: old - 1, toDay: old + 1 });
+  assert.equal(res.status, 200);
+  const saved = (await res.json()).hours;
+  assert.equal(Object.keys(saved).length, 24);
+  assert.equal(saved[old * 24], 70);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(spent, []);
+});
+
+test("asking for too many old days at once is refused", async () => {
+  const body = { cell: "28.7,77.2", fromDay: DAY - 400, toDay: DAY - 200 };
+  assert.equal((await ask(body)).status, 400);
+});

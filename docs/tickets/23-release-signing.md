@@ -12,4 +12,5 @@
 - [ ] The key and its passwords are not in the repository
 - [ ] Without the key, a release build stops with a clear message instead of using the debug key
 - [ ] Development builds work without the key
+- [ ] The SHA-1 of the owner's key, and of the key Google Play signs with, have an Android client in Google Cloud, or signing in stops working ([ADR-0044](../adr/0044-google-sign-in.md))
 - [ ] The README explains the steps, including where to keep the backup

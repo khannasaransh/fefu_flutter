@@ -103,3 +103,12 @@ class PageBody extends StatelessWidget {
     ),
   );
 }
+
+/// For a button that deletes something for good.
+ButtonStyle deleteButton(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return FilledButton.styleFrom(
+    backgroundColor: colors.error,
+    foregroundColor: colors.onError,
+  );
+}

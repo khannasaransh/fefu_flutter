@@ -7,6 +7,7 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'city_picker.dart';
 import 'lung_character.dart';
+import 'sign_in.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -30,6 +31,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _doesNotSmoke() {
     _smokes = false;
     _go(_Step.place);
+  }
+
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    await signInWithGoogle(context, ref);
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _locate() async {
@@ -128,9 +135,38 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: () => _go(_Step.age),
+              // A lung may be on its way back.
+              onPressed: _busy ? null : () => _go(_Step.age),
               child: const Text('I understand'),
             ),
+            if (ref.watch(accountProvider).value case (
+              :final google,
+              signedOut: _,
+            ))
+              ...google == null
+                  ? [
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Had a lung before? If you signed in with Google then, '
+                        'it can come back.',
+                        textAlign: TextAlign.center,
+                      ),
+                      TextButton(
+                        onPressed: _busy ? null : _signIn,
+                        child: Text(
+                          _busy ? 'Signing in…' : 'Sign in with Google',
+                        ),
+                      ),
+                    ]
+                  : [
+                      const SizedBox(height: 24),
+                      Text(
+                        'Signed in with Google'
+                        '${google.email == null ? '' : ' as ${google.email}'}. '
+                        'Your new lung will be kept there.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
           ],
           _Step.age => _question(
             title: 'How old are you?',

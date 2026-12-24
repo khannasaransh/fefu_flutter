@@ -1,6 +1,6 @@
 # ADR-0042: Export and delete my data
 
-**Status:** Proposed · 2026-12-24 · Makes one exception to ADR-0010 · Ticket [15](../tickets/15-export-and-delete-data.md)
+**Status:** Proposed · 2026-12-24 · Makes one exception to ADR-0010 · With a Google account: [ADR-0044](0044-google-sign-in.md) · Ticket [15](../tickets/15-export-and-delete-data.md)
 
 ## Context
 App stores and privacy laws expect that users can get a copy of their data and delete it. Records are append-only, and users have no right to delete them on the server (ADR-0010).
@@ -16,7 +16,7 @@ App stores and privacy laws expect that users can get a copy of their data and d
 - Not in it: downloaded air data, which is not about the user, and the lung's state, which is worked out from the records.
 
 **Delete**
-- The one exception to append-only. It is all or nothing: single records still stay.
+- An exception to append-only. (The other one is giving up a lung when signing in, [ADR-0044](0044-google-sign-in.md).) It is all or nothing: single records still stay.
 - It says what will be lost, and asks once more.
 - **The server first, then the phone.** If the server cannot be asked, nothing is deleted, and the user can try again.
 - On the server, `delete_my_account()` deletes the account of whoever asks. It takes no user id, so it can never be somebody else's. Every table that names a user has to do it with `on delete cascade`, and then goes with it.
@@ -26,7 +26,7 @@ App stores and privacy laws expect that users can get a copy of their data and d
 
 ## Consequences
 - After deleting, choosing a place makes a new, empty hidden account, like on a first start.
-- If the server deletes the account but its answer gets lost, the app says that it could not finish. Trying again finishes it. Without that, the records on the phone stay, and the note in ticket [17](../tickets/17-phone-sign-in.md) applies.
+- If the server deletes the account but its answer gets lost, the app says that it could not finish. Trying again finishes it. Without that, the records on the phone stay, and a new hidden account gets them ([ADR-0044](0044-google-sign-in.md)).
 - If the phone has lost its hidden account, it can no longer show whose records they are. Deleting then only reaches the phone. The owner can delete the account in the Supabase dashboard, if the user has its id from an export.
 - Supabase may keep technical logs, with the internet address, for a short time after deleting. The privacy policy has to say so (ticket [25](../tickets/25-privacy-policy.md)).
 - The date of a record is the day it counts for, and the time is shown for where the phone is now. After a long flight the two may not fit together. The UTC time beside them is exact.

@@ -17,36 +17,72 @@ void main() {
   Future<void>? signInWaitsFor;
   late http.Response Function(http.Request) answer;
   late SupabaseClient supabase;
+  late SupabaseClient Function() client;
+  SupabaseCloud cloudOf(SupabaseClient supabase) =>
+      SupabaseCloud(supabase, beside: client);
+
+  /// What was asked with a proof from Google, and as whom.
+  late List<(Map<String, dynamic>, String?)> googled;
+
+  /// The user that the Google account opens already.
+  String? linkedTo;
 
   http.Response json(Object? body, {int status = 200}) => http.Response(
     jsonEncode(body),
     status,
-    headers: {'content-type': 'application/json'},
+    headers: {
+      'content-type': 'application/json',
+      'x-supabase-api-version': '2024-01-01',
+    },
   );
 
-  /// What Supabase's sign-in answers: a new user every time.
-  http.Response newUser() {
-    if (!signInWorks) return json({'msg': 'Too many requests'}, status: 429);
-    signIns++;
+  http.Response session(String user, {bool google = false}) {
     String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o)));
     final expires = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
     return json({
       'access_token':
           '${part({'alg': 'ES256'})}.'
-          '${part({'sub': 'user$signIns', 'exp': expires})}.c2ln',
+          '${part({'sub': user, 'exp': expires})}.c2ln',
       'token_type': 'bearer',
       'expires_in': 3600,
-      'refresh_token': 'r$signIns',
+      'refresh_token': 'r-$user',
       'user': {
-        'id': 'user$signIns',
+        'id': user,
         'aud': 'authenticated',
         'role': 'authenticated',
         'created_at': '2026-12-24T00:00:00Z',
-        'app_metadata': <String, Object>{},
-        'user_metadata': <String, Object>{},
-        'is_anonymous': true,
+        if (google) 'email': 'ann@example.com',
+        'app_metadata': {
+          if (google) 'providers': ['google'],
+        },
+        'user_metadata': {if (google) 'full_name': 'Ann'},
+        'is_anonymous': !google,
       },
     });
+  }
+
+  /// What Supabase's sign-in answers: a new user every time.
+  http.Response newUser() {
+    if (!signInWorks) return json({'msg': 'Too many requests'}, status: 429);
+    return session('user${++signIns}');
+  }
+
+  /// What it answers to a proof from Google, or when a session is renewed.
+  http.Response token(Map<String, dynamic> body) {
+    if (body['refresh_token'] case final String t) {
+      final user = t.substring(2);
+      return session(user, google: linkedTo == user);
+    }
+    if (body['link_identity'] != true) return session(linkedTo!, google: true);
+    if (linkedTo != null) {
+      return json({
+        'code': 'identity_already_exists',
+        'msg': 'Identity is already linked to another user',
+      }, status: 422);
+    }
+    linkedTo = 'user$signIns';
+    // The first answer knows little about the Google account yet.
+    return session(linkedTo!);
   }
 
   setUp(() {
@@ -55,7 +91,8 @@ void main() {
     signInWorks = true;
     signInWaitsFor = null;
     answer = (_) => json(null);
-    supabase = SupabaseClient(
+    linkedTo = null;
+    client = () => SupabaseClient(
       'https://abc.supabase.co',
       'sb_publishable_test',
       authOptions: const AuthClientOptions(
@@ -67,6 +104,13 @@ void main() {
           await signInWaitsFor;
           return newUser();
         }
+        if (request.url.path == '/auth/v1/token') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (body.containsKey('id_token')) {
+            googled.add((body, request.headers['Authorization']));
+          }
+          return token(body);
+        }
         requests.add(request);
         final reply = answer(request);
         return http.Response.bytes(
@@ -77,6 +121,8 @@ void main() {
         );
       }),
     );
+    supabase = client();
+    googled = [];
   });
   tearDown(() => supabase.dispose());
 
@@ -160,7 +206,8 @@ void main() {
   );
 
   test('records are added under the user and never overwritten', () async {
-    await SupabaseCloud(supabase).push([record('a')]);
+    final cloud = cloudOf(supabase);
+    await cloud.push(await cloud.connect(), [record('a')]);
     final sent = requests.single;
     expect(sent.method, 'POST');
     expect(sent.url.path, '/rest/v1/records');
@@ -179,8 +226,8 @@ void main() {
 
   group('deleting the account', () {
     test('asks for nobody in particular, then forgets the account', () async {
-      final cloud = SupabaseCloud(supabase);
-      await cloud.push([record('a')]);
+      final cloud = cloudOf(supabase);
+      await cloud.push(await cloud.connect(), [record('a')]);
       final token = supabase.auth.currentSession!.accessToken;
       expect(cloud.accountId, 'user1');
       requests.clear();
@@ -195,8 +242,8 @@ void main() {
     });
 
     test('keeps the account when the server refuses or is away', () async {
-      final cloud = SupabaseCloud(supabase);
-      await cloud.push([record('a')]);
+      final cloud = cloudOf(supabase);
+      await cloud.push(await cloud.connect(), [record('a')]);
       answer = (_) => json({'message': 'no'}, status: 500);
       await expectLater(cloud.deleteAccount(), throwsException);
       answer = (_) => throw http.ClientException('offline');
@@ -205,8 +252,8 @@ void main() {
     });
 
     test('is done once the server says so, whatever comes after', () async {
-      final cloud = SupabaseCloud(supabase);
-      await cloud.push([record('a')]);
+      final cloud = cloudOf(supabase);
+      await cloud.push(await cloud.connect(), [record('a')]);
       answer = (r) => r.url.path.startsWith('/auth')
           ? throw http.ClientException('offline')
           : json(null);
@@ -215,9 +262,73 @@ void main() {
     });
 
     test('makes no account only to delete it', () async {
-      await SupabaseCloud(supabase).deleteAccount();
+      await cloudOf(supabase).deleteAccount();
       expect(signIns, 0);
       expect(requests, isEmpty);
+    });
+  });
+
+  group('signing in with Google', () {
+    const proof = (idToken: 'from Google', nonce: 'once');
+
+    test('links it to the hidden account, whose id stays', () async {
+      final cloud = cloudOf(supabase);
+      final hidden = await cloud.connect();
+      expect(cloud.google, isNull);
+      final token = supabase.auth.currentSession!.accessToken;
+      expect(await cloud.linkGoogle(proof), isTrue);
+      final (body, asked) = googled.single;
+      expect(body['provider'], 'google');
+      expect(body['id_token'], 'from Google');
+      expect(body['nonce'], 'once');
+      expect(asked, 'Bearer $token');
+      expect(cloud.accountId, hidden);
+      expect(cloud.google!.email, 'ann@example.com');
+      expect(cloud.google!.name, 'Ann');
+      expect(cloud.google!.stored, containsPair('full_name', 'Ann'));
+    });
+
+    test('leaves the hidden account alone when it opens another', () async {
+      final cloud = cloudOf(supabase);
+      await cloud.connect();
+      linkedTo = 'old';
+      expect(await cloud.linkGoogle(proof), isFalse);
+      expect(cloud.accountId, 'user1');
+      expect(cloud.google, isNull);
+    });
+
+    test('says when it did not work', () async {
+      final cloud = cloudOf(supabase);
+      signInWorks = false;
+      await expectLater(cloud.linkGoogle(proof), throwsException);
+    });
+
+    test('opens the other account beside this one, then becomes it', () async {
+      final cloud = cloudOf(supabase);
+      await cloud.connect();
+      linkedTo = 'old';
+      final other = await cloud.open(proof);
+      expect(other.accountId, 'old');
+      expect(cloud.accountId, 'user1');
+      answer = (_) => json([]);
+      await other.pull('old');
+      expect(
+        requests.last.headers['Authorization'],
+        isNot('Bearer ${supabase.auth.currentSession!.accessToken}'),
+      );
+      await cloud.become(other as SupabaseCloud);
+      await other.close();
+      expect(cloud.accountId, 'old');
+      expect(cloud.google!.email, 'ann@example.com');
+      await cloud.push('old', [record('a')]);
+      expect(jsonDecode(requests.last.body), [containsPair('user_id', 'old')]);
+    });
+
+    test('records never go to an account that took its place', () async {
+      final cloud = cloudOf(supabase);
+      await cloud.push('old', [record('a')]);
+      // The database refuses this, because the user is another one.
+      expect(jsonDecode(requests.last.body), [containsPair('user_id', 'old')]);
     });
   });
 
@@ -236,7 +347,9 @@ void main() {
           },
       ]);
     };
-    final rows = await SupabaseCloud(supabase).pull();
+    final cloud = cloudOf(supabase);
+    final rows = await cloud.pull(await cloud.connect());
+    expect(requests.first.url.queryParameters['user_id'], 'eq.user1');
     expect(rows, hasLength(1500));
     expect(rows.last.id, '1499');
     expect(rows.last.payload, '{"n":1}');

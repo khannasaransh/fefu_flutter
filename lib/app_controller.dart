@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/app_store.dart';
 import 'services/file_saver.dart';
+import 'services/google_accounts.dart';
 import 'services/home_widget.dart';
 import 'services/places.dart';
 import 'services/reminders.dart';
@@ -17,6 +18,7 @@ class Services {
     required this.reminders,
     required this.homeWidget,
     required this.files,
+    required this.googleAccounts,
     this.cloud,
   });
   final AppStore store;
@@ -24,6 +26,7 @@ class Services {
   final Reminders reminders;
   final HomeWidget homeWidget;
   final FileSaver files;
+  final GoogleAccounts googleAccounts;
 
   /// Null until a Supabase project is configured.
   final RecordCloud? cloud;
@@ -47,6 +50,15 @@ final mayNotifyProvider = FutureProvider.autoDispose<bool>((ref) async {
     debugPrint('Not known whether notifications are allowed: $e');
     return true; // Better to say nothing than something wrong.
   }
+});
+
+/// Whether the user is signed in. Null where signing in is not offered.
+final accountProvider = FutureProvider.autoDispose<Account?>((ref) async {
+  ref.watch(appProvider);
+  final Services(:store, :googleAccounts, :cloud) = ref.watch(servicesProvider);
+  return cloud == null || !googleAccounts.available
+      ? null
+      : store.account(cloud);
 });
 
 class AppController extends AsyncNotifier<AppSnapshot> {
@@ -76,6 +88,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   /// to the beginning. False when it could not be done, and nothing is lost.
   Future<bool> deleteEverything() async {
     _deleting = true;
+    final wasSignedIn = await _services.store.usesGoogle();
     try {
       await _services.store.deleteEverything(_services.cloud);
     } catch (e) {
@@ -84,8 +97,57 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     } finally {
       _deleting = false;
     }
+    if (wasSignedIn) {
+      try {
+        await _services.googleAccounts.forget();
+      } catch (e) {
+        debugPrint('Google may still list the app: $e');
+      }
+    }
     await _reload();
     return true;
+  }
+
+  /// Signs in with Google. [choose] is asked when there are two lungs.
+  Future<SignInOutcome> signIn(ChooseLung choose) async {
+    final Services(:store, :googleAccounts, :cloud) = _services;
+    final GoogleProof? proof;
+    try {
+      proof = await googleAccounts.ask();
+    } catch (e) {
+      debugPrint('Google did not sign in: $e');
+      return SignInOutcome.googleFailed;
+    }
+    if (proof == null) return SignInOutcome.cancelled;
+    try {
+      final outcome = await store.signIn(cloud!, proof, choose: choose);
+      if (outcome == SignInOutcome.restored) {
+        // Its past air first, or the lung would look healthier for a moment.
+        await store.refreshAir();
+      }
+      await _reload();
+      if (outcome == SignInOutcome.restored) unawaited(_askForPermissions());
+      return outcome;
+    } catch (e) {
+      debugPrint('Could not finish signing in: $e');
+      await _reload();
+      return SignInOutcome.serverFailed;
+    }
+  }
+
+  /// A lung that comes back brings its settings, but this phone has not been
+  /// asked yet what they need.
+  Future<void> _askForPermissions() async {
+    final app = await _services.store.load();
+    if (app.phase == AppPhase.dead) return;
+    if (app.wantsNotices && _services.reminders.available) {
+      await askForReminders();
+    }
+    if (app.place case final place? when !place.manual) {
+      final here = await _services.places.current(ask: true);
+      if (here != null) await _services.store.follow(here);
+    }
+    await refresh();
   }
 
   var _deleting = false;
@@ -96,6 +158,11 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     if (!_deleting && await store.deletionWasCutShort()) {
       if (await deleteEverything()) return;
     }
+    final cloud = _services.cloud;
+    // Another phone may be the one that sets the location by now, so that has
+    // to be known first.
+    final isShared = cloud?.google != null;
+    final synced = isShared && await store.sync(cloud!);
     final before = await store.load();
     unawaited(_showOutside(before));
     if (before.phase == AppPhase.onboarding) {
@@ -108,18 +175,14 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     state = AsyncData(before);
     // What it shows now needs no notification any more.
     unawaited(_plan(before.notices));
-    if (before.place case final place? when !place.manual) {
-      final found = await _services.places.current(ask: false);
-      // Without a lookup, the last known country is the best guess. The next
-      // refresh tries again.
-      final here = found?.inCountry(found.country ?? place.country);
-      if (here != null &&
-          (here.cell != place.cell || here.country != place.country)) {
-        await store.setPlace(here);
-      }
+    if (before.isPrimary && !(before.place?.manual ?? true)) {
+      final here = await _services.places.current(ask: false);
+      if (here != null) await store.follow(here);
     }
     await store.refreshAir();
-    if (_services.cloud case final cloud?) await store.sync(cloud);
+    if (cloud != null && (!synced || await store.hasUnsent())) {
+      await store.sync(cloud);
+    }
     await _reload();
   }
 

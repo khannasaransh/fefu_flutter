@@ -14,3 +14,4 @@
 - [ ] It is possible to share a test build with others
 - [ ] Each problem found has its own ticket
 - [ ] The home-screen widget (ADR-0040) exists on iPhone too, or has a ticket of its own
+- [ ] Signing in is decided: with Google and what Apple asks for beside it, or not on iPhone ([ADR-0044](../adr/0044-google-sign-in.md))

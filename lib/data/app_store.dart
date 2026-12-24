@@ -15,6 +15,7 @@ import 'notice_plan.dart';
 import 'notices.dart';
 import 'plan.dart';
 import 'record_cloud.dart';
+import 'sign_in.dart';
 import 'steps.dart';
 
 export 'air_source.dart';
@@ -24,6 +25,7 @@ export 'milestones.dart';
 export 'notices.dart';
 export 'plan.dart';
 export 'record_cloud.dart';
+export 'sign_in.dart';
 export 'steps.dart';
 export 'usual_day.dart' show planDays;
 
@@ -104,6 +106,8 @@ class AppStore {
     required double baseline,
     required Place place,
   }) => _db.transaction(() async {
+    // One may have come back while the questions were on the screen.
+    if (await _hasBegun()) return;
     await _add('profile', {'age': age});
     await _add('habits', {'baseline': baseline});
     await _add('place', place.toJson());
@@ -115,6 +119,8 @@ class AppStore {
       'startAge': age,
       'model': currentModelVersion,
     });
+    // Another phone may be signed in already, waiting for a lung.
+    if (await usesGoogle()) await _becomePrimary();
   });
 
   Future<void> logCigarette() => _add('smoke', {});
@@ -185,13 +191,25 @@ class AppStore {
   /// Fills the days since the app was last open.
   Future<void> answerCatchUp(double perDay) async {
     final today = dayOf(_clock());
-    final last = int.parse(await _meta('lastOpen') ?? '$today');
+    final last = await _lastUsed(await _rows(), today);
     await _add('catchUp', {
       'from': last + 1,
       'to': today - 1,
       'perDay': perDay,
     });
     await _setMeta('lastOpen', '$today');
+  }
+
+  /// The last day the app was used, here or on another phone.
+  Future<int> _lastUsed(List<RecordRow> rows, int today) async {
+    final here = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
+    // These are written without the user.
+    const byItself = {'place', 'phone', 'away', 'died', 'milestone'};
+    return [
+      here,
+      for (final r in rows)
+        if (r.day <= today && !byItself.contains(r.kind)) r.day,
+    ].reduce(max);
   }
 
   Future<void> startNewLung(String name) async {
@@ -261,8 +279,45 @@ class AppStore {
     ];
   }
 
-  Future<void> setPlace(Place place) =>
-      _unlessDeleted(() => _add('place', place.toJson()));
+  Future<void> setPlace(Place place) => _unlessDeleted(() async {
+    // Whoever follows the location of this phone means this phone.
+    if (!place.manual && (await _recorded()).primary != null) {
+      await _becomePrimary();
+    }
+    await _add('place', place.toJson());
+  });
+
+  /// Adds where this phone is now, unless the user picked a place by hand or
+  /// follows another phone (ADR-0010).
+  Future<void> follow(Place here) => _db.transaction(() async {
+    final recorded = await _recorded();
+    final place = recorded.place;
+    if (recorded.born == null || place == null || place.manual) return;
+    if (!await _isPrimary(recorded)) return;
+    // Without a lookup, the last known country is the best guess. The next
+    // time tries again.
+    final now = here.inCountry(here.country ?? place.country);
+    if (now.cell != place.cell || now.country != place.country) {
+      await _add('place', now.toJson());
+    }
+  });
+
+  Future<_RecordState> _recorded() async => _RecordState.of(await _rows());
+
+  /// Until the user signs in on a second phone, there is only one.
+  Future<bool> _isPrimary(_RecordState recorded) async =>
+      recorded.primary == null || recorded.primary == await _meta('device');
+
+  /// Makes this phone the one whose location the lung follows.
+  Future<void> _becomePrimary() async {
+    var device = await _meta('device');
+    if (device == null) {
+      await _setMeta('device', device = const Uuid().v4());
+    }
+    if ((await _recorded()).primary != device) {
+      await _add('phone', {'device': device});
+    }
+  }
 
   /// Downloads whatever air data the living lung is missing. Returns false if
   /// any of it could not be fetched; the next call tries again.
@@ -276,6 +331,16 @@ class AppStore {
     final today = dayOf(now);
     final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(bornAt));
     final first = max(birthDay, today - _backfillDays);
+    // First, because the lung is not itself without it, and what it reaches is
+    // stored for good.
+    if (await _meta('oldAir') != null) {
+      try {
+        await _fetchOldAir(_placeByHour(rows, birthDay, first - 1));
+      } on Exception {
+        return false;
+      }
+      await _dropMeta('oldAir');
+    }
     final needed = _hoursByCell(_placeByHour(rows, first, today));
 
     var complete = true;
@@ -304,6 +369,26 @@ class AppStore {
       }
     }
     return complete;
+  }
+
+  /// Gets what another phone downloaded for days that the provider no longer
+  /// has. The server still has them (ADR-0044).
+  Future<void> _fetchOldAir(Map<int, Place> placeByHour) async {
+    for (final MapEntry(key: cell, value: hours) in _hoursByCell(
+      placeByHour,
+    ).entries) {
+      final known = await _airHours(cell);
+      final days = {
+        for (final h in hours)
+          if (!known.containsKey(h)) h ~/ 24,
+      }.toList();
+      while (days.isNotEmpty) {
+        final from = days.first;
+        final to = days.lastWhere((d) => d < from + _backfillDays);
+        await _keepAir(cell, await _air.hourly(cell, fromDay: from, toDay: to));
+        days.removeWhere((d) => d <= to);
+      }
+    }
   }
 
   /// The daily mean PM2.5 of any [place], for the living lung's days that are
@@ -346,43 +431,199 @@ class AppStore {
       );
 
   /// Sends new records and fetches ones made elsewhere. Returns false when the
-  /// backend cannot be reached; nothing is lost.
+  /// backend cannot be reached, or the user is signed out; nothing is lost.
   Future<bool> sync(RecordCloud cloud) => _inTurn(
     () async => (!_deleted || await _hasBegun()) && await _sync(cloud),
   );
 
+  Future<List<RecordRow>> _unsent() =>
+      (_db.select(_db.records)..where((r) => r.synced.equals(false))).get();
+
+  /// Whether there is anything that [sync] would send.
+  Future<bool> hasUnsent() async => (await _unsent()).isNotEmpty;
+
   Future<bool> _sync(RecordCloud cloud) async {
     try {
-      final unsent = await (_db.select(
-        _db.records,
-      )..where((r) => r.synced.equals(false))).get();
+      final account = await cloud.connect();
+      if (await _isSignedOut(cloud)) return false;
+      final remote = await cloud.pull(account);
+      final here = LungSummary.of(await _rows()),
+          there = LungSummary.of(remote);
+      if (cloud.google != null && LungSummary.differ(here, there)) {
+        // Two phones without a connection each started a lung. Only the user
+        // can say which one stays, and is asked when signing in.
+        await _setMeta('google', 'yes');
+        await _setMeta('account', account);
+        await cloud.leave();
+        return false;
+      }
+      await _belongTo(account, google: cloud.google != null);
+      await _adopt(remote);
+      final unsent = await _unsent();
       if (unsent.isNotEmpty) {
-        await cloud.push(unsent);
+        await cloud.push(account, unsent);
         await (_db.update(_db.records)
               ..where((r) => r.id.isIn([for (final r in unsent) r.id])))
             .write(const RecordsCompanion(synced: Value(true)));
       }
-      final remote = await cloud.pull();
-      await _db.batch(
-        (b) => b.insertAll(_db.records, [
-          for (final r in remote) r.copyWith(synced: true),
-        ], mode: InsertMode.insertOrIgnore),
-      );
       return true;
     } on Exception {
       return false;
     }
   }
 
-  /// The one exception to records that stay for ever (ADR-0042): deletes all
+  /// Adds the records of the server that are not here yet.
+  Future<void> _adopt(List<RecordRow> remote) async {
+    final known = {for (final r in await _rows()) r.id};
+    final oldest = dayOf(_clock()) - _backfillDays;
+    if (remote.any((r) => r.day < oldest && !known.contains(r.id))) {
+      await _setMeta('oldAir', 'missing');
+    }
+    // Onboarding writes several in the same millisecond, and the server does
+    // not know their order. A lung is born last, into the habits before it.
+    int order(RecordRow a, RecordRow b) => a.at != b.at
+        ? a.at.compareTo(b.at)
+        : (a.kind == 'born' ? 1 : 0) - (b.kind == 'born' ? 1 : 0);
+    await _db.batch(
+      (b) => b.insertAll(_db.records, [
+        for (final r in remote.toList()..sort(order)) r.copyWith(synced: true),
+      ], mode: InsertMode.insertOrIgnore),
+    );
+  }
+
+  /// Remembers which account the records are sent to. One that is new has none
+  /// of them, so everything is sent again.
+  Future<void> _belongTo(String account, {required bool google}) =>
+      _db.transaction(() async {
+        if (await _meta('account') != account) {
+          await _db
+              .update(_db.records)
+              .write(const RecordsCompanion(synced: Value(false)));
+          await _setMeta('account', account);
+        }
+        if (google) await _setMeta('google', 'yes');
+      });
+
+  /// Whether the records belong to a Google account that is not the one open
+  /// on this phone. A hidden account that is gone is simply replaced, but this
+  /// one can still hold the lung.
+  Future<bool> _isSignedOut(RecordCloud cloud) async =>
+      (await usesGoogle() || cloud.google != null) &&
+      await _meta('account') != cloud.accountId;
+
+  /// Whether the user signed in on this phone, even if it is signed out again.
+  Future<bool> usesGoogle() async => await _meta('google') != null;
+
+  Future<Account> account(RecordCloud cloud) async {
+    final signedOut = await _isSignedOut(cloud);
+    return (google: signedOut ? null : cloud.google, signedOut: signedOut);
+  }
+
+  /// Signs in with a Google account (ADR-0044). The lung here is linked to it,
+  /// or the lung of that account comes here. [choose] is asked only when there
+  /// are two different ones. Throws when it could not be finished; then no lung
+  /// is lost, and signing in again goes on from there.
+  Future<SignInOutcome> signIn(
+    RecordCloud cloud,
+    GoogleProof proof, {
+    required ChooseLung choose,
+  }) => _inTurn(() async {
+    await _leaveOthers(cloud);
+    final outcome = await _signIn(cloud, proof, choose);
+    if (outcome == SignInOutcome.cancelled || !await _hasBegun()) {
+      return outcome;
+    }
+    // The phone in the user's hand is the one they carry.
+    await _db.transaction(_becomePrimary);
+    final sent = await _sync(cloud);
+    return outcome == SignInOutcome.kept && !sent
+        ? SignInOutcome.linkedOnly
+        : outcome;
+  });
+
+  /// Lets go of a Google account that is open here but does not hold the
+  /// records of this phone. It can hold the lung of another one.
+  Future<void> _leaveOthers(RecordCloud cloud) async {
+    if (cloud.google != null && await _isSignedOut(cloud)) await cloud.leave();
+  }
+
+  Future<SignInOutcome> _signIn(
+    RecordCloud cloud,
+    GoogleProof proof,
+    ChooseLung choose,
+  ) async {
+    if (await cloud.linkGoogle(proof)) {
+      await _belongTo(cloud.accountId!, google: true);
+      return await _hasBegun() ? SignInOutcome.kept : SignInOutcome.noLung;
+    }
+    final other = await cloud.open(proof);
+    try {
+      final account = other.accountId!;
+      final theirs = await other.pull(account);
+      final mine = await _rows();
+      final here = LungSummary.of(mine), there = LungSummary.of(theirs);
+      var replace = here == null;
+      if (LungSummary.differ(here, there)) {
+        switch (await choose(here!, there!)) {
+          case null:
+            return SignInOutcome.cancelled;
+          case Keep.here:
+            await (cloud.accountId == account ? cloud : other).deleteAccount();
+            if (!await cloud.linkGoogle(proof)) {
+              throw Exception('Another phone was faster');
+            }
+            await _belongTo(cloud.accountId!, google: true);
+            return SignInOutcome.kept;
+          case Keep.there:
+            replace = true;
+        }
+      }
+      if (!replace) await other.push(account, mine);
+      // By now the hidden account has nothing that is still wanted. It goes
+      // first: if that fails, the phone is as it was.
+      if (cloud.accountId != account) await cloud.deleteAccount();
+      await _db.transaction(() async {
+        if (here == null && await _hasBegun()) {
+          throw Exception('A lung was started in the meantime');
+        }
+        if (replace) {
+          await _db.delete(_db.records).go();
+          // As if the app had been closed since, so that days without a word
+          // are asked about.
+          if (theirs.lastOrNull case final last?) {
+            await _setMeta('lastOpen', '${last.day}');
+          }
+        }
+        await _belongTo(account, google: true);
+        await _adopt(theirs);
+        // Other places or days are needed now than when it was last fetched.
+        await (_db.delete(_db.meta)..where((m) => m.key.like('air:%'))).go();
+      });
+      if (replace) await _wipeTraces();
+      await cloud.become(other);
+      return replace
+          ? there == null
+                ? SignInOutcome.noLung
+                : SignInOutcome.restored
+          : SignInOutcome.kept;
+    } finally {
+      await other.close();
+    }
+  }
+
+  /// Records stay for ever, but for this (ADR-0042) and a lung that the user
+  /// gave up for another one when signing in (ADR-0044). Deletes all
   /// there is about the user, on the server and then here. When the server
   /// cannot be asked it throws, and everything is still here.
   Future<void> deleteEverything(RecordCloud? cloud) => _inTurn(() async {
     await _setMeta('deleting', 'yes');
     try {
-      await cloud?.deleteAccount();
+      if (cloud != null) {
+        await _leaveOthers(cloud);
+        await cloud.deleteAccount();
+      }
     } catch (_) {
-      await (_db.delete(_db.meta)..where((m) => m.key.equals('deleting'))).go();
+      await _dropMeta('deleting');
       rethrow;
     }
     _deleted = true;
@@ -391,12 +632,16 @@ class AppStore {
         await _db.delete(table).go();
       }
     });
-    // Deleted rows stay readable in the file until it is written anew. That
-    // needs some free space, and all else is done, so it may fail.
+    await _wipeTraces();
+  });
+
+  /// Deleted rows stay readable in the file until it is written anew. That
+  /// needs some free space, and all else is done by then, so it may fail.
+  Future<void> _wipeTraces() async {
     try {
       await _db.customStatement('VACUUM');
     } catch (_) {}
-  });
+  }
 
   /// Whether the app was closed in the middle of [deleteEverything]. The user
   /// has said yes twice by then, and the server may have done its part.
@@ -499,6 +744,9 @@ class AppStore {
       .into(_db.meta)
       .insertOnConflictUpdate(MetaRow(key: key, value: value));
 
+  Future<void> _dropMeta(String key) =>
+      (_db.delete(_db.meta)..where((m) => m.key.equals(key))).go();
+
   /// All records, oldest first. rowid keeps records from the same millisecond
   /// in the order they were written.
   Future<List<RecordRow>> _rows() =>
@@ -528,6 +776,7 @@ class AppStore {
         at: now,
         phase: AppPhase.dead,
         place: place,
+        isPrimary: await _isPrimary(recorded),
         habits: habits,
         memorials: memorials,
       );
@@ -546,24 +795,29 @@ class AppStore {
     );
     final lung = lungAt(now, recorded);
     final Lung(:days, :states) = lung;
+    // What is stored for good has to wait for it.
+    final knowsOldAir = await _meta('oldAir') == null;
 
-    final lastOpen = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
-    final longAway = today - lastOpen >= absenceDays;
-    final wasAway = habits.smokes && longAway;
+    final wasAway =
+        habits.smokes && today - await _lastUsed(rows, today) >= absenceDays;
     if (!wasAway) {
+      final lastOpen = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
       await _setMeta('lastOpen', '$today');
       // Nothing to ask someone who does not smoke, but days without the app
       // must not count against a step. A record from those days means that it
       // was used on another phone.
       final wasUsed = rows.any((r) => r.day > lastOpen && r.day < today);
-      if (longAway && steps.hasStep && !wasUsed) {
+      if (!habits.smokes &&
+          today - lastOpen >= absenceDays &&
+          steps.hasStep &&
+          !wasUsed) {
         await _add('away', {
           'from': lastOpen + 1,
           'to': today - 1,
         }, id: 'away-${born.id}-$today');
         return _load();
       }
-      if (_isFinalDeath(days, states, today)) {
+      if (knowsOldAir && _isFinalDeath(days, states, today)) {
         final lived = days.take(states.length);
         await _add('died', {
           'lungId': born.id,
@@ -601,7 +855,9 @@ class AppStore {
         smokeFree: smokeFree,
         lung: lungAhead,
         usual: recorded.usualAtBirth,
-        airKnownBefore: fetchedAt == null ? birthDay : dayOf(fetchedAt),
+        airKnownBefore: fetchedAt == null || !knowsOldAir
+            ? birthDay
+            : dayOf(fetchedAt),
         known: recorded.milestones,
       )) {
         if (m.day < today) {
@@ -695,6 +951,7 @@ class AppStore {
         arrivedToday: [for (final (type, _) in arrived) type],
       ).notices(),
       place: place,
+      isPrimary: await _isPrimary(recorded),
       habits: habits,
       memorials: memorials,
       milestones: latestFirst(recorded.milestones),
@@ -833,6 +1090,8 @@ class _RecordState {
           );
         case 'place':
           recorded.place = Place.fromJson(p);
+        case 'phone':
+          recorded.primary = p['device'] as String;
         case 'habits':
           final h = HabitsChanged(
             at,
@@ -940,6 +1199,9 @@ class _RecordState {
   }
 
   Place? place;
+
+  /// The phone whose location counts, or null while there is only one.
+  String? primary;
   var habits = const Habits();
   RecordRow? born;
 

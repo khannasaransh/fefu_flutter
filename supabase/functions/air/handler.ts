@@ -84,13 +84,16 @@ async function hourly(
   const { fromDay, toDay } = body as { fromDay: number; toDay: number };
   if (
     !cell || !Number.isInteger(fromDay) || !Number.isInteger(toDay) ||
-    fromDay > toDay || fromDay < today - MAX_BACK || toDay > today + MAX_AHEAD
+    fromDay > toDay || toDay - fromDay > MAX_BACK + MAX_AHEAD || toDay > today + MAX_AHEAD
   ) {
     return reply(400, { error: "Bad cell or days" });
   }
 
   const from = fromDay * 24, to = toDay * 24 + 23;
   const cached = await cache.read(cell.id, from, to);
+  // The provider has no more of days this old. For a lung that comes back on
+  // another phone, what was saved is all there is (ADR-0044).
+  if (fromDay < today - MAX_BACK) return reply(200, { hours: cached });
   const covered = await cache.coverage(cell.id);
   const covers = covered !== null && covered.fromDay <= fromDay && covered.toDay >= toDay;
   const fresh = covered !== null && now() - covered.fetchedAt < MAX_AGE;
