@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../app_controller.dart';
 import '../data/app_state.dart';
 import '../data/comparison.dart';
+import '../data/usual_day.dart';
 import 'city_picker.dart';
 import 'health_chart.dart';
 import 'lung_character.dart';
@@ -20,7 +21,7 @@ import 'words.dart';
 const _most = 999;
 
 /// The lung beside the one it would be, had its owner smoked a different
-/// amount or lived in another city (ADR-0032).
+/// amount, lived in another city, or used an N95 or a purifier (ADR-0032).
 class CompareScreen extends ConsumerStatefulWidget {
   const CompareScreen({super.key});
   @override
@@ -30,6 +31,12 @@ class CompareScreen extends ConsumerStatefulWidget {
 class _CompareScreenState extends ConsumerState<CompareScreen> {
   /// Null until the user picks an amount.
   int? _perDay;
+
+  /// Null until the user switches them to something else than what they did.
+  bool? _n95, _purifier;
+
+  /// Whether to show the days to come instead of those so far.
+  var _ahead = false;
 
   /// The city compared with. It stays while another one is being loaded.
   CityAir? _city;
@@ -95,7 +102,14 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     if (app == null || lung == null) return const Scaffold();
     final theme = Theme.of(context);
     final name = lung.name;
-    final comparison = compare(lung, perDay: _perDay, city: _city);
+    final comparison = compare(
+      lung,
+      perDay: _perDay,
+      city: _city,
+      n95: _n95,
+      purifier: _purifier,
+      ahead: _ahead,
+    );
     return Scaffold(
       body: PageBody(
         maxWidth: 640,
@@ -118,13 +132,21 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             const SizedBox(height: 8),
             Text(
               '$name was born today. Once its first day is over, you can see '
-              'how it would be if you smoked a different amount, or lived in '
-              'another city.',
+              'how it would be if you smoked a different amount, lived in '
+              'another city, or used an N95 or an air purifier.',
             ),
           ] else ...[
-            Text(
-              '$name’s own days since ${shortDate(comparison.bornDay)}, with '
-              'only the ${_changed(comparison)} changed.',
+            Text(_intro(name, comparison)),
+            const SizedBox(height: 16),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('So far')),
+                ButtonSegment(value: true, label: Text('Next $planDays days')),
+              ],
+              selected: {_ahead},
+              onSelectionChanged: (picked) =>
+                  setState(() => _ahead = picked.single),
             ),
             const SizedBox(height: 16),
             Card(
@@ -150,6 +172,20 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                       ),
                     if (_problem case final problem?)
                       _Problem(problem, onRetry: () => _load(_asked!)),
+                    const Divider(endIndent: 8),
+                    _ProtectionSwitch(
+                      title: 'N95 outside',
+                      protection: comparison.n95,
+                      days: comparison.days,
+                      onPick: (on) => setState(() => _n95 = on),
+                    ),
+                    const Divider(endIndent: 8),
+                    _ProtectionSwitch(
+                      title: 'Air purifier at home',
+                      protection: comparison.purifier,
+                      days: comparison.days,
+                      onPick: (on) => setState(() => _purifier = on),
+                    ),
                   ],
                 ),
               ),
@@ -177,10 +213,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             _YearsDayByDay(comparison),
             const SizedBox(height: 20),
             Text(
-              'This can differ a little from the home screen, because today is '
-              'left out until it is over. Infections are left out too, because '
-              'they are chance. They strike weak lungs more often, so a lot of '
-              'smoke or dirty air would really do more harm than this.',
+              _smallPrint(comparison, planned: app.plan?.withPlan != null),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -198,32 +231,78 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   }
 }
 
-String _changed(Comparison c) => switch ((c.air, c.perDay)) {
-  (null, _) => 'cigarettes',
-  (_, null) => 'air',
-  _ => 'air and the cigarettes',
-};
+/// "one", "one and two" or "one, two and three".
+String _list(List<String> words, {String last = 'and'}) => words.length < 2
+    ? words.join()
+    : '${words.sublist(0, words.length - 1).join(', ')} $last ${words.last}';
 
-/// "With 5 a day", "Without cigarettes", "In Oslo" or "In Oslo with 5 a day".
+String _changed(Comparison c) => _list([
+  if (c.air != null) 'air',
+  if (c.perDay != null) 'cigarettes',
+  if (c.n95.picked != null) 'N95',
+  if (c.purifier.picked != null) 'purifier',
+]);
+
+String _intro(String name, Comparison c) {
+  final changed = 'with only the ${_changed(c)} changed.';
+  return c.ahead
+      ? 'The next $planDays days for $name, if each side carries on as it is, '
+            '$changed'
+      : '$name’s own days since ${shortDate(c.bornDay)}, $changed';
+}
+
+/// What to know before trusting the numbers. [planned] is with a plan under
+/// way, whose forecast does not go on from the last days (ADR-0026).
+String _smallPrint(Comparison c, {required bool planned}) => [
+  if (c.ahead)
+    '“$_unchanged” goes on like the last 7 days.'
+  else
+    'This can differ a little from the home screen, because today is left out '
+        'until it is over.',
+  if (c.ahead && planned)
+    'Plan goes on from before your plan, so its numbers can differ.',
+  'Infections are left out${c.ahead ? '' : ' too'}, because they are chance. '
+      'They strike weak lungs more often, so a lot of smoke or dirty air would '
+      'really do more harm than this.',
+].join(' ');
+
+/// "With 5 a day and an N95", "Without cigarettes" or "In Oslo with a purifier
+/// and without cigarettes".
 String _with(Comparison c) {
-  final amount = switch (c.perDay) {
-    null => null,
-    0 => 'without cigarettes',
-    final n => 'with $n a day',
-  };
+  final protection = [
+    (c.n95.picked, 'an N95'),
+    (c.purifier.picked, 'a purifier'),
+  ];
+  final used = [
+    if (c.perDay case final n? when n > 0) '$n a day',
+    for (final (on, name) in protection)
+      if (on ?? false) name,
+  ];
+  final not = [
+    if (c.perDay == 0) 'cigarettes',
+    for (final (on, name) in protection)
+      if (!(on ?? true)) name,
+  ];
   final words = [
     if (c.air case final air?) 'in ${air.city.shortLabel}',
-    ?amount,
-  ].join(' ');
+    [
+      if (used.isNotEmpty) 'with ${_list(used)}',
+      if (not.isNotEmpty) 'without ${_list(not, last: 'or')}',
+    ].join(used.length > 1 ? ', and ' : ' and '),
+  ].where((w) => w.isNotEmpty).join(' ');
   return words[0].toUpperCase() + words.substring(1);
 }
+
+/// Whether [day] is today or later.
+bool _isToCome(Comparison c, int day) => day >= c.bornDay + c.days;
 
 /// What the change would have done, in the same plain words whichever
 /// way it goes. Counts from the figures as shown, so that they add up.
 String _outcome(String name, Comparison c) {
   if (c.other.diedDay case final day?) {
-    return '${_with(c)}, $name would have died on ${longDate(day)}, at the '
-        'age of ${c.other.lifespan.toStringAsFixed(1)}.';
+    return '${_with(c)}, $name would ${_isToCome(c, day) ? 'die' : 'have died'} '
+        'on ${longDate(day)}, at the age of '
+        '${c.other.lifespan.toStringAsFixed(1)}.';
   }
   if (c.real.diedDay != null) return '${_with(c)}, $name would be alive.';
   final more =
@@ -309,8 +388,11 @@ class _AmountPicker extends StatelessWidget {
             ),
           ],
         ),
-        // With the same air too, there would be nothing to compare.
-        if (comparison.air != null && picked != null)
+        // With nothing else changed, there would be nothing to compare.
+        if (picked != null &&
+            (comparison.air != null ||
+                comparison.n95.picked != null ||
+                comparison.purifier.picked != null))
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
@@ -361,6 +443,41 @@ class _CityChoice extends StatelessWidget {
   );
 }
 
+class _ProtectionSwitch extends StatelessWidget {
+  const _ProtectionSwitch({
+    required this.title,
+    required this.protection,
+    required this.days,
+    required this.onPick,
+  });
+  final String title;
+  final ComparedProtection protection;
+  final int days;
+
+  /// Null is for as it was.
+  final ValueChanged<bool?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = protection;
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.only(right: 8),
+      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
+      subtitle: p.daysUsed == 0
+          ? null
+          : Text(
+              !p.always
+                  ? 'You had it on ${p.daysUsed} of $days days'
+                  : p.on
+                  ? 'You already have it every day, so it makes no difference'
+                  : 'You really had it every day',
+            ),
+      value: p.on,
+      onChanged: (on) => onPick(on == p.always ? null : on),
+    );
+  }
+}
+
 class _Problem extends StatelessWidget {
   const _Problem(this.text, {required this.onRetry});
   final String text;
@@ -399,6 +516,11 @@ String _places(List<String> names) => switch (names) {
 
 const _reality = 'As it was';
 
+/// As on Plan, where it is the same forecast.
+const _unchanged = 'If nothing changes';
+
+String _nameOfReal(Comparison c) => c.ahead ? _unchanged : _reality;
+
 class _BothLungs extends StatelessWidget {
   const _BothLungs({required this.comparison, required this.look});
   final Comparison comparison;
@@ -415,11 +537,12 @@ class _BothLungs extends StatelessWidget {
         children: [
           Expanded(
             child: _LungCard(
-              title: _reality,
+              title: _nameOfReal(comparison),
               amount: '$smoked a day',
               place: air == null ? null : _places(air.ownPlaces),
               pm25: air?.own,
               lung: comparison.real,
+              dies: _dies(comparison, comparison.real),
               colour: colours.real,
               look: look,
             ),
@@ -431,6 +554,7 @@ class _BothLungs extends StatelessWidget {
               place: air?.city.shortLabel,
               pm25: air?.other,
               lung: comparison.other,
+              dies: _dies(comparison, comparison.other),
               colour: colours.other,
               look: look,
             ),
@@ -441,6 +565,12 @@ class _BothLungs extends StatelessWidget {
   }
 }
 
+/// "Died 24 Dec 2026", or "Dies" when that is still to come.
+String? _dies(Comparison c, Replay lung) => switch (lung.diedDay) {
+  null => null,
+  final day => '${_isToCome(c, day) ? 'Dies' : 'Died'} ${longDate(day)}',
+};
+
 class _LungCard extends StatelessWidget {
   const _LungCard({
     required this.title,
@@ -448,6 +578,7 @@ class _LungCard extends StatelessWidget {
     required this.place,
     required this.pm25,
     required this.lung,
+    required this.dies,
     required this.colour,
     required this.look,
   });
@@ -458,6 +589,9 @@ class _LungCard extends StatelessWidget {
   final String? place;
   final double? pm25;
   final Replay lung;
+
+  /// Null when it lives.
+  final String? dies;
   final Color colour;
   final CharacterLook look;
 
@@ -467,7 +601,6 @@ class _LungCard extends StatelessWidget {
     final quiet = text.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final died = lung.diedDay;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -481,7 +614,7 @@ class _LungCard extends StatelessWidget {
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: Opacity(
-                    opacity: died == null ? 1 : 0.35,
+                    opacity: dies == null ? 1 : 0.35,
                     child: LungCharacter(
                       look: look,
                       health: lung.health.last,
@@ -497,7 +630,7 @@ class _LungCard extends StatelessWidget {
               if (pm25 case final pm25?)
                 Text('${count(pm25)} µg/m³ of PM2.5', style: quiet),
               const SizedBox(height: 8),
-              if (died == null) ...[
+              if (dies == null) ...[
                 CountingText(
                   lung.yearsLost.last,
                   timeSpan,
@@ -507,7 +640,7 @@ class _LungCard extends StatelessWidget {
                 ),
                 Text('lost at this rate', style: quiet),
               ] else ...[
-                Text('Died ${longDate(died)}', style: text.titleMedium),
+                Text(dies!, style: text.titleMedium),
                 Text(
                   'at the age of ${lung.lifespan.toStringAsFixed(1)}',
                   style: quiet,
@@ -539,9 +672,23 @@ class _YearsDayByDay extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = comparison, colours = _colours(context);
     final lines = [
-      YearsLine(_reality, c.real.yearsLost, colours.real),
+      YearsLine(_nameOfReal(c), c.real.yearsLost, colours.real),
       YearsLine(_with(c), c.other.yearsLost, colours.other, imagined: true),
     ];
+    if (c.ahead) {
+      return ChartCard(
+        title: 'Years lost, the next $planDays days',
+        note: 'At the rate of each day, starting with today',
+        legend: [for (final l in lines) (l.name, l.colour)],
+        chart: YearsChart(
+          lines: lines,
+          days: planDays,
+          every: 10,
+          dayName: (day) => '$day',
+          axisName: 'Days from now',
+        ),
+      );
+    }
     final days = lines.map((l) => l.years.length - 1).reduce(max);
     return ChartCard(
       title: 'Years lost, day by day',

@@ -15,6 +15,7 @@ export 'air_source.dart';
 export 'app_state.dart';
 export 'plan.dart';
 export 'record_cloud.dart';
+export 'usual_day.dart' show planDays;
 
 const _absenceDays = 3;
 

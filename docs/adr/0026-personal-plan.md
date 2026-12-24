@@ -10,6 +10,7 @@
 - What the user picks becomes today's checklist, with progress. A slip is met with encouragement, never blame.
 - Forecasts leave out **infections**, because they are chance.
 - "If nothing changes" keeps using the habits from before the plan, so progress stays visible.
+- **Without a plan it goes on like the last 7 finished days.** That includes the days an N95 was worn, so an N95 is not suggested to someone who already wears one. Today's air counts only until a finished day has data.
 - **Cleanest air today** names the three daytime hours with the lowest forecast PM2.5, if they are at least 20% cleaner than the rest of the day. The lung does not react to timing, because the model uses daily averages.
 - General tips (exercise, vaccines, smoke-free home, when to see a doctor) are labelled as not affecting the lung. They follow the [American Lung Association][ala].
 - Free quitlines are shown for [India][in], the [US][us], and [Great Britain and Australia][who]. Check the numbers before each release.

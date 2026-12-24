@@ -72,7 +72,8 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
                 leading: const Icon(Icons.compare_arrows),
                 title: const Text('What if?'),
                 subtitle: Text(
-                  '${lung.name} with other cigarettes, or in another city',
+                  '${lung.name} with other cigarettes, in another city, or '
+                  'with an N95 or a purifier',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/compare', extra: openFrom(context)),

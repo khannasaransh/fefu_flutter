@@ -3,9 +3,7 @@ import 'dart:math';
 import 'package:lung_model/lung_model.dart';
 
 import 'app_state.dart';
-
-/// How far ahead the plan looks, in real days.
-const planDays = 30;
+import 'usual_day.dart';
 
 /// Smaller changes than this many health points are not worth suggesting.
 const _worthwhile = 1.0;
@@ -138,30 +136,20 @@ LungPlan makePlan({
   PlanChoices choices = const PlanChoices(),
   Map<int, double> airToCome = const {},
 }) {
-  final past = lung.days.take(lung.days.length - 1).toList();
-  final week = past.sublist(max(0, past.length - 7));
-  double mean(Iterable<double> v) => v.fold(0.0, (a, b) => a + b) / v.length;
-
+  final usual = UsualDay.of(lung);
   final smoked = choices.goal != null
       ? choices.from.toDouble()
-      : week.isEmpty
-      ? habits.baseline
-      : mean(week.map((d) => d.cigarettes));
-  final aired = [
-    for (final d in [...week, lung.today])
-      if (d.pm25 > 0) d.pm25,
-  ];
-  final pm25 = aired.isEmpty ? 0.0 : mean(aired);
+      : usual.cigarettes ?? habits.baseline;
 
-  // A purifier that came with the plan does not count as "nothing changes".
+  // What came with the plan does not count as "nothing changes".
   final hadPurifier =
-      habits.purifier && !choices.also.contains(PlanAction.purifier);
-  double airWith({bool mask = false, bool? purifier}) => airDose(
-    pm25,
-    hoursOutside: habits.hoursOutside,
-    n95: mask,
-    purifier: purifier ?? hadPurifier,
-  );
+      usual.purifier && !choices.also.contains(PlanAction.purifier);
+  final masked = choices.also.contains(PlanAction.mask) ? 0.0 : usual.masked;
+  double airWith({bool mask = false, bool purifier = false}) =>
+      usual.airDoseWith(
+        masked: mask ? 1 : masked,
+        purifier: purifier || hadPurifier,
+      );
 
   Forecast forecast(double Function(int daysAhead) dose) {
     final states = simulate(
@@ -261,7 +249,7 @@ LungPlan makePlan({
         : forecast(
             (i) =>
                 (choices.limitOn(today.day + i) ?? smoked) +
-                airWith(mask: mask, purifier: purifier || hadPurifier),
+                airWith(mask: mask, purifier: purifier),
           ),
     limitToday: limit,
     keptDays: kept.where((k) => k).length,

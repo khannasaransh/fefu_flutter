@@ -216,4 +216,174 @@ void main() {
       expect(c.air!.ownPlaces, ['Goa', 'Delhi']);
     });
   });
+
+  group('with protection', () {
+    /// The same lung without protection, where the air is like [dose]
+    /// cigarettes a day.
+    Replay inAirLike(Lung lung, double dose) => compare(
+      lung,
+      city: CityAir(goa, {for (final d in lung.days) d.day: dose * 22}),
+      perDay: 0,
+    )!.other;
+
+    // Three hours outside. From docs/lung-model.md: an N95 leaves 13/15 of the
+    // air, a purifier 11/18, and both together 43/90.
+    for (final (name, n95, purifier, dose, left) in [
+      ('an N95', true, null, 15.0, 13.0),
+      ('a purifier', null, true, 18.0, 11.0),
+      ('both', true, true, 18.0, 8.6),
+    ]) {
+      test('$name takes the edge off the air, and nothing else', () async {
+        air.levels = {delhi.cell: dose * 22};
+        await born(baseline: 0);
+        final lung = await liveUntil(12, perDay: 0);
+        final c = compare(lung, n95: n95, purifier: purifier)!;
+        final like = inAirLike(lung, left);
+        expect(c.other.health.last, closeTo(like.health.last, 1e-9));
+        expect(c.other.yearsLost.last, closeTo(like.yearsLost.last, 1e-9));
+        expect(c.other.yearsLost.last, lessThan(c.real.yearsLost.last));
+        expect(c.perDay, isNull, reason: 'the cigarettes stay as smoked');
+      });
+    }
+
+    test('can go together with a different amount', () async {
+      air.levels = {delhi.cell: 15 * 22};
+      await born();
+      final lung = await liveUntil(12, perDay: 10);
+      final c = compare(lung, n95: true, perDay: 2)!;
+      expect(
+        c.other.health.last,
+        closeTo(inAirLike(lung, 13 + 2).health.last, 1e-9),
+      );
+    });
+
+    test('that was used all along makes no difference', () async {
+      air.levels = {delhi.cell: 125.4};
+      await born();
+      await store.updateHabits(purifier: true);
+      for (var d = 1; d <= 9; d++) {
+        now = DateTime(2026, 3, d, 20);
+        await store.setN95(true);
+        await store.setTodayTotal(5);
+        await store.refreshAir();
+      }
+      now = DateTime(2026, 3, 10, 9);
+      final lung = (await store.load()).lung!;
+      final same = compare(lung, n95: true, purifier: true)!;
+      expect(same.other.health, same.real.health);
+      expect(same.other.yearsLost, same.real.yearsLost);
+      expect((same.n95.always, same.purifier.always), (true, true));
+
+      final without = compare(lung, n95: false)!;
+      expect(
+        without.other.yearsLost.last,
+        greaterThan(without.real.yearsLost.last),
+      );
+
+      final ahead = compare(lung, n95: true, purifier: true, ahead: true)!;
+      expect(ahead.other.health.last, closeTo(ahead.real.health.last, 0.05));
+      // No N95 is logged yet today, so a trace of today stays.
+      expect(
+        ahead.other.yearsLost.last,
+        closeTo(ahead.real.yearsLost.last, 0.001),
+      );
+    });
+
+    test('knows on how many days it was used', () async {
+      await born();
+      now = DateTime(2026, 3, 1, 20);
+      await store.setN95(true);
+      final c = compare(await liveUntil(5, perDay: 5))!;
+      expect((c.n95.daysUsed, c.purifier.daysUsed, c.days), (1, 0, 4));
+      expect(c.n95.always, isFalse);
+    });
+  });
+
+  group('the next 30 days', () {
+    test('go on as the lung lives now, exactly as on Plan', () async {
+      air
+        ..levels = {delhi.cell: 90}
+        ..shape = (hour) => 1 + (hour ~/ 24 % 5) / 5;
+      await born();
+      await store.updateHabits(hoursOutside: 6, purifier: true);
+      for (var d = 1; d <= 12; d++) {
+        now = DateTime(2026, 3, d, 20);
+        if (d.isEven) await store.setN95(true);
+        await store.setTodayTotal(d);
+        await store.refreshAir();
+      }
+      now = DateTime(2026, 3, 13, 15);
+      await store.setTodayTotal(3);
+      await store.refreshAir();
+      final s = await store.load();
+      final c = compare(s.lung!, ahead: true)!;
+      expect(c.real.health, s.plan!.asNow.health);
+      expect(c.real.yearsLost, s.plan!.asNow.yearsLost);
+      expect(c.real.health, hasLength(31));
+      expect(c.real.smoked, 9, reason: 'the mean of 6 to 12');
+    });
+
+    test('start where each lung has come to', () async {
+      air.levels = {delhi.cell: 0};
+      await born();
+      final lung = await liveUntil(21, perDay: 10);
+      final c = compare(lung, perDay: 0, ahead: true)!;
+      final sofar = compare(lung, perDay: 0)!;
+      expect(c.other.health.toSet(), {100});
+      expect(c.real.health.first, closeTo(sofar.real.health.last, 1));
+      expect(c.real.health.last, lessThan(c.real.health.first));
+      expect((c.real.smoked, c.other.smoked), (10, 0));
+    });
+
+    test('keep asking the same after someone has stopped', () async {
+      air.levels = {delhi.cell: 0};
+      await born();
+      for (var d = 1; d <= 20; d++) {
+        now = DateTime(2026, 3, d, 21);
+        await store.setTodayTotal(d <= 3 ? 10 : 0);
+      }
+      final lung = (await store.load()).lung!;
+      final c = compare(lung, ahead: true)!;
+      expect((c.perDay, c.real.smoked), (0, 0));
+      expect(compare(lung)!.perDay, 0);
+    });
+
+    test('carry on in the other city’s air', () async {
+      air.levels = {delhi.cell: 125.4, goa.cell: 22};
+      await born();
+      final lung = await liveUntil(20, perDay: 0);
+      final city = CityAir(goa, await store.pm25In(goa));
+      final c = compare(lung, city: city, ahead: true)!;
+      expect(c.air!.own, closeTo(125.4, 1e-9));
+      expect(c.air!.other, 22);
+      expect(c.air!.ownPlaces, ['Delhi']);
+      // One a day in clean air. From docs/lung-model.md: 50 / 73 years.
+      expect(c.other.yearsLost.last, closeTo(50 / 73, 0.02));
+    });
+
+    test('one’s own city changes nothing there either', () async {
+      air
+        ..levels = {delhi.cell: 90}
+        ..shape = (hour) => 1 + (hour ~/ 24 % 5) / 5;
+      await born();
+      final lung = await liveUntil(20, perDay: 5);
+      final own = CityAir(delhi, await store.pm25In(delhi));
+      final c = compare(lung, city: own, ahead: true)!;
+      expect(c.other.yearsLost.last, closeTo(c.real.yearsLost.last, 0.001));
+      expect(c.other.health.last, closeTo(c.real.health.last, 0.05));
+    });
+
+    test('can end the other lung, or find it already gone', () async {
+      await born(baseline: 0, age: 79);
+      now = DateTime(2026, 12, 10, 9);
+      var c = compare((await store.load()).lung!, perDay: 60, ahead: true)!;
+      // A day later than above, because only a part of today is over.
+      expect(c.other.diedDay, dayOf(DateTime(2026, 12, 25)));
+      expect(c.other.health, hasLength(16), reason: 'today and 15 more');
+      now = DateTime(2027, 1, 10, 9);
+      c = compare((await store.load()).lung!, perDay: 60, ahead: true)!;
+      expect(c.other.diedDay, dayOf(DateTime(2026, 12, 24)));
+      expect(c.other.health, hasLength(1));
+    });
+  });
 }

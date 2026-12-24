@@ -39,7 +39,8 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
 | **Daily limit** | The most cigarettes for a day under the smoking goal. |
-| **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, in another city’s air, or both, beside the days as they were. No infections, and today is left out. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
+| **Usual day** | How the lung lives now: the mean of its last 7 finished days, with the current hours outside and purifier. Plan and the comparison look ahead with it. |
+| **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, in another city’s air, with an N95 or a purifier, or any of these together, beside the days as they were. It can also look 30 days ahead. No infections, and today is left out until it is over. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
 | **Primary device** | The phone. Only it contributes location samples. |
 | **Grid cell** | A coarse map square. Air quality is fetched and cached per cell by a Supabase server function. ([ADR-0011](docs/adr/0011-air-quality-via-edge-function.md)) |
 

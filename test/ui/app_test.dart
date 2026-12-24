@@ -1340,6 +1340,152 @@ void main() {
       );
     });
 
+    Future<void> flip(WidgetTester tester, String protection) async {
+      final target = find.widgetWithText(SwitchListTile, protection);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    bool isOn(WidgetTester tester, String protection) => tester
+        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, protection))
+        .value;
+
+    testWidgets('shows what an N95 and a purifier would do', (tester) async {
+      air.levels = {delhi.cell: 330};
+      await compare(tester, perDay: 10);
+      final records = (await db.select(db.records).get()).length;
+      await flip(tester, 'N95 outside');
+      expect(find.text('≈ 10 a day'), findsNWidgets(2));
+      expect(find.textContaining('only the N95 changed'), findsOneWidget);
+      expect(find.textContaining('With an N95, Puff would'), findsOneWidget);
+      final masked = health(tester).last;
+      expect(masked, greaterThan(health(tester).first));
+
+      await flip(tester, 'Air purifier at home');
+      expect(
+        find.textContaining('With an N95 and a purifier, Puff would lose'),
+        findsOneWidget,
+      );
+      expect(health(tester).last, greaterThan(masked));
+
+      await tester.ensureVisible(find.byTooltip('Type an amount'));
+      await tester.tap(find.byTooltip('Type an amount'));
+      await tester.pumpAndSettle();
+      await type(tester, '0');
+      await tap(tester, 'Save');
+      expect(
+        find.textContaining(
+          'With an N95 and a purifier, and without cigarettes, Puff',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, 'Use what I smoked');
+      await flip(tester, 'N95 outside');
+      await flip(tester, 'Air purifier at home');
+      expect(find.textContaining('Without cigarettes, Puff'), findsOneWidget);
+
+      expect(await db.select(db.records).get(), hasLength(records));
+      expect((await store.load()).habits.purifier, isFalse);
+    });
+
+    testWidgets('says that protection one already uses changes nothing', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 330};
+      await live(baseline: 5);
+      await store.updateHabits(purifier: true);
+      now = DateTime(2026, 3, 1, 20);
+      await store.setN95(true);
+      now = DateTime(2026, 3, 4, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      expect(isOn(tester, 'Air purifier at home'), isTrue);
+      expect(find.textContaining('makes no difference'), findsOneWidget);
+      expect(isOn(tester, 'N95 outside'), isFalse);
+      expect(find.text('You had it on 1 of 3 days'), findsOneWidget);
+
+      await flip(tester, 'Air purifier at home');
+      expect(
+        find.textContaining('Without a purifier, Puff would lose'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('more.'), findsOneWidget);
+      expect(find.text('You really had it every day'), findsOneWidget);
+    });
+
+    testWidgets('goes down to none from less than one every other day', (
+      tester,
+    ) async {
+      await live(baseline: 0);
+      await store.setTodayTotal(1);
+      now = DateTime(2026, 3, 4, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      await flip(tester, 'N95 outside');
+      await tester.ensureVisible(find.byTooltip('One less a day'));
+      await tester.tap(find.byTooltip('One less a day'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('and without cigarettes'), findsWidgets);
+    });
+
+    testWidgets('looks 30 days ahead, as Plan does', (tester) async {
+      air.levels = {delhi.cell: 125.4};
+      await compare(tester, perDay: 10);
+      final sofar = health(tester);
+      await tap(tester, 'Next 30 days');
+      expect(find.text('If nothing changes'), findsNWidgets(2));
+      expect(find.text('As it was'), findsNothing);
+      expect(find.text('Days from now'), findsOneWidget);
+      expect(find.textContaining('Plan goes on'), findsNothing);
+      final plan = (await store.load()).plan!;
+      final [real, other] = health(tester);
+      expect(real, plan.asNow.health.last);
+      expect(real, lessThan(sofar.first));
+      expect(other, greaterThan(real));
+
+      await tap(tester, 'So far');
+      expect(health(tester), sofar);
+    });
+
+    testWidgets('says why it can differ from a plan under way', (tester) async {
+      await live(baseline: 10);
+      await store.planSmoking(PlanAction.quit);
+      now = DateTime(2026, 3, 3, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      expect(find.textContaining('Plan goes on'), findsNothing);
+      await tap(tester, 'Next 30 days');
+      expect(find.textContaining('Plan goes on from before'), findsOneWidget);
+    });
+
+    testWidgets('says when the other lung would die', (tester) async {
+      air.levels = {delhi.cell: 0};
+      await store.completeOnboarding(
+        lungName: 'Puff',
+        age: 79,
+        baseline: 0,
+        place: delhi,
+      );
+      now = DateTime(2026, 12, 10, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'What if?');
+      await tester.tap(find.byTooltip('Type an amount'));
+      await tester.pumpAndSettle();
+      await type(tester, '60');
+      await tap(tester, 'Save');
+      await tap(tester, 'Next 30 days');
+      expect(
+        find.textContaining('Puff would die on 25 Dec 2026'),
+        findsOneWidget,
+      );
+      expect(find.text('Dies 25 Dec 2026'), findsOneWidget);
+    });
+
     for (final (size, words) in const [
       (Size(320, 568), 1.0),
       (Size(320, 568), 2.0),
@@ -1350,6 +1496,8 @@ void main() {
         air.levels[goa.cell] = 44;
         await compare(tester, perDay: 5);
         await pickCity(tester, 'Goa');
+        await flip(tester, 'N95 outside');
+        await flip(tester, 'Air purifier at home');
         tester.platformDispatcher.textScaleFactorTestValue = words;
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
@@ -1359,6 +1507,8 @@ void main() {
         ];
         expect(real.top, other.top);
         expect(real.right, lessThan(other.left));
+        await tap(tester, 'Next 30 days');
+        expect(find.text('Days from now'), findsOneWidget);
       });
     }
   });

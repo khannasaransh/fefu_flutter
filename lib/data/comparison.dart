@@ -1,12 +1,16 @@
+import 'dart:math';
+
 import 'package:lung_model/lung_model.dart';
 
 import 'app_state.dart';
+import 'usual_day.dart';
 
 /// What to ask first of someone who does not smoke, for whom none a day would
 /// change nothing.
 const _firstForNonSmokers = 5;
 
-/// A lung's own days lived again, without infections (ADR-0032).
+/// A lung's own days lived again, without infections (ADR-0032), or the days
+/// that follow them.
 class Replay {
   const Replay({
     required this.smoked,
@@ -19,16 +23,17 @@ class Replay {
   /// Cigarettes a day, on average.
   final double smoked;
 
-  /// At birth, and then at the end of each day it lived.
+  /// At birth, and then at the end of each day it lived. Ahead, it starts with
+  /// today. A lung that died before today has only its last value.
   final List<double> health;
 
   /// The years lost at the rate of each of those days.
   final List<double> yearsLost;
 
-  /// How it is after the last whole day, or how it was when it died.
+  /// How it is at the end of these days, or when it died.
   final LungState end;
 
-  /// The calendar day it died, or null if it is alive.
+  /// The calendar day it dies, or null if it lives through them all.
   final int? diedDay;
 
   double get lifespan => end.projectedLifespan;
@@ -59,15 +64,35 @@ class ComparedAir {
   });
   final Place city;
 
-  /// The first day in the other city. Before it, both breathe the same air.
+  /// The first day in the other city. Before it, the air is as it was.
   final int from;
 
-  /// Where the lung really was from then on, the most days first.
+  /// Where the lung really was from then on, the most days first. Ahead, only
+  /// the last week counts, here and below.
   final List<String> ownPlaces;
 
   /// The mean PM2.5 from then on, in µg/m³.
   final double own;
   final double other;
+}
+
+/// Something that keeps bad air out, and whether it is asked about.
+class ComparedProtection {
+  const ComparedProtection({
+    required this.picked,
+    required this.daysUsed,
+    required this.always,
+  });
+
+  /// Used every day, never, or null for as it was.
+  final bool? picked;
+
+  /// Of the finished days, those on which it was really used.
+  final int daysUsed;
+  final bool always;
+
+  /// Whether the other lung has it all the time.
+  bool get on => picked ?? always;
 }
 
 /// The lung as it was, beside what it would have been. A question, not
@@ -79,6 +104,10 @@ class Comparison {
     required this.other,
     required this.perDay,
     required this.air,
+    required this.n95,
+    required this.purifier,
+    required this.days,
+    required this.ahead,
   });
   final int bornDay;
   final Replay real;
@@ -89,48 +118,82 @@ class Comparison {
 
   /// Null when both lungs breathe the same air.
   final ComparedAir? air;
+  final ComparedProtection n95;
+  final ComparedProtection purifier;
+
+  /// How many days are over.
+  final int days;
+
+  /// Whether the two show the next [planDays] days instead of those so far.
+  final bool ahead;
 }
 
 /// Today is left out: part of a day cannot be compared with a daily amount.
 List<ResolvedDay> _wholeDays(Lung lung) =>
     lung.days.sublist(0, lung.days.length - 1);
 
-double _mean(Iterable<double> values) =>
-    values.reduce((a, b) => a + b) / values.length;
+typedef _Dose = ({double cigarettes, double wholeDay, double air, int steps});
 
-/// Replays the days of [lung] with [perDay] cigarettes on each, in the air of
-/// [city], and everything else as it was. Without either, it asks about none
-/// a day, or about a few for someone who smoked none.
+/// Lives the days of [lung] again with [perDay] cigarettes on each, in the air
+/// of [city], with an [n95] outside or a [purifier] at home every day or never,
+/// and everything else as it was. Asked about nothing, it takes none a day, or
+/// a few for someone who smoked none.
+///
+/// With [ahead], both lungs then go on like that for [planDays] days.
 ///
 /// Null until the first day is over.
-Comparison? compare(Lung lung, {int? perDay, CityAir? city}) {
-  final days = _wholeDays(lung);
-  if (days.isEmpty) return null;
+Comparison? compare(
+  Lung lung, {
+  int? perDay,
+  CityAir? city,
+  bool? n95,
+  bool? purifier,
+  bool ahead = false,
+}) {
+  final past = _wholeDays(lung);
+  if (past.isEmpty) return null;
+  final days = ahead ? lung.days : past;
+  final bornDay = days.first.day;
 
-  Replay replay(
-    List<({double cigarettes, double wholeDay, double air})> doses,
-  ) {
+  Replay replay(List<_Dose> doses) {
     final states = simulate(
       lungId: lung.id,
       startAge: lung.startAge,
       days: [
-        for (final (i, d) in doses.indexed)
+        for (final d in doses)
           DayInput(
             dose: d.cigarettes + d.air,
-            steps: days[i].steps,
+            steps: d.steps,
             wholeDay: d.wholeDay + d.air,
           ),
       ],
       infections: false,
     );
+    final shown = ahead
+        ? states.skip(min(past.length, states.length - 1))
+        : states;
     return Replay(
-      smoked: _mean(doses.map((d) => d.cigarettes)),
-      health: [100, for (final s in states) s.health],
-      yearsLost: [0, for (final s in states) s.projectedYearsLost],
+      smoked: mean(
+        doses.skip(ahead ? days.length : 0).map((d) => d.cigarettes),
+      ),
+      health: [if (!ahead) 100, for (final s in shown) s.health],
+      yearsLost: [if (!ahead) 0, for (final s in shown) s.projectedYearsLost],
       end: states.last,
-      diedDay: states.last.death == null ? null : days[states.length - 1].day,
+      diedDay: states.last.death == null ? null : bornDay + states.length - 1,
     );
   }
+
+  /// [planDays] days that are all the same.
+  Iterable<_Dose> goingOn({required double cigarettes, required double air}) =>
+      Iterable.generate(
+        planDays,
+        (_) => (
+          cigarettes: cigarettes,
+          wholeDay: cigarettes,
+          air: air,
+          steps: stepsPerDay,
+        ),
+      );
 
   final from = city?.startsFor(lung);
   final breathed = [for (final d in days) d.pm25];
@@ -143,43 +206,90 @@ Comparison? compare(Lung lung, {int? perDay, CityAir? city}) {
     }
   }
 
-  final real = replay([
-    for (final d in days)
-      (cigarettes: d.cigarettes, wholeDay: d.wholeDay, air: d.airDose),
-  ]);
+  final usual = UsualDay.of(lung);
+  // The finished days whose air is shown, and goes on ahead.
+  final inCity = from == null ? 0 : from - bornDay;
+  final first = ahead
+      ? max(inCity, past.length - lastWeek(past).length)
+      : inCity;
+  final otherPm25 = from == null
+      ? usual.pm25
+      : mean(breathed.sublist(first, past.length));
+
   final picked =
       perDay ??
-      (from != null
+      (from != null || n95 != null || purifier != null
           ? null
-          : real.smoked > 0
+          : past.any((d) => d.cigarettes > 0)
           ? 0
           : _firstForNonSmokers);
-  final start = from == null ? 0 : from - days.first.day;
+
+  ComparedProtection protection(bool? picked, bool Function(ResolvedDay) used) {
+    final daysUsed = past.where(used).length;
+    return ComparedProtection(
+      picked: picked,
+      daysUsed: daysUsed,
+      always: daysUsed == past.length,
+    );
+  }
+
   return Comparison(
-    bornDay: days.first.day,
-    real: real,
+    bornDay: bornDay,
+    days: past.length,
+    ahead: ahead,
+    real: replay([
+      for (final d in days)
+        (
+          cigarettes: d.cigarettes,
+          wholeDay: d.wholeDay,
+          air: d.airDose,
+          steps: d.steps,
+        ),
+      if (ahead)
+        ...goingOn(cigarettes: usual.cigarettes!, air: usual.airDoseWith()),
+    ]),
     other: replay([
       for (final (i, d) in days.indexed)
         (
-          cigarettes: picked?.toDouble() ?? d.cigarettes,
+          // Of today, only the part that is over.
+          cigarettes: picked == null
+              ? d.cigarettes
+              : i < past.length
+              ? picked.toDouble()
+              : picked * d.steps / stepsPerDay,
           wholeDay: picked?.toDouble() ?? d.wholeDay,
           air: airDose(
             breathed[i],
             hoursOutside: d.hoursOutside,
-            n95: d.n95,
-            purifier: d.purifier,
+            n95: n95 ?? d.n95,
+            purifier: purifier ?? d.purifier,
+          ),
+          steps: d.steps,
+        ),
+      if (ahead)
+        ...goingOn(
+          cigarettes: picked?.toDouble() ?? usual.cigarettes!,
+          air: usual.airDoseWith(
+            pm25: otherPm25,
+            masked: switch (n95) {
+              null => null,
+              final on => on ? 1 : 0,
+            },
+            purifier: purifier,
           ),
         ),
     ]),
     perDay: picked,
+    n95: protection(n95, (d) => d.n95),
+    purifier: protection(purifier, (d) => d.purifier),
     air: from == null
         ? null
         : ComparedAir(
             city: city!.place,
             from: from,
-            ownPlaces: _byDays(lung.places.sublist(start, days.length)),
-            own: _mean(days.skip(start).map((d) => d.pm25)),
-            other: _mean(breathed.skip(start)),
+            ownPlaces: _byDays(lung.places.sublist(first, past.length)),
+            own: ahead ? usual.pm25 : mean(past.skip(first).map((d) => d.pm25)),
+            other: otherPm25,
           ),
   );
 }

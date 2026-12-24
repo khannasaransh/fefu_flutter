@@ -541,6 +541,29 @@ void main() {
       );
     });
 
+    test('counts an N95 that is already worn', () async {
+      air.levels = {delhi.cell: 330}; // 15 a day, or 13 with an N95.
+      final store = await onboarded(baseline: 0);
+      for (var day = 1; day <= 8; day++) {
+        now = DateTime(2026, 3, day, 20);
+        await store.setN95(true);
+        await store.setTodayTotal(0);
+        await store.refreshAir();
+      }
+      now = DateTime(2026, 3, 9, 9);
+      await store.refreshAir();
+      var p = await plan(store);
+      expect(p.air, closeTo(13, 1e-9));
+      final actions = [for (final o in p.options) o.action];
+      expect(actions, [PlanAction.purifier], reason: 'an N95 adds nothing');
+
+      // Once it is part of the plan, “if nothing changes” is without it.
+      await store.planAlso(PlanAction.mask, true);
+      p = await plan(store);
+      expect(p.air, closeTo(15, 1e-9));
+      expect(p.withPlan!.yearsLost.last, lessThan(p.asNow.yearsLost.last));
+    });
+
     test('has nothing to suggest when all is well', () async {
       air.levels = {delhi.cell: 5};
       final store = await onboarded(baseline: 0);
