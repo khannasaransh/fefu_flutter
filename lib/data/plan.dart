@@ -58,6 +58,56 @@ class PlanOption {
   final double yearsGain;
 }
 
+enum GoalKind {
+  /// No cigarette at all.
+  smokeFree,
+
+  /// At most [FinalGoal.most] a day. Only a step on the way (ADR-0026).
+  fewer,
+
+  /// An N95 outside on every bad-air day.
+  mask,
+
+  /// A purifier at home.
+  purifier,
+}
+
+/// Where the user wants to get to in the end (ADR-0036).
+class FinalGoal {
+  const FinalGoal(this.kind, {this.most = 0, this.from});
+
+  /// Null for none, and for a kind that only a newer version knows.
+  static FinalGoal? fromJson(Map<String, dynamic>? j) =>
+      switch (GoalKind.values.asNameMap()[j?['kind']]) {
+        null => null,
+        final kind => FinalGoal(kind, most: j!['most'] as int),
+      };
+
+  final GoalKind kind;
+
+  /// Cigarettes a day.
+  final int most;
+
+  /// The first day it should be so, or null when the weekly steps lead there
+  /// without a day. It comes from the plan to stop, so it is not stored here.
+  final int? from;
+
+  Map<String, dynamic> toJson() => {'kind': kind.name, 'most': most};
+
+  @override
+  bool operator ==(Object other) =>
+      other is FinalGoal &&
+      other.kind == kind &&
+      other.most == most &&
+      other.from == from;
+
+  @override
+  int get hashCode => Object.hash(kind, most, from);
+
+  @override
+  String toString() => '${kind.name} $most from $from';
+}
+
 enum PlanStepState { open, done, missed }
 
 /// What the user has committed to.
@@ -67,6 +117,7 @@ class PlanChoices {
     this.startDay = 0,
     this.from = 0,
     this.also = const {},
+    this.aim,
   });
 
   /// [PlanAction.quit], [PlanAction.cutDown] or null.
@@ -80,6 +131,18 @@ class PlanChoices {
 
   /// [PlanAction.mask] and [PlanAction.purifier], when chosen.
   final Set<PlanAction> also;
+
+  /// A final goal without a day for it. Never together with a [goal].
+  final FinalGoal? aim;
+
+  FinalGoal? get finalGoal => switch (goal) {
+    null => aim,
+    PlanAction.cutDown => FinalGoal(
+      GoalKind.smokeFree,
+      from: startDay + 7 * cutDownWeeks,
+    ),
+    _ => FinalGoal(GoalKind.smokeFree, from: startDay),
+  };
 
   bool hasBegun(int day) => goal != null && day >= startDay;
 
@@ -104,8 +167,11 @@ class LungPlan {
     required this.today,
     required this.week,
     required this.airIsFine,
+    this.goalReached = false,
     this.stopDay,
     this.withPlan,
+    this.mayBeTooHopeful = false,
+    this.before,
     this.limitToday,
     this.keptDays = 0,
     this.loggedDays = 0,
@@ -115,6 +181,16 @@ class LungPlan {
 
   final PlanChoices choices;
   PlanAction? get goal => choices.goal;
+  FinalGoal? get finalGoal => choices.finalGoal;
+
+  /// The last 7 finished days were all as the final goal wants them, and today
+  /// is not over the limit. An N95 needs at least one bad-air day among them,
+  /// and a purifier only has to be there.
+  final bool goalReached;
+
+  /// Something was agreed for every day, beside or instead of weekly steps.
+  /// What it changes is then left out of [asNow].
+  bool get isUnderWay => goal != null || choices.also.isNotEmpty;
 
   /// The day picked to stop, while it is still to come.
   final int? stopDay;
@@ -128,8 +204,18 @@ class LungPlan {
   /// What the user agreed to do today.
   final List<({PlanAction action, PlanStepState state})> today;
 
-  /// The next [planDays] days if the plan is kept, or null without one.
+  /// The next [planDays] days if the plan is kept and every weekly step is met,
+  /// from the running one or the suggested one on. Null when there is nothing
+  /// to do.
   final Forecast? withPlan;
+
+  /// [withPlan] has days with fewer cigarettes, but not none. People often
+  /// smoke those harder, and the lung counts them all the same (ADR-0026).
+  final bool mayBeTooHopeful;
+
+  /// What [withPlan] led to a week ago, or on the birth day of a younger lung.
+  /// Null on that day.
+  final ({int day, double yearsLost})? before;
 
   /// The most cigarettes for today, or null without a smoking goal.
   final int? limitToday;
@@ -163,6 +249,7 @@ LungPlan makePlan({
   PlanChoices choices = const PlanChoices(),
   StepLog? steps,
   Map<int, double> airToCome = const {},
+  ({int day, double yearsLost})? before,
 }) {
   final usual = UsualDay.of(lung);
   final smoked = choices.goal != null
@@ -245,7 +332,7 @@ LungPlan makePlan({
           .firstOrNull
           ?.healthGain ??
       0;
-  final protection = [
+  final helpful = [
     if (maskGain >= _worthwhile && !choices.also.contains(PlanAction.mask))
       (kind: StepKind.mask, saves: bare - airWith(mask: true)),
     if (purifierGain >= _worthwhile &&
@@ -253,6 +340,10 @@ LungPlan makePlan({
         !choices.also.contains(PlanAction.purifier))
       (kind: StepKind.purifier, saves: air - airWith(purifier: true)),
   ];
+  // The easiest first, unless the final goal is the other one.
+  final protection = choices.aim?.kind == GoalKind.purifier
+      ? helpful.reversed.toList()
+      : helpful;
 
   final today = lung.today;
   final mask = choices.also.contains(PlanAction.mask);
@@ -277,6 +368,77 @@ LungPlan makePlan({
         o,
   ];
 
+  final week = planWeek(
+    lung: lung,
+    habits: habits,
+    log: steps ?? StepLog(),
+    stoppedOn: limit != null ? choices.startDay : null,
+    hasGoal: choices.goal != null,
+    air: protection,
+  );
+  final recent = week.recent;
+
+  // One beside a goal that has begun is an extra, until it is taken.
+  final step = week.running?.step ?? (limit == null ? week.next : null);
+  final since = week.running?.startDay ?? today.day;
+  WeekStep stepOn(int day) => week.stepAfter(step!, (day - since) ~/ 7);
+
+  /// On average, with the other days of the week as they are now.
+  double smokedWith(WeekStep step) => switch (step.kind) {
+    StepKind.limit => smoked - step.days / 7 * max(0, smoked - step.target),
+    StepKind.smokeFree => (1 - step.days / 7) * recent.onSmokingDays,
+    // Later is not fewer, as far as anyone knows.
+    StepKind.laterStart || StepKind.mask || StepKind.purifier => smoked,
+  };
+
+  /// What one step has brought stays, also when the next is of another kind.
+  double smokedOn(int day) {
+    if (choices.limitOn(day) case final limit?) return limit.toDouble();
+    if (step == null) return smoked;
+    return [
+      smoked,
+      for (var d = day; d >= since; d -= 7) smokedWith(stepOn(d)),
+    ].reduce(min);
+  }
+
+  final lately = lastWeek(lung.finishedDays);
+  final measured = [
+    for (final d in lately.isEmpty ? [today] : lately)
+      if (!d.airEstimated) d,
+  ];
+  final bad = measured.isEmpty
+      ? 0.0
+      : measured.where(hadBadAir).length / measured.length;
+  double airOn(int day) {
+    final now = step == null ? null : stepOn(day);
+    return usual.airDoseWith(
+      masked: mask
+          ? 1
+          : now?.kind == StepKind.mask
+          ? max(masked, min(bad, now!.days / 7))
+          : masked,
+      purifier: purifier || hadPurifier || now?.kind == StepKind.purifier,
+    );
+  }
+
+  /// Null when the day does not tell. Nobody asks someone who does not smoke.
+  int? smokedIn(ResolvedDay d) => d.logged ?? (habits.smokes ? null : 0);
+  final goalReached = switch (choices.finalGoal) {
+    null => false,
+    FinalGoal(kind: GoalKind.smokeFree || GoalKind.fewer, :final most) =>
+      lately.length == 7 &&
+          lately.every((d) => (smokedIn(d) ?? most + 1) <= most) &&
+          // One too many today counts at once.
+          (logged ?? 0) <= most,
+    FinalGoal(kind: GoalKind.mask) =>
+      lately.length == 7 &&
+          lately.any(hadBadAir) &&
+          lately.every((d) => d.n95 || !hadBadAir(d)),
+    FinalGoal(kind: GoalKind.purifier) => habits.purifier,
+  };
+
+  final daysAhead = [for (var i = 1; i <= planDays; i++) today.day + i];
+
   return LungPlan(
     choices: choices,
     airIsFine:
@@ -285,14 +447,8 @@ LungPlan makePlan({
         protection.isEmpty &&
         worthwhile.every((o) => o.action.isSmoking),
     stopDay: choices.goal != null && limit == null ? choices.startDay : null,
-    week: planWeek(
-      lung: lung,
-      habits: habits,
-      log: steps ?? StepLog(),
-      stoppedOn: limit != null ? choices.startDay : null,
-      hasGoal: choices.goal != null,
-      air: protection,
-    ),
+    week: week,
+    goalReached: goalReached,
     today: [
       if (limit != null)
         (
@@ -316,13 +472,13 @@ LungPlan makePlan({
           state: habits.purifier ? PlanStepState.done : PlanStepState.open,
         ),
     ],
-    withPlan: choices.goal == null && choices.also.isEmpty
+    withPlan: step == null && choices.goal == null && choices.also.isEmpty
         ? null
-        : forecast(
-            (i) =>
-                (choices.limitOn(today.day + i) ?? smoked) +
-                airWith(mask: mask, purifier: purifier),
-          ),
+        : forecast((i) => smokedOn(today.day + i) + airOn(today.day + i)),
+    mayBeTooHopeful: daysAhead
+        .map(smokedOn)
+        .any((n) => n > 0 && smoked - n > 1e-6),
+    before: before,
     limitToday: limit,
     keptDays: kept.where((k) => k).length,
     loggedDays: kept.length,

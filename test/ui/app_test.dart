@@ -894,8 +894,10 @@ void main() {
       await go(tester, 'Lung');
       expect(find.text('Plan 0 of 1'), findsOneWidget);
       await go(tester, 'Plan');
-      await tap(tester, 'Stop this goal');
+      expect(find.text('Smoke-free from 29 Mar 2026'), findsOneWidget);
+      await tap(tester, 'Remove');
       expect(find.text('Smoke 8 or fewer'), findsNothing);
+      expect(find.text('Stop from today'), findsOneWidget);
     });
 
     testWidgets('a non-smoker in dirty air is offered protection', (
@@ -981,11 +983,10 @@ void main() {
       await go(tester, 'Plan');
       expect(find.text('9 or fewer cigarettes on 5 of 7 days'), findsOneWidget);
       expect(find.text('You said you smoke about 10 a day.'), findsOneWidget);
-      // Stopping at once comes first.
-      expect(
-        tester.getTopLeft(find.text('Stop from today')).dy,
-        lessThan(tester.getTopLeft(find.text('Start this step')).dy),
-      );
+      // The step is the first thing, and stopping at once comes right after.
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Start this step'), lessThan(top('Stop from today')));
+      expect(top('Stop from today'), lessThan(top('Puff in 30 days')));
       await tap(tester, 'Something else');
       expect(find.text('1 day without a cigarette'), findsOneWidget);
       await tap(tester, 'Something else');
@@ -999,7 +1000,6 @@ void main() {
       expect(find.text('3 of 5 days'), findsOneWidget);
       expect(find.textContaining('Nothing logged yet today'), findsOneWidget);
       expect(find.byTooltip('1 Mar: done'), findsOneWidget);
-      // The step in progress is the first thing now.
       expect(
         tester.getTopLeft(find.text('3 of 5 days')).dy,
         lessThan(tester.getTopLeft(find.text('Stop from today')).dy),
@@ -1030,10 +1030,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('8 or fewer cigarettes on 5 of 7 days'), findsOneWidget);
-      // The result, then stopping, then the next step.
+      // The result, then the next step, then stopping.
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('You did it!'), lessThan(top('Stop from today')));
-      expect(top('Stop from today'), lessThan(top('Start this step')));
+      expect(top('You did it!'), lessThan(top('Start this step')));
+      expect(top('Start this step'), lessThan(top('Stop from today')));
       await tap(tester, 'Start this step');
 
       await logged(8, 14, 12);
@@ -1082,9 +1082,9 @@ void main() {
       await go(tester, 'Plan');
       await tap(tester, 'Pick a stop day');
       await tap(tester, 'OK');
-      expect(find.text('8 Mar 2026'), findsOneWidget);
+      expect(find.text('Smoke-free from 8 Mar 2026'), findsOneWidget);
       expect(find.textContaining('In 7 days'), findsOneWidget);
-      expect(find.text('One small step until then'), findsOneWidget);
+      expect(find.text('One small step until your stop day'), findsOneWidget);
       expect(find.text('Stay smoke-free'), findsNothing);
 
       await tap(tester, 'Change the day');
@@ -1095,9 +1095,9 @@ void main() {
       await open(tester);
       await go(tester, 'Plan');
       expect(find.text('Stay smoke-free'), findsOneWidget);
-      expect(find.text('Your stop day'), findsNothing);
-      await tap(tester, 'Stop this goal');
-      expect(find.text('Ready to stop?'), findsOneWidget);
+      expect(find.textContaining('That is tomorrow'), findsNothing);
+      await tap(tester, 'Remove');
+      expect(find.text('Stop from today'), findsOneWidget);
     });
 
     testWidgets('asks again about stopping after four weeks', (tester) async {
@@ -1111,7 +1111,214 @@ void main() {
       expect(find.text('Is it time to pick a day to stop?'), findsOneWidget);
       await tap(tester, 'Not yet');
       expect(find.text('Is it time to pick a day to stop?'), findsNothing);
-      expect(find.text('Ready to stop?'), findsOneWidget);
+      expect(find.text('Stop from today'), findsOneWidget);
+    });
+
+    testWidgets('a final goal can be chosen, changed and removed', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('Your final goal'), findsOneWidget);
+      await tap(tester, 'Smoke-free, one small step at a time');
+      expect(find.text('Smoke-free'), findsOneWidget);
+      expect(find.text('Stop from today'), findsNothing);
+      expect(find.text('9 or fewer cigarettes on 5 of 7 days'), findsOneWidget);
+
+      await tap(tester, 'Another goal');
+      await tap(tester, 'Keep my goal');
+      expect(find.text('Smoke-free'), findsOneWidget);
+      await tap(tester, 'Another goal');
+      await tap(tester, 'Only a few a day, for now');
+      expect(find.text('3'), findsOneWidget);
+      await tap(tester, 'Save');
+      expect(find.text('No more than 3 a day'), findsOneWidget);
+      expect(find.textContaining('A step on the way'), findsOneWidget);
+      expect(
+        find.textContaining('a few a day still harm the heart'),
+        findsOneWidget,
+      );
+      expect(
+        (await store.load()).plan!.finalGoal,
+        const FinalGoal(GoalKind.fewer, most: 3),
+      );
+
+      // Stopping is still one tap away.
+      await tap(tester, 'Stop today');
+      expect(find.text('Smoke-free from 1 Mar 2026'), findsOneWidget);
+      await tap(tester, 'Remove');
+      expect((await store.load()).plan!.finalGoal, isNull);
+    });
+
+    testWidgets('a few a day is not the end once it is reached', (
+      tester,
+    ) async {
+      await live(baseline: 4);
+      await store.aimFor(const FinalGoal(GoalKind.fewer, most: 3));
+      await logged(1, 8, 3);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.textContaining('You are there'), findsOneWidget);
+      expect(find.textContaining('The next goal is none'), findsOneWidget);
+      expect(find.text('2 or fewer cigarettes on 5 of 7 days'), findsOneWidget);
+
+      await logged(9, 16, 0);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.textContaining('You are past it'), findsOneWidget);
+      expect(find.textContaining('The next goal is none'), findsNothing);
+      await tap(tester, 'Another goal');
+      expect(find.text('Only a few a day, for now'), findsNothing);
+      await tap(tester, 'Stay smoke-free');
+      expect(find.text('Smoke-free'), findsOneWidget);
+    });
+
+    testWidgets('someone who has stopped is not offered to cut down', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await store.planSmoking(PlanAction.quit);
+      await logged(1, 8, 0);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.textContaining('You are there'), findsOneWidget);
+      if (find.text('Another goal').evaluate().isNotEmpty) {
+        await tap(tester, 'Another goal');
+      }
+      expect(find.text('Only a few a day, for now'), findsNothing);
+      expect(find.text('Cut down over 4 weeks'), findsNothing);
+    });
+
+    testWidgets('choosing the same goal again closes the choice', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await store.aimFor(const FinalGoal(GoalKind.fewer, most: 3));
+      await open(tester);
+      await go(tester, 'Plan');
+      await tap(tester, 'Another goal');
+      await tap(tester, 'Only a few a day, for now');
+      await tap(tester, 'Save');
+      expect(find.text('No more than 3 a day'), findsOneWidget);
+      expect(find.text('Keep my goal'), findsNothing);
+    });
+
+    testWidgets('a non-smoker with everything in the plan has goals too', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 125.4};
+      await live(baseline: 0);
+      await store.refreshAir();
+      await store.planAlso(PlanAction.mask, true);
+      await store.planAlso(PlanAction.purifier, true);
+      await open(tester);
+      await go(tester, 'Plan');
+      await tap(tester, 'An N95 on every bad-air day');
+      expect((await store.load()).plan!.finalGoal!.kind, GoalKind.mask);
+    });
+
+    testWidgets('a goal without a day still gets the question about one', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await store.aimFor(const FinalGoal(GoalKind.smokeFree));
+      await store.acceptStep(
+        const WeekStep(StepKind.limit, days: 5, target: 9),
+      );
+      await logged(1, 28, 9);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('Is it time to pick a day to stop?'), findsOneWidget);
+      expect(find.text('Your final goal'), findsOneWidget);
+      expect(find.text('Only a few a day, for now'), findsNothing);
+      await tap(tester, 'Not yet');
+      expect(find.text('Is it time to pick a day to stop?'), findsNothing);
+      expect(find.text('Smoke-free'), findsOneWidget);
+    });
+
+    testWidgets('someone who has stopped can aim to stay there', (
+      tester,
+    ) async {
+      await live(baseline: 4);
+      await logged(1, 8, 0);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('Stop from today'), findsNothing);
+      await tap(tester, 'Stay smoke-free');
+      expect(find.text('Smoke-free'), findsOneWidget);
+      expect(find.textContaining('You are there'), findsOneWidget);
+    });
+
+    testWidgets('a non-smoker picks a final goal for the air', (tester) async {
+      air.levels = {delhi.cell: 125.4};
+      await live(baseline: 0);
+      await store.refreshAir();
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('Your final goal'), findsOneWidget);
+      expect(find.textContaining('heart'), findsNothing);
+      await tap(tester, 'An air purifier at home');
+      expect(
+        (await store.load()).plan!.finalGoal,
+        const FinalGoal(GoalKind.purifier),
+      );
+      expect(find.text('Get an air purifier for home'), findsOneWidget);
+      expect(find.text('Puff in 30 days'), findsOneWidget);
+      expect(find.textContaining('smoke the remaining'), findsNothing);
+    });
+
+    testWidgets('the 30 days show both ways, and what to think of them', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 10);
+      await store.refreshAir();
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('Puff in 30 days'), findsOneWidget);
+      expect(
+        find.text('4.3 years lost with a small step each week'),
+        findsOneWidget,
+      );
+      expect(find.text('6.1 years if nothing changes'), findsOneWidget);
+      expect(find.textContaining('smoke the remaining'), findsOneWidget);
+      expect(
+        find.textContaining('estimate, not medical advice'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('This has moved'), findsNothing);
+      await tap(tester, 'Stop from today');
+      expect(find.text('0 years lost with your plan'), findsOneWidget);
+      expect(find.textContaining('smoke the remaining'), findsNothing);
+    });
+
+    testWidgets('says when the 30 days have moved', (tester) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 10);
+      await store.refreshAir();
+      await logged(1, 4, 10);
+      await logged(5, 10, 5);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(
+        find.textContaining('This has moved. On 4 Mar it was 4.4 years'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says nothing about 30 days that stayed the same', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 10);
+      await store.refreshAir();
+      await store.planSmoking(PlanAction.quit);
+      await logged(1, 3, 0);
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('0 years lost with your plan'), findsOneWidget);
+      expect(find.textContaining('This has moved'), findsNothing);
     });
 
     testWidgets('someone who hardly smokes is not told to cut down', (
@@ -1146,6 +1353,72 @@ void main() {
         expect(find.text('Keep my step'), findsOneWidget);
       });
     }
+
+    group('on a small phone the step is there without scrolling', () {
+      Future<void> sees(WidgetTester tester, String step) async {
+        await open(tester);
+        tester.view.physicalSize = const Size(320, 568);
+        await go(tester, 'Plan');
+        final box = tester.getRect(find.text(step));
+        expect(box.top, greaterThan(0));
+        expect(
+          box.bottom,
+          lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy),
+        );
+      }
+
+      const nine = WeekStep(StepKind.limit, days: 5, target: 9);
+      testWidgets('to start with', (tester) async {
+        await live(baseline: 10);
+        await sees(tester, 'Start this step');
+      });
+      testWidgets('while it runs', (tester) async {
+        await live(baseline: 10);
+        await store.acceptStep(nine);
+        await store.planSmoking(PlanAction.quit, on: dayOf(now) + 9);
+        await sees(tester, '0 of 5 days');
+      });
+      testWidgets('after a week that went well', (tester) async {
+        await live(baseline: 10);
+        await store.acceptStep(nine);
+        await logged(1, 7, 9);
+        await sees(tester, '8 or fewer cigarettes on 5 of 7 days');
+      });
+      testWidgets('while being asked about a stop day', (tester) async {
+        await live(baseline: 10);
+        await store.acceptStep(nine);
+        await logged(1, 7, 12);
+        await store.acceptStep(nine);
+        await logged(8, 14, 12);
+        await sees(tester, '10 or fewer cigarettes on 5 of 7 days');
+        expect(find.text('Is it time to pick a day to stop?'), findsOneWidget);
+      });
+      testWidgets('for a non-smoker', (tester) async {
+        air.levels = {delhi.cell: 125.4};
+        await live(baseline: 0);
+        await store.refreshAir();
+        await sees(tester, 'Start this step');
+      });
+      testWidgets('after a week, beside daily protection', (tester) async {
+        air.levels = {delhi.cell: 125.4};
+        await live(baseline: 10);
+        await store.refreshAir();
+        await store.planAlso(PlanAction.mask, true);
+        await store.planAlso(PlanAction.purifier, true);
+        await store.acceptStep(nine);
+        await logged(1, 7, 12);
+        await sees(tester, '9 or fewer cigarettes on 5 of 7 days');
+      });
+      testWidgets('beside a goal for today', (tester) async {
+        air.levels = {delhi.cell: 125.4};
+        await live(baseline: 10);
+        await store.refreshAir();
+        await store.acceptStep(const WeekStep(StepKind.mask, days: 3));
+        await store.planSmoking(PlanAction.cutDown);
+        await sees(tester, '0 of 3 days');
+        expect(find.text('Smoke 8 or fewer'), findsOneWidget);
+      });
+    });
 
     testWidgets('says so when there is nothing to improve', (tester) async {
       air.levels = {delhi.cell: 5};

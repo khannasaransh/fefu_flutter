@@ -36,7 +36,7 @@ class UsualDay {
     ];
     final today = lung.today;
     return UsualDay(
-      cigarettes: week.isEmpty ? null : mean(week.map((d) => d.cigarettes)),
+      cigarettes: week.isEmpty ? null : mean(week.map((d) => d.wholeDay)),
       pm25: aired.isEmpty ? today.pm25 : mean(aired),
       hoursOutside: today.hoursOutside,
       masked: week.isEmpty ? 0 : mean(week.map((d) => d.n95 ? 1 : 0)),
@@ -44,7 +44,8 @@ class UsualDay {
     );
   }
 
-  /// Null until the first day is over.
+  /// Null until the first day is over. A birth day that is only a part counts
+  /// as a whole one (ADR-0033).
   final double? cigarettes;
 
   /// In µg/m³.

@@ -110,6 +110,13 @@ class AppStore {
     });
   }
 
+  /// Sets a final goal without a day for it, in place of any other, or drops
+  /// the final goal with null. [planSmoking] sets one with a day.
+  Future<void> aimFor(FinalGoal? goal) {
+    assert(goal?.from == null);
+    return _add('plan', {'goal': null, 'aim': goal?.toJson()});
+  }
+
   /// "Not yet", when asked about a day to stop.
   Future<void> postponeStopDay() => _add('plan', {'postponed': true});
 
@@ -382,128 +389,13 @@ class AppStore {
   Future<AppSnapshot> load() async {
     final now = _clock();
     final rows = await _rows();
-
-    Place? place;
-    var habits = const Habits();
-    RecordRow? born;
-    final births = <String, RecordRow>{};
-    final memorials = <Memorial>[];
-    final dead = <String>{};
-    AqiScale? pickedScale;
-    var eveningCheck = true;
-    var look = CharacterLook.fefu;
-    var backdrop = Backdrop.sky;
-    var choices = const PlanChoices();
-    var steps = StepLog();
-    int? breathingSince;
-    final breathed = <int>{};
-    final events = <LungEvent>[];
-    for (final r in rows) {
-      final at = DateTime.fromMillisecondsSinceEpoch(r.at);
-      final p = jsonDecode(r.payload) as Map<String, dynamic>;
-      double? number(String key) => (p[key] as num?)?.toDouble();
-      switch (r.kind) {
-        case 'born':
-          born = r;
-          steps = StepLog();
-          births[r.id] = r;
-        case 'died':
-          final birth = births[p['lungId']]!;
-          dead.add(birth.id);
-          memorials.insert(
-            0,
-            Memorial(
-              name: (jsonDecode(birth.payload) as Map)['name'] as String,
-              cause: DeathCause.values.byName(p['cause'] as String),
-              age: number('age')!,
-              bornDay: birth.day,
-              diedDay: p['day'] as int,
-              averageDose: number('averageDose')!,
-            ),
-          );
-        case 'catchUp':
-          steps.away(p['from'] as int, p['to'] as int);
-          events.add(
-            CatchUp(
-              at,
-              r.day,
-              from: p['from'] as int,
-              to: p['to'] as int,
-              perDay: number('perDay')!,
-            ),
-          );
-        case 'place':
-          place = Place.fromJson(p);
-        case 'habits':
-          final h = HabitsChanged(
-            at,
-            r.day,
-            baseline: number('baseline'),
-            hoursOutside: number('hoursOutside'),
-            purifier: p['purifier'] as bool?,
-          );
-          events.add(h);
-          habits = Habits(
-            baseline: h.baseline ?? habits.baseline,
-            hoursOutside: h.hoursOutside ?? habits.hoursOutside,
-            purifier: h.purifier ?? habits.purifier,
-          );
-        case 'prefs':
-          if (p.containsKey('aqiScale')) {
-            final name = p['aqiScale'] as String?;
-            pickedScale = name == null ? null : AqiScale.values.byName(name);
-          }
-          eveningCheck = p['eveningCheck'] as bool? ?? eveningCheck;
-          // A newer version, backed up from another phone, may know more looks.
-          // FeFu was saved as Mochi at first (ADR-0029).
-          look = p['look'] == 'mochi'
-              ? CharacterLook.fefu
-              : CharacterLook.values.asNameMap()[p['look']] ?? look;
-          backdrop = Backdrop.values.asNameMap()[p['backdrop']] ?? backdrop;
-        case 'plan':
-          final newGoal = p.containsKey('goal');
-          final goal = p['goal'] as String?;
-          final startDay = p['on'] as int? ?? r.day;
-          if (newGoal) {
-            steps.goalChanged(
-              r.day,
-              replacesStep:
-                  choices.hasBegun(r.day) || goal != null && startDay <= r.day,
-            );
-          }
-          if (p['postponed'] == true) steps.postpone(r.day);
-          choices = PlanChoices(
-            goal: !newGoal
-                ? choices.goal
-                : goal == null
-                ? null
-                : PlanAction.values.byName(goal),
-            startDay: newGoal ? startDay : choices.startDay,
-            from: p['from'] as int? ?? choices.from,
-            also: {
-              for (final a in [PlanAction.mask, PlanAction.purifier])
-                if (p[a.name] as bool? ?? choices.also.contains(a)) a,
-            },
-          );
-        case 'step':
-          steps.choose(WeekStep.fromJson(p), r.day);
-        case 'away':
-          steps.away(p['from'] as int, p['to'] as int);
-        case 'breathStep':
-          breathingSince = p['on'] == true ? r.day : null;
-        case 'breath':
-          breathed.add(r.day);
-        case 'smoke':
-          events.add(Smoked(at, r.day));
-        case 'total':
-          events.add(SmokeTotal(at, r.day, p['count'] as int?));
-        case 'n95':
-          events.add(N95Worn(at, r.day, p['worn'] as bool));
-      }
-    }
+    final recorded = _RecordState.of(rows);
+    final _RecordState(:place, :habits, :steps, :choices, :memorials) =
+        recorded;
+    final born = recorded.born;
     if (born == null) return const AppSnapshot(phase: AppPhase.onboarding);
 
-    if (dead.contains(born.id)) {
+    if (recorded.dead.contains(born.id)) {
       return AppSnapshot(
         phase: AppPhase.dead,
         place: place,
@@ -512,24 +404,20 @@ class AppStore {
       );
     }
 
-    final p = jsonDecode(born.payload) as Map<String, dynamic>;
-    final bornAt = DateTime.fromMillisecondsSinceEpoch(born.at);
-    final startAge = (p['startAge'] as num).toDouble();
-    final placeByHour = _placeByHour(rows, dayOf(bornAt), dayOf(now));
-    final days = resolveDays(
-      bornAt: bornAt,
-      now: now,
-      events: events,
-      pm25ByDay: await _pm25ByDay(placeByHour, dayOf(bornAt), dayOf(now)),
-    );
-    final states = simulate(
-      lungId: born.id,
-      startAge: startAge,
-      days: [for (final d in days) d.input],
-      modelVersion: p['model'] as int,
-    );
-
     final today = dayOf(now);
+    final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(born.at));
+    final placeByHour = _placeByHour(rows, birthDay, today);
+    final pm25ByDay = await _pm25ByDay(placeByHour, birthDay, today);
+    Lung lungAt(DateTime now, _RecordState recorded) => _lungAt(
+      now,
+      born: born,
+      events: recorded.events,
+      pm25ByDay: pm25ByDay,
+      placeByHour: placeByHour,
+    );
+    final lung = lungAt(now, recorded);
+    final Lung(:days, :states) = lung;
+
     final lastOpen = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
     final longAway = today - lastOpen >= _absenceDays;
     final wasAway = habits.smokes && longAway;
@@ -561,24 +449,32 @@ class AppStore {
     }
 
     final answered = days.last.logged != null;
-    final lung = Lung(
-      id: born.id,
-      name: p['name'] as String,
-      startAge: startAge,
-      bornAt: bornAt,
-      days: days,
-      places: [for (final d in days) _mainPlace(placeByHour, d.day)],
-      states: states,
-    );
+
+    /// What the plan led to on an earlier day, by the end of it.
+    ({int day, double yearsLost})? milestoneOn(int day) {
+      final then = dayStart(day + 1).subtract(const Duration(milliseconds: 1));
+      final past = _RecordState.of([
+        for (final r in rows)
+          if (r.at <= then.millisecondsSinceEpoch) r,
+      ]);
+      final years = makePlan(
+        lung: lungAt(then, past),
+        habits: past.habits,
+        choices: past.choices,
+        steps: past.steps,
+      ).withPlan?.yearsLost.last;
+      return years == null ? null : (day: day, yearsLost: years);
+    }
+
     return AppSnapshot(
       phase: wasAway ? AppPhase.catchUp : AppPhase.alive,
-      aqiScale: pickedScale ?? AqiScale.forCountry(place?.country),
-      aqiScaleIsAuto: pickedScale == null,
-      eveningCheck: eveningCheck,
-      look: look,
-      backdrop: backdrop,
+      aqiScale: recorded.pickedScale ?? AqiScale.forCountry(place?.country),
+      aqiScaleIsAuto: recorded.pickedScale == null,
+      eveningCheck: recorded.eveningCheck,
+      look: recorded.look,
+      backdrop: recorded.backdrop,
       reminders: [
-        if (habits.smokes && eveningCheck)
+        if (habits.smokes && recorded.eveningCheck)
           for (var i = answered ? 1 : 0; i < 7; i++)
             if (DateTime(now.year, now.month, now.day + i, 20) case final at
                 when at.isAfter(now))
@@ -589,11 +485,11 @@ class AppStore {
       memorials: memorials,
       askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
       lung: lung,
-      breathing: breathingSince == null
+      breathing: recorded.breathingSince == null
           ? null
           : BreathingWeek.of(
-              since: breathingSince,
-              done: breathed,
+              since: recorded.breathingSince!,
+              done: recorded.breathed,
               today: today,
             ),
       plan: makePlan(
@@ -601,6 +497,7 @@ class AppStore {
         habits: habits,
         choices: choices,
         steps: steps,
+        before: birthDay < today ? milestoneOn(max(birthDay, today - 7)) : null,
         airToCome: {
           if (place != null)
             for (final MapEntry(key: hour, value: pm) in (await _airHours(
@@ -611,6 +508,38 @@ class AppStore {
                   hour * Duration.millisecondsPerHour,
                 ).hour: pm,
         },
+      ),
+    );
+  }
+
+  Lung _lungAt(
+    DateTime now, {
+    required RecordRow born,
+    required List<LungEvent> events,
+    required Map<int, double> pm25ByDay,
+    required Map<int, Place> placeByHour,
+  }) {
+    final p = jsonDecode(born.payload) as Map<String, dynamic>;
+    final bornAt = DateTime.fromMillisecondsSinceEpoch(born.at);
+    final startAge = (p['startAge'] as num).toDouble();
+    final days = resolveDays(
+      bornAt: bornAt,
+      now: now,
+      events: events,
+      pm25ByDay: pm25ByDay,
+    );
+    return Lung(
+      id: born.id,
+      name: p['name'] as String,
+      startAge: startAge,
+      bornAt: bornAt,
+      days: days,
+      places: [for (final d in days) _mainPlace(placeByHour, d.day)],
+      states: simulate(
+        lungId: born.id,
+        startAge: startAge,
+        days: [for (final d in days) d.input],
+        modelVersion: p['model'] as int,
       ),
     );
   }
@@ -627,4 +556,142 @@ class AppStore {
     return lived.last.day < today &&
         !lived.any((d) => d.airEstimated && d.day >= today - _backfillDays);
   }
+}
+
+/// What the records add up to, oldest first, before any day is worked out.
+class _RecordState {
+  _RecordState._();
+
+  factory _RecordState.of(List<RecordRow> rows) {
+    final recorded = _RecordState._();
+    for (final r in rows) {
+      final at = DateTime.fromMillisecondsSinceEpoch(r.at);
+      final p = jsonDecode(r.payload) as Map<String, dynamic>;
+      double? number(String key) => (p[key] as num?)?.toDouble();
+      switch (r.kind) {
+        case 'born':
+          recorded.born = r;
+          recorded.steps = StepLog();
+          recorded.births[r.id] = r;
+        case 'died':
+          final birth = recorded.births[p['lungId']]!;
+          recorded.dead.add(birth.id);
+          recorded.memorials.insert(
+            0,
+            Memorial(
+              name: (jsonDecode(birth.payload) as Map)['name'] as String,
+              cause: DeathCause.values.byName(p['cause'] as String),
+              age: number('age')!,
+              bornDay: birth.day,
+              diedDay: p['day'] as int,
+              averageDose: number('averageDose')!,
+            ),
+          );
+        case 'catchUp':
+          recorded.steps.away(p['from'] as int, p['to'] as int);
+          recorded.events.add(
+            CatchUp(
+              at,
+              r.day,
+              from: p['from'] as int,
+              to: p['to'] as int,
+              perDay: number('perDay')!,
+            ),
+          );
+        case 'place':
+          recorded.place = Place.fromJson(p);
+        case 'habits':
+          final h = HabitsChanged(
+            at,
+            r.day,
+            baseline: number('baseline'),
+            hoursOutside: number('hoursOutside'),
+            purifier: p['purifier'] as bool?,
+          );
+          recorded.events.add(h);
+          recorded.habits = Habits(
+            baseline: h.baseline ?? recorded.habits.baseline,
+            hoursOutside: h.hoursOutside ?? recorded.habits.hoursOutside,
+            purifier: h.purifier ?? recorded.habits.purifier,
+          );
+        case 'prefs':
+          if (p.containsKey('aqiScale')) {
+            final name = p['aqiScale'] as String?;
+            recorded.pickedScale = name == null
+                ? null
+                : AqiScale.values.byName(name);
+          }
+          recorded.eveningCheck =
+              p['eveningCheck'] as bool? ?? recorded.eveningCheck;
+          // A newer version, backed up from another phone, may know more looks.
+          // FeFu was saved as Mochi at first (ADR-0029).
+          recorded.look = p['look'] == 'mochi'
+              ? CharacterLook.fefu
+              : CharacterLook.values.asNameMap()[p['look']] ?? recorded.look;
+          recorded.backdrop =
+              Backdrop.values.asNameMap()[p['backdrop']] ?? recorded.backdrop;
+        case 'plan':
+          final newGoal = p.containsKey('goal');
+          final goal = p['goal'] as String?;
+          final hasGoal = recorded.choices.goal != null;
+          final startDay = p['on'] as int? ?? r.day;
+          if (newGoal && (goal != null || hasGoal)) {
+            recorded.steps.goalChanged(
+              r.day,
+              replacesStep:
+                  recorded.choices.hasBegun(r.day) ||
+                  goal != null && startDay <= r.day,
+            );
+          }
+          if (p['postponed'] == true) recorded.steps.postpone(r.day);
+          recorded.choices = PlanChoices(
+            goal: !newGoal
+                ? recorded.choices.goal
+                : goal == null
+                ? null
+                : PlanAction.values.byName(goal),
+            startDay: newGoal ? startDay : recorded.choices.startDay,
+            from: p['from'] as int? ?? recorded.choices.from,
+            also: {
+              for (final a in [PlanAction.mask, PlanAction.purifier])
+                if (p[a.name] as bool? ?? recorded.choices.also.contains(a)) a,
+            },
+            aim: newGoal
+                ? FinalGoal.fromJson(p['aim'] as Map<String, dynamic>?)
+                : recorded.choices.aim,
+          );
+        case 'step':
+          recorded.steps.choose(WeekStep.fromJson(p), r.day);
+        case 'away':
+          recorded.steps.away(p['from'] as int, p['to'] as int);
+        case 'breathStep':
+          recorded.breathingSince = p['on'] == true ? r.day : null;
+        case 'breath':
+          recorded.breathed.add(r.day);
+        case 'smoke':
+          recorded.events.add(Smoked(at, r.day));
+        case 'total':
+          recorded.events.add(SmokeTotal(at, r.day, p['count'] as int?));
+        case 'n95':
+          recorded.events.add(N95Worn(at, r.day, p['worn'] as bool));
+      }
+    }
+    return recorded;
+  }
+
+  Place? place;
+  var habits = const Habits();
+  RecordRow? born;
+  final births = <String, RecordRow>{};
+  final memorials = <Memorial>[];
+  final dead = <String>{};
+  AqiScale? pickedScale;
+  var eveningCheck = true;
+  var look = CharacterLook.fefu;
+  var backdrop = Backdrop.sky;
+  var choices = const PlanChoices();
+  var steps = StepLog();
+  int? breathingSince;
+  final breathed = <int>{};
+  final events = <LungEvent>[];
 }

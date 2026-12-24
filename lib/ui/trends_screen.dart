@@ -168,12 +168,16 @@ class ChartCard extends StatelessWidget {
     required this.chart,
     this.legend = const [],
     this.height = 180,
+    this.remarks = const [],
   });
   final String title;
   final String note;
   final Widget chart;
   final List<(String, Color)> legend;
   final double height;
+
+  /// What to know about the chart, in small print below it.
+  final List<String> remarks;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +205,11 @@ class ChartCard extends StatelessWidget {
               height: height,
               child: DrawnIn(child: chart),
             ),
+            for (final remark in remarks)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(remark, style: theme.textTheme.bodySmall),
+              ),
           ],
         ),
       ),

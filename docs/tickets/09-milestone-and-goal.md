@@ -6,13 +6,20 @@
 
 **Blocked by:** [07: Steps that follow your results](07-step-results.md)
 
-**Status:** ready-for-agent
+**Status:** done (2026-12-24, not committed)
 
-- [ ] The user can choose and change a final goal
-- [ ] A goal above zero is shown as a step, with one plain line saying that a few a day still harms the heart
-- [ ] The forecast for cutting down says it may be too hopeful, because people often smoke the remaining ones harder
-- [ ] The 30-day milestone shows the expected years lost (ADR-0033) if the steps are kept, next to "if nothing changes"
-- [ ] The milestone is worked out again as real days come in, and says so when it has moved
-- [ ] Health numbers are labelled "estimate, not medical advice"
-- [ ] On a small phone the weekly step can be seen without scrolling
-- [ ] Tests cover smokers and non-smokers
+- [x] The user can choose and change a final goal
+- [x] A goal above zero is shown as a step, with one plain line saying that a few a day still harms the heart
+- [x] The forecast for cutting down says it may be too hopeful, because people often smoke the remaining ones harder
+- [x] The 30-day milestone shows the expected years lost (ADR-0033) if the steps are kept, next to "if nothing changes"
+- [x] The milestone is worked out again as real days come in, and says so when it has moved
+- [x] Health numbers are labelled "estimate, not medical advice"
+- [x] On a small phone the weekly step can be seen without scrolling
+- [x] Tests cover smokers and non-smokers
+
+**Decided while building:** [ADR-0036](../adr/0036-final-goal-and-milestone.md)
+
+**Notes:**
+- The step now comes before the ways to stop, which changes the order from ADR-0034.
+- A few a day can be reached, but the steps then go on towards none.
+- Not tried on a real phone.

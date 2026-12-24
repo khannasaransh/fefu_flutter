@@ -1,6 +1,6 @@
 # ADR-0030: Simpler screens
 
-**Status:** Proposed · 2026-12-23 · Changes details of ADR-0026 and ADR-0028. Open Air, FeFu, holding to log and the phone's home without tabs all stay.
+**Status:** Proposed · 2026-12-23 · Changes details of ADR-0026 and ADR-0028. Open Air, FeFu, holding to log and the phone's home without tabs all stay. · The forecast is also drawn for a weekly step since ADR-0036
 
 ## Context
 On small phones, and with large text, the sheet covered the log button. Plan opened with a flat chart, and listed each chosen action twice. The purifier switch was on three screens.

@@ -8,7 +8,7 @@
 | 2nd | 3 |
 | 3rd | 5 |
 | 4th | 8 |
-| Every one after that | free |
+| Every one after that | 15 |
 
 **Decisions** ([ADR-0035](../adr/0035-paying-for-a-lung.md))
 - A bought lung that dies of a crisis within 30 days of being bought is replaced for free, once per purchase. The next price does not go up.

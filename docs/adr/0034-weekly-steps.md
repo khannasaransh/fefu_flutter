@@ -1,6 +1,6 @@
 # ADR-0034: One small step a week
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0026 · Tickets [06](../tickets/06-weekly-step.md), [07](../tickets/07-step-results.md) and [08](../tickets/08-air-steps.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0026 · Order on the Plan changed in ADR-0036 · Tickets [06](../tickets/06-weekly-step.md), [07](../tickets/07-step-results.md) and [08](../tickets/08-air-steps.md)
 
 ## Context
 Stopping, or cutting down to zero, is a big decision. Someone who was not ready for it had nothing to do on the Plan. The [research](../research/quit-plan.md#the-rules) suggests small steps for them, and asking about a stop day again from time to time. People who do not smoke had no weekly goal at all.
@@ -14,7 +14,7 @@ Stopping, or cutting down to zero, is a big decision. Someone who was not ready 
 - **The easiest comes first.** Below 60 health, what saves most in that week comes first, measured in cigarette-equivalents so that smoking and air can be compared. The same history always gives the same step.
 - **A later first cigarette** is only for people who log each one as they smoke it. Totals have no times.
 - **A day without a log is not a success**, and it is not called a failure either: it is shown as “not logged”.
-- **Stopping at once stays on offer.** A **stop day** can also be picked up to 14 days ahead; the step carries on until then. The question comes back after 4 weeks. The Plan shows the result of a week first, then stopping, then the next step.
+- **Stopping at once stays on offer.** A **stop day** can also be picked up to 14 days ahead; the step carries on until then. The question comes back after 4 weeks. The Plan shows the result of a week first, then the next step, then stopping (ADR-0036).
 
 **After the week**
 - **Met:** a notch more, or further if the days went better than that. **Missed:** the same again. **Missed twice in a row:** a notch less, with a stop day beside it. “Not yet” is fine, and the easier step stays.

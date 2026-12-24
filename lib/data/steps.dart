@@ -50,6 +50,9 @@ const _badAir = 35.4;
 
 bool isBadAir(double pm25) => pm25 > _badAir;
 
+/// A day without data does not count as one.
+bool hadBadAir(ResolvedDay day) => !day.airEstimated && isBadAir(day.pm25);
+
 /// Something small to do on [days] days of one week (ADR-0034).
 class WeekStep {
   const WeekStep(this.kind, {required this.days, this.target = 0});
@@ -415,6 +418,16 @@ class WeekPlan {
 
   WeekStep? harder(WeekStep step) => _harder(step, recent);
   WeekStep? easier(WeekStep step) => _easier(step, recent);
+
+  /// The step [weeks] after [first], when every one is met and the next asks
+  /// for a notch more.
+  WeekStep stepAfter(WeekStep first, int weeks) {
+    var step = first;
+    for (var i = 0; i < weeks; i++) {
+      step = harder(step) ?? step;
+    }
+    return step;
+  }
 }
 
 /// [stoppedOn] is the day a smoking goal began, which needs no smoking step.
@@ -435,10 +448,7 @@ WeekPlan planWeek({
   final smokes = !stopping && (habits.smokes || recent.onSmokingDays > 0);
   final poorHealth = lung.state.health < _poorHealth;
   final before = lastWeek(lung.finishedDays);
-  final hadBadAir = [
-    ...before,
-    lung.today,
-  ].any((d) => !d.airEstimated && isBadAir(d.pm25));
+  final needsMask = [...before, lung.today].any(hadBadAir);
   final worn = before.where((d) => d.n95).length;
   final firstMask = min(_week, max(_firstMaskDays, worn + 1));
   final candidates = <_Saving>[
@@ -446,7 +456,7 @@ WeekPlan planWeek({
     for (final (:kind, :saves) in air)
       if (kind == StepKind.purifier)
         (step: WeekStep(kind, days: 1), saves: _week * saves)
-      else if (hadBadAir)
+      else if (needsMask)
         (step: WeekStep(kind, days: firstMask), saves: firstMask * saves),
   ];
   // The easiest first, until there is no time to lose.
@@ -538,7 +548,7 @@ StepRun _follow(WeekStep step, int startDay, Lung lung, {int? endedOn}) {
     // Someone who flies east can be born a day later than their step.
     if (day < birth) return StepMark.unknown;
     final d = lung.days[day - birth];
-    if (step.kind == StepKind.mask && (d.airEstimated || !isBadAir(d.pm25))) {
+    if (step.kind == StepKind.mask && !hadBadAir(d)) {
       return day < today ? StepMark.notNeeded : StepMark.today;
     }
     final kept = _keeps(step, d);

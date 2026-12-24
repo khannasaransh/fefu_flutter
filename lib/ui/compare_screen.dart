@@ -213,7 +213,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             _YearsDayByDay(comparison),
             const SizedBox(height: 20),
             Text(
-              _smallPrint(comparison, planned: app.plan?.withPlan != null),
+              _smallPrint(comparison, planned: app.plan?.isUnderWay ?? false),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
