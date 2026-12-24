@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "460349402566",
+    "project_id": "fefu-37eaf",
+    "storage_bucket": "fefu-37eaf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:460349402566:android:8545539dd1c07f81e516c7",
+        "android_client_info": {
+          "package_name": "com.app.fefu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGoW3v6pu7-bxha30ZSqqn_k-J4yr6a64"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
