@@ -418,21 +418,26 @@ void main() {
       for (var i = 0; i < count; i++) DateTime(2026, 3, from + i, 20),
     ];
 
+    Future<List<DateTime>> planned(AppStore store) async => [
+      for (final n in (await store.load()).notices)
+        if (n.type == NoticeType.eveningCheck) n.at,
+    ];
+
     test('cover the next week and skip a day already answered', () async {
       final store = await onboarded();
       now = DateTime(2026, 3, 1, 9);
-      expect((await store.load()).reminders, evenings(1, 7));
+      expect(await planned(store), evenings(1, 7));
       await store.logCigarette();
-      expect((await store.load()).reminders, evenings(2, 6));
+      expect(await planned(store), evenings(2, 6));
     });
 
     test('stop when switched off, and never go to non-smokers', () async {
       final store = await onboarded();
       await store.updatePrefs(eveningCheck: false);
-      expect((await store.load()).reminders, isEmpty);
+      expect(await planned(store), isEmpty);
       await store.updatePrefs(eveningCheck: true);
       await store.updateHabits(baseline: 0);
-      expect((await store.load()).reminders, isEmpty);
+      expect(await planned(store), isEmpty);
     });
   });
 

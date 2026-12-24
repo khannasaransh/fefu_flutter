@@ -1,6 +1,6 @@
 # ADR-0015: Notifications
 
-**Status:** Accepted · 2026-12-22
+**Status:** Accepted · 2026-12-22 · Switches, daily limit and milestones: [ADR-0038](0038-reached-milestones.md)
 
 ## Decision
 | Type | Example |

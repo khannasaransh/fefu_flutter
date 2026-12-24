@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
-import '../data/app_state.dart';
+import '../data/app_store.dart';
 import 'memorial_screen.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -119,6 +119,30 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               ),
             ),
           ],
+          const SectionTitle('Milestones'),
+          if (app.smokeFreeDays case final days? when days.inAll > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(smokeFreeLine(days)),
+            ),
+          if (app.milestones.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                app.smokeFreeDays == null
+                    ? 'The first one comes with fewer years lost.'
+                    : 'They come with smoke-free days and with fewer years '
+                          'lost, and they stay.',
+              ),
+            )
+          else
+            for (final m in app.milestones)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: Icon(milestoneIcon(m)),
+                title: Text(milestoneTitle(m)),
+                subtitle: Text(longDate(m.day)),
+              ),
           const SectionTitle('Memorial wall'),
           if (app.memorials.isEmpty)
             const Padding(
@@ -141,6 +165,11 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
     );
   }
 }
+
+IconData milestoneIcon(Milestone m) => switch (m.kind) {
+  MilestoneKind.inARow || MilestoneKind.smokeFree => Icons.smoke_free,
+  MilestoneKind.wonBack => Icons.trending_up,
+};
 
 const _todaySoFar = 'Today so far';
 

@@ -1,3 +1,5 @@
+import 'package:airapp_flutter/data/milestones.dart';
+import 'package:airapp_flutter/data/notices.dart';
 import 'package:airapp_flutter/ui/words.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,5 +28,70 @@ void main() {
     for (var y = 0.0; y < 20; y += 0.013) {
       expect(timeSpan(roundedYears(y)), timeSpan(y), reason: '$y');
     }
+  });
+
+  Milestone milestone(MilestoneKind kind, int amount) => Milestone(
+    kind: kind,
+    amount: amount,
+    day: 0,
+    lungId: 'lung',
+    lungName: 'Puff',
+  );
+
+  test('milestones say what was reached, and years only at this rate', () {
+    expect(
+      [
+        milestone(MilestoneKind.smokeFree, 1),
+        milestone(MilestoneKind.smokeFree, 14),
+        milestone(MilestoneKind.inARow, 7),
+        milestone(MilestoneKind.wonBack, 1),
+        milestone(MilestoneKind.wonBack, 5),
+      ].map(milestoneTitle),
+      [
+        'First smoke-free day',
+        '14 smoke-free days in all',
+        '7 smoke-free days in a row',
+        'Puff won back 1 year, at this rate',
+        'Puff won back 5 years, at this rate',
+      ],
+    );
+  });
+
+  test('a broken row is not mentioned, and the total stays', () {
+    String line(int inAll, int thisMonth, int inARow) => smokeFreeLine(
+      SmokeFreeDays(inAll: inAll, thisMonth: thisMonth, inARow: inARow),
+    );
+    expect(line(11, 11, 0), '11 smoke-free days this month');
+    expect(
+      line(34, 11, 5),
+      '11 smoke-free days this month, 34 in all, 5 in a row now',
+    );
+    expect(line(34, 0, 0), '34 smoke-free days in all');
+    expect(line(1, 1, 1), '1 smoke-free day this month');
+  });
+
+  test('no notification speaks of a craving, a slip or cigarettes', () {
+    final at = DateTime(2026, 3, 1, 9);
+    final all = [
+      Notice.eveningCheck(at),
+      for (final kind in MilestoneKind.values)
+        Notice.milestones(at, [milestone(kind, 7)]),
+      Notice.milestones(at, [
+        for (final kind in MilestoneKind.values) milestone(kind, 7),
+      ]),
+    ];
+    final told = RegExp(
+      'crav|slip|cigarette|relapse|fail|lost',
+      caseSensitive: false,
+    );
+    for (final (title, body) in all.map(noticeWords)) {
+      expect('$title $body', isNot(matches(told)));
+    }
+    final (title, body) = noticeWords(all.last);
+    expect(title, '7 smoke-free days in a row');
+    expect(
+      body,
+      'And: 7 smoke-free days in all. Puff won back 7 years, at this rate.',
+    );
   });
 }

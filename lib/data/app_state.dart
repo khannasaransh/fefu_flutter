@@ -1,6 +1,8 @@
 import 'package:lung_model/lung_model.dart';
 
 import 'breathing.dart';
+import 'milestones.dart';
+import 'notices.dart';
 import 'plan.dart';
 
 /// What the app has to show first.
@@ -148,10 +150,14 @@ class AppSnapshot {
     this.aqiScale = AqiScale.us,
     this.aqiScaleIsAuto = true,
     this.eveningCheck = true,
+    this.milestoneNotices = true,
     this.look = CharacterLook.fefu,
     this.autoBackdrop = Backdrop.sky,
     this.pickedBackdrop,
-    this.reminders = const [],
+    this.notices = const [],
+    this.milestones = const [],
+    this.news = const [],
+    this.smokeFreeDays,
   });
   final AppPhase phase;
 
@@ -171,11 +177,27 @@ class AppSnapshot {
   /// Whether the user wants the evening notification.
   final bool eveningCheck;
 
-  /// When to send it, for the coming week.
-  final List<DateTime> reminders;
+  /// Whether the user wants a notification for a milestone.
+  final bool milestoneNotices;
+
+  /// Whether any type of notification that this user can get is switched on.
+  bool get wantsNotices => milestoneNotices || habits.smokes && eveningCheck;
+
+  /// What the device should tell in the coming days, as far as it is known now.
+  final List<Notice> notices;
 
   /// Dead lungs, latest first.
   final List<Memorial> memorials;
+
+  /// Every one ever reached, latest first.
+  final List<Milestone> milestones;
+
+  /// The latest ones that the user has not put away yet. None while a cigarette
+  /// is logged today, because logging one is never celebrated.
+  final List<Milestone> news;
+
+  /// Null for someone who has never said that they smoke.
+  final SmokeFreeDays? smokeFreeDays;
 
   /// Show the evening "Smoke-free today?" question.
   final bool askSmokeFree;

@@ -117,8 +117,15 @@ class _AppState extends ConsumerState<_App> {
     super.initState();
     void refresh() => ref.read(appProvider.notifier).refresh();
     _lifecycle = AppLifecycleListener(onResume: refresh);
-    // The lung keeps ageing while the app stays open.
-    _clock = Timer.periodic(const Duration(minutes: 10), (_) => refresh());
+    // The lung keeps ageing while the app stays open. Out of sight it waits:
+    // planning notifications again clears those that are still unread.
+    _clock = Timer.periodic(const Duration(minutes: 10), (_) {
+      final seen = WidgetsBinding.instance.lifecycleState;
+      if (seen != AppLifecycleState.hidden &&
+          seen != AppLifecycleState.paused) {
+        refresh();
+      }
+    });
   }
 
   @override

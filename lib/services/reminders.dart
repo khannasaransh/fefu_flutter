@@ -1,12 +1,21 @@
+import '../data/notices.dart';
+
 abstract interface class Reminders {
   /// Whether this device can notify while the app is closed.
   bool get available;
 
+  /// Whether the user lets the app notify, without asking.
+  Future<bool> allowed();
+
   /// Returns whether notifications may be shown.
   Future<bool> askPermission();
 
-  /// Replaces every planned evening check-in with these.
-  Future<void> plan(List<DateTime> evenings);
+  /// Opens the device's own settings for this app's notifications. After a
+  /// clear no, the system does not ask again, and this is the only way.
+  Future<void> openSettings();
+
+  /// Replaces every planned notification with these.
+  Future<void> plan(List<Notice> notices);
 }
 
 /// For platforms that cannot notify while the app is closed.
@@ -15,7 +24,11 @@ class NoReminders implements Reminders {
   @override
   bool get available => false;
   @override
+  Future<bool> allowed() async => false;
+  @override
   Future<bool> askPermission() async => false;
   @override
-  Future<void> plan(List<DateTime> evenings) async {}
+  Future<void> openSettings() async {}
+  @override
+  Future<void> plan(List<Notice> notices) async {}
 }

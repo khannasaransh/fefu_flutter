@@ -31,6 +31,18 @@ final appProvider = AsyncNotifierProvider<AppController, AppSnapshot>(
   AppController.new,
 );
 
+/// Whether the device lets the app notify. Asked again on every change, and so
+/// also when the user comes back from the device's own settings.
+final mayNotifyProvider = FutureProvider.autoDispose<bool>((ref) async {
+  ref.watch(appProvider);
+  try {
+    return await ref.watch(servicesProvider).reminders.allowed();
+  } catch (e) {
+    debugPrint('Not known whether notifications are allowed: $e');
+    return true; // Better to say nothing than something wrong.
+  }
+});
+
 class AppController extends AsyncNotifier<AppSnapshot> {
   Services get _services => ref.read(servicesProvider);
 
@@ -81,10 +93,18 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     final next = await _services.store.load();
     if (!ref.mounted) return;
     state = AsyncData(next);
-    await _remind((r) => r.plan(next.reminders));
+    await _remind((r) => r.plan(next.notices));
   }
 
   Future<void> askForReminders() => _remind((r) => r.askPermission());
+
+  /// For someone who wants notifications that the device does not allow.
+  Future<void> allowReminders() async {
+    await _remind((r) async {
+      if (!await r.askPermission()) await r.openSettings();
+    });
+    await _reload();
+  }
 
   Future<void> _lastReminder = Future.value();
 

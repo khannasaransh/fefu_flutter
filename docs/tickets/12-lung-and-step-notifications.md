@@ -9,7 +9,7 @@
 **Status:** ready-for-agent
 
 - [ ] Infection, critical lung and new weekly step each have their own switch
-- [ ] They count towards the limit of 2 a day, and a critical lung comes before the others
+- [ ] They count towards the limit of 2 a day, and a critical lung comes before the others. With more than two types, what already arrived today has to be remembered and counted
 - [ ] A planned message is cancelled or changed when new records make it untrue
 - [ ] The messages are about the Digital Lung, never the user's own health
 - [ ] Tapping a notification opens the screen it is about

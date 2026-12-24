@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
-import '../data/app_state.dart';
+import '../data/app_store.dart';
 import 'city_picker.dart';
 import 'lung_character.dart';
 import 'theme.dart';
@@ -57,7 +57,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  Future<void> _finish({bool eveningCheck = true}) async {
+  Future<void> _finish({bool notify = true}) async {
     setState(() => _busy = true);
     final app = ref.read(appProvider.notifier);
     await app.run((store) async {
@@ -67,7 +67,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         baseline: _smokes! ? double.parse(_perDay) : 0,
         place: _place!,
       );
-      if (!eveningCheck) await store.updatePrefs(eveningCheck: false);
+      if (!notify) {
+        await store.updatePrefs(eveningCheck: false, milestoneNotices: false);
+      }
     });
     await app.refresh();
   }
@@ -229,11 +231,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Text(locationUse, style: text.bodySmall),
           ],
           _Step.reminders => [
-            Text('One question each evening', style: text.headlineSmall),
+            Text('Reminders and good news', style: text.headlineSmall),
             const SizedBox(height: 12),
             const Text(
-              'On days you log nothing, the app can ask whether you were '
-              'smoke-free. Without an answer it assumes your usual amount.',
+              'On days you log nothing, the app can ask in the evening whether '
+              'you were smoke-free. Without an answer it assumes your usual '
+              'amount.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'It can also tell you about milestones, such as 7 smoke-free '
+              'days. You never get more than $noticesPerDay notifications a '
+              'day.',
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -247,7 +256,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 12),
             OutlinedButton(
-              onPressed: _busy ? null : () => _finish(eveningCheck: false),
+              onPressed: _busy ? null : () => _finish(notify: false),
               child: const Text('Not now'),
             ),
           ],

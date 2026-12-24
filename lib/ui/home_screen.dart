@@ -180,10 +180,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onUndo: () => _run((s) => s.undoCigarette()),
     );
     final view = _LungView(lung: lung, look: app.look, coughs: _coughs);
-    final evening = app.askSmokeFree
+    // One at a time. The question first: the lung goes by its answer.
+    final card = app.askSmokeFree
         ? _EveningCard(
             onYes: () => _run((s) => s.confirmSmokeFree()),
             onNo: _setTotal,
+          )
+        : app.news.isNotEmpty
+        ? _NewsCard(
+            news: app.news,
+            onOpen: () {
+              context.go('/trends');
+              _run((s) => s.closeNews());
+            },
+            onClose: () => _run((s) => s.closeNews()),
           )
         : null;
     final actions = _Actions(
@@ -221,7 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Center(
                           child: SingleChildScrollView(
                             child: Column(
-                              children: [if (large) top, tally, ?evening],
+                              children: [if (large) top, tally, ?card],
                             ),
                           ),
                         ),
@@ -265,13 +275,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 child: card,
                               ),
                             ),
-                            child: evening == null
+                            child: card == null
                                 ? const SizedBox(width: double.infinity)
                                 : Padding(
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 8,
                                     ),
-                                    child: evening,
+                                    child: card,
                                   ),
                           ),
                           Expanded(child: view),
@@ -845,6 +855,48 @@ class _EveningCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Good news, in plain words and without a party.
+class _NewsCard extends StatelessWidget {
+  const _NewsCard({
+    required this.news,
+    required this.onOpen,
+    required this.onClose,
+  });
+  final List<Milestone> news;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Card(
+      child: ListTile(
+        // Small, to leave the lung as much room as possible.
+        dense: true,
+        horizontalTitleGap: 10,
+        minLeadingWidth: 0,
+        contentPadding: const EdgeInsets.only(left: 14),
+        titleTextStyle: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        leading: Icon(Icons.flag, color: Theme.of(context).colorScheme.primary),
+        title: Text(milestoneTitle(news.first)),
+        subtitle: Text(
+          news.length > 1
+              ? news.skip(1).map(milestoneTitle).join('\n')
+              : 'All milestones are in Trends',
+        ),
+        onTap: onOpen,
+        trailing: IconButton(
+          tooltip: 'Close',
+          onPressed: onClose,
+          icon: const Icon(Icons.close),
         ),
       ),
     ),

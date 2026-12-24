@@ -10,6 +10,7 @@ import 'motion.dart';
 import 'number_dialog.dart';
 import 'place_sheet.dart';
 import 'theme.dart';
+import 'words.dart';
 
 String _scaleName(AqiScale s) => switch (s) {
   AqiScale.us => 'US',
@@ -70,6 +71,24 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
+
+    /// The switch of one type of notification.
+    Widget notices({
+      required IconData icon,
+      required String title,
+      required String detail,
+      required bool on,
+      required Future<void> Function(AppStore, bool) save,
+    }) => SwitchListTile(
+      secondary: Icon(icon),
+      title: Text(title),
+      subtitle: Text(detail),
+      value: on,
+      onChanged: (on) async {
+        if (on) await ref.read(appProvider.notifier).askForReminders();
+        await run((s) => save(s, on));
+      },
+    );
 
     Widget value(String text) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -154,26 +173,47 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: pickScale,
               ),
             ]),
-            if (habits.smokes &&
-                ref.watch(servicesProvider).reminders.available) ...[
+            if (ref.watch(servicesProvider).reminders.available) ...[
               const SectionTitle('Notifications'),
               _Group([
-                SwitchListTile(
-                  secondary: const Icon(Icons.notifications_outlined),
-                  title: const Text('Evening check-in'),
-                  subtitle: const Text(
-                    'Asks whether you were smoke-free, between 20:00 and '
-                    '21:00 on days you logged nothing',
+                if (app.wantsNotices &&
+                    ref.watch(mayNotifyProvider).value == false)
+                  ListTile(
+                    leading: const Icon(Icons.notifications_off_outlined),
+                    title: const Text('Not allowed yet'),
+                    subtitle: const Text(
+                      'This phone does not let $appName notify you',
+                    ),
+                    trailing: TextButton(
+                      onPressed: ref.read(appProvider.notifier).allowReminders,
+                      child: const Text('Turn on'),
+                    ),
                   ),
-                  value: app.eveningCheck,
-                  onChanged: (on) async {
-                    if (on) {
-                      await ref.read(appProvider.notifier).askForReminders();
-                    }
-                    await run((s) => s.updatePrefs(eveningCheck: on));
-                  },
+                if (habits.smokes)
+                  notices(
+                    icon: Icons.notifications_outlined,
+                    title: 'Evening check-in',
+                    detail:
+                        'Asks whether you were smoke-free, between 20:00 and '
+                        '21:00 on days you logged nothing',
+                    on: app.eveningCheck,
+                    save: (s, on) => s.updatePrefs(eveningCheck: on),
+                  ),
+                notices(
+                  icon: Icons.flag_outlined,
+                  title: 'Milestones',
+                  detail:
+                      'Good news, such as '
+                      '${app.smokeFreeDays == null ? 'fewer years lost' : '7 smoke-free days'}'
+                      ', between 9:00 and 10:00',
+                  on: app.milestoneNotices,
+                  save: (s, on) => s.updatePrefs(milestoneNotices: on),
                 ),
               ]),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text('Never more than $noticesPerDay a day.'),
+              ),
             ],
             const SectionTitle('About'),
             const _Group([

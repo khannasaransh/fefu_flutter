@@ -54,20 +54,33 @@ class FakePlaces implements PlaceFinder {
 class FakeReminders implements Reminders {
   @override
   bool available = true;
-  List<DateTime> planned = [];
+  List<Notice> planned = [];
   int asked = 0;
+
+  /// What the user has decided on the device, and what they say when asked.
+  bool isAllowed = true, saysYes = true;
+  int openedSettings = 0;
   bool broken = false;
 
   @override
   Future<bool> askPermission() async {
     asked++;
     if (broken) throw StateError('notifications are broken');
-    return true;
+    return isAllowed = isAllowed || saysYes;
   }
 
   @override
-  Future<void> plan(List<DateTime> evenings) async {
+  Future<bool> allowed() async {
     if (broken) throw StateError('notifications are broken');
-    planned = evenings;
+    return isAllowed;
+  }
+
+  @override
+  Future<void> openSettings() async => openedSettings++;
+
+  @override
+  Future<void> plan(List<Notice> notices) async {
+    if (broken) throw StateError('notifications are broken');
+    planned = notices;
   }
 }

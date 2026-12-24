@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../data/notices.dart';
+import '../ui/words.dart';
 import 'reminders.dart';
 
-/// Evening check-ins on Android and iOS.
+/// Notifications on Android and iOS, planned on the phone itself.
 class DeviceReminders implements Reminders {
   final _plugin = FlutterLocalNotificationsPlugin();
   late final Future<void> _ready = _setUp();
@@ -31,37 +33,53 @@ class DeviceReminders implements Reminders {
     );
   }
 
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      _plugin.resolvePlatformSpecificImplementation();
+  IOSFlutterLocalNotificationsPlugin? get _ios =>
+      _plugin.resolvePlatformSpecificImplementation();
+
   @override
-  Future<bool> askPermission() async {
+  Future<bool> allowed() async {
     await _ready;
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final ios = _plugin
-        .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin
-        >();
-    return await android?.requestNotificationsPermission() ??
-        await ios?.requestPermissions(alert: true, sound: true) ??
+    return await _android?.areNotificationsEnabled() ??
+        (await _ios?.checkPermissions())?.isEnabled ??
         false;
   }
 
   @override
-  Future<void> plan(List<DateTime> evenings) async {
+  Future<bool> askPermission() async {
+    await _ready;
+    return await _android?.requestNotificationsPermission() ??
+        await _ios?.requestPermissions(alert: true, sound: true) ??
+        false;
+  }
+
+  @override
+  Future<void> openSettings() async {
+    await _ready;
+    await _plugin.openAppNotificationSettings();
+  }
+
+  @override
+  Future<void> plan(List<Notice> notices) async {
     await _ready;
     await _plugin.cancelAll();
-    for (final (id, at) in evenings.indexed) {
+    for (final (id, notice) in notices.indexed) {
+      final (title, body) = noticeWords(notice);
+      final (channel, name) = switch (notice.type) {
+        NoticeType.eveningCheck => ('evening', 'Evening check-in'),
+        NoticeType.milestone => ('milestones', 'Milestones'),
+      };
       await _plugin.zonedSchedule(
         id: id,
-        title: 'Smoke-free today?',
-        body: 'Tell your lung. Without an answer, it counts a usual day.',
+        title: title,
+        body: body,
         // An exact moment, so the device's zone name is not needed. Android
         // can report names the time zone database does not know.
-        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails('evening', 'Evening check-in'),
-          iOS: DarwinNotificationDetails(),
+        scheduledDate: tz.TZDateTime.from(notice.at, tz.UTC),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(channel, name),
+          iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );

@@ -191,6 +191,7 @@ void main() {
       expect(find.text('Hold to log one'), findsOneWidget);
       await go(tester, 'Settings');
       expect(find.text('Evening check-in'), findsNothing);
+      expect(find.text('Milestones'), findsNothing);
     });
 
     testWidgets('finishes even when notifications are broken', (tester) async {
@@ -1714,6 +1715,90 @@ void main() {
       expect(reminders.planned, isEmpty);
     });
 
+    testWidgets('milestones have a switch of their own', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Milestones');
+      final s = await store.load();
+      expect((s.milestoneNotices, s.eveningCheck), (false, true));
+      expect(reminders.planned, isNotEmpty);
+    });
+
+    testWidgets('someone who does not smoke only gets the types that work for '
+        'them', (tester) async {
+      await live(baseline: 0);
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.text('Milestones'), findsOneWidget);
+      expect(find.text('Evening check-in'), findsNothing);
+    });
+
+    testWidgets('says when the phone allows no notifications, and helps', (
+      tester,
+    ) async {
+      reminders.isAllowed = false;
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.text('Not allowed yet'), findsOneWidget);
+      await tap(tester, 'Turn on');
+      expect(find.text('Not allowed yet'), findsNothing);
+      expect(reminders.openedSettings, 0);
+    });
+
+    testWidgets('opens the phone’s settings when it no longer asks', (
+      tester,
+    ) async {
+      reminders
+        ..isAllowed = false
+        ..saysYes = false;
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Turn on');
+      expect(reminders.openedSettings, 1);
+      expect(find.text('Not allowed yet'), findsOneWidget);
+      // Allowed there, and back in the app.
+      reminders.isAllowed = true;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Not allowed yet'), findsNothing);
+    });
+
+    testWidgets('does not ask for what is switched off', (tester) async {
+      reminders.isAllowed = false;
+      await live();
+      await store.updatePrefs(eveningCheck: false, milestoneNotices: false);
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.text('Not allowed yet'), findsNothing);
+    });
+
+    testWidgets('leaves unread notifications alone while out of sight', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      reminders.planned = const [];
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(minutes: 11));
+      expect(reminders.planned, isEmpty);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(reminders.planned, isNotEmpty);
+    });
+
     testWidgets('a wide window uses a side rail', (tester) async {
       await live();
       await open(tester);
@@ -1723,6 +1808,108 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
     });
+  });
+
+  group('milestones', () {
+    /// Enters these totals from 1 March on. It is the morning after them.
+    Future<void> lived(List<int> totals) async {
+      for (final (i, total) in totals.indexed) {
+        now = DateTime(2026, 3, 1 + i, 21);
+        await store.refreshAir();
+        await store.setTodayTotal(total);
+        await store.load();
+      }
+      now = DateTime(2026, 3, 1 + totals.length, 8);
+    }
+
+    testWidgets('are told on the home screen until they are closed', (
+      tester,
+    ) async {
+      await live();
+      await lived([0, 0, 0]);
+      await open(tester);
+      expect(find.text('3 smoke-free days in a row'), findsOneWidget);
+      // Told now, so the notification for 9:00 is gone.
+      expect(reminders.planned.first.at, DateTime(2026, 3, 4, 20));
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 smoke-free days in a row'), findsNothing);
+    });
+
+    testWidgets('are kept in Trends, with the days in all', (tester) async {
+      await live();
+      await lived([0, 0, 0, 2, 0]);
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.text('4 smoke-free days this month'), findsOneWidget);
+      expect(find.text('3 smoke-free days in a row'), findsOneWidget);
+      expect(find.text('3 Mar 2026'), findsOneWidget);
+      expect(find.text('First smoke-free day'), findsOneWidget);
+    });
+
+    testWidgets('open Trends when tapped, and are put away', (tester) async {
+      await live();
+      await lived([0]);
+      await open(tester);
+      await tap(tester, 'First smoke-free day');
+      expect(find.text('Memorial wall'), findsOneWidget);
+      await go(tester, 'Lung');
+      expect(find.byTooltip('Close'), findsNothing);
+    });
+
+    testWidgets('never come with a logged cigarette', (tester) async {
+      await live();
+      await lived([0, 0, 0]);
+      await open(tester);
+      await hold(tester);
+      expect(find.text('3 smoke-free days in a row'), findsNothing);
+      expect(find.textContaining('1 smoked'), findsOneWidget);
+    });
+
+    testWidgets('wait for the evening question', (tester) async {
+      await live();
+      await lived([0, 0, 0]);
+      now = DateTime(2026, 3, 4, 19);
+      await open(tester);
+      expect(find.text('Smoke-free today?'), findsOneWidget);
+      expect(find.text('3 smoke-free days in a row'), findsNothing);
+      await tap(tester, 'Yes, smoke-free');
+      expect(find.text('3 smoke-free days in a row'), findsOneWidget);
+    });
+
+    testWidgets('are explained before the first one', (tester) async {
+      await live(baseline: 0);
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.textContaining('comes with fewer years lost'), findsOne);
+      expect(find.textContaining('smoke-free'), findsNothing);
+    });
+
+    for (final (size, text) in const [
+      (Size(320, 568), 1.0),
+      (Size(360, 640), 2.0),
+      (Size(851, 393), 1.0),
+      (Size(851, 393), 2.0),
+      (Size(1200, 900), 1.0),
+    ]) {
+      testWidgets('two at once fit ${size.width.round()} by '
+          '${size.height.round()} at text size $text', (tester) async {
+        await live(baseline: 10);
+        await lived(List.filled(7, 0));
+        // Seven in a row and five years, on the same day.
+        expect((await store.load()).news, hasLength(2));
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        await open(tester);
+        // Anything that does not fit throws, and fails the test.
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect((await store.load()).news, isEmpty);
+      });
+    }
   });
 
   group('the comparison', () {

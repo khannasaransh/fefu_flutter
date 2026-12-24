@@ -1,5 +1,8 @@
 import 'package:lung_model/lung_model.dart';
 
+import '../data/milestones.dart';
+import '../data/notices.dart';
+
 /// The name people see. The systems' own files repeat it (docs/adr/0027).
 const appName = 'FeFu';
 
@@ -42,6 +45,46 @@ String moodLine(String name, Mood mood) => switch (mood) {
   Mood.sad => '$name is getting worse.',
   Mood.content => '$name is breathing easy.',
   Mood.uneasy => '$name is holding steady, but under strain.',
+};
+
+/// "7 smoke-free days in a row". Years are always "at this rate" (ADR-0033).
+String milestoneTitle(Milestone m) => switch (m.kind) {
+  MilestoneKind.inARow => '${m.amount} smoke-free days in a row',
+  MilestoneKind.smokeFree when m.amount == 1 => 'First smoke-free day',
+  MilestoneKind.smokeFree => '${m.amount} smoke-free days in all',
+  MilestoneKind.wonBack =>
+    '${m.lungName} won back ${timeSpan(m.amount.toDouble())}, at this rate',
+};
+
+/// "11 smoke-free days this month, 34 in all". Only what there is: a row that
+/// is broken is not mentioned, and a new month does not start at nothing.
+String smokeFreeLine(SmokeFreeDays days) {
+  String free(int n) => '$n smoke-free ${n == 1 ? 'day' : 'days'}';
+  final SmokeFreeDays(:inAll, :thisMonth, :inARow) = days;
+  return [
+    if (thisMonth == 0)
+      '${free(inAll)} in all'
+    else ...[
+      '${free(thisMonth)} this month',
+      if (inAll > thisMonth) '$inAll in all',
+    ],
+    if (inARow > 1) '$inARow in a row now',
+  ].join(', ');
+}
+
+/// The title and the text of a notification. Others can read it on a locked
+/// phone, so it never speaks of a craving, a slip or a number of cigarettes.
+(String, String) noticeWords(Notice notice) => switch (notice.type) {
+  NoticeType.eveningCheck => (
+    'Smoke-free today?',
+    'Tell your lung. Without an answer, it counts a usual day.',
+  ),
+  NoticeType.milestone => (
+    milestoneTitle(notice.milestones.first),
+    notice.milestones.length > 1
+        ? 'And: ${notice.milestones.skip(1).map(milestoneTitle).join('. ')}.'
+        : 'See how ${notice.milestones.first.lungName} is doing.',
+  ),
 };
 
 const _months = [

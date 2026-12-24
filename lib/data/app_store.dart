@@ -10,6 +10,8 @@ import 'app_state.dart';
 import 'breathing.dart';
 import 'database.dart';
 import 'land.dart';
+import 'milestones.dart';
+import 'notices.dart';
 import 'plan.dart';
 import 'record_cloud.dart';
 import 'steps.dart';
@@ -17,12 +19,20 @@ import 'steps.dart';
 export 'air_source.dart';
 export 'app_state.dart';
 export 'breathing.dart';
+export 'milestones.dart';
+export 'notices.dart';
 export 'plan.dart';
 export 'record_cloud.dart';
 export 'steps.dart';
 export 'usual_day.dart' show planDays;
 
 const _absenceDays = 3;
+
+/// How long a milestone waits on the home screen for a user who was not there.
+const _newsDays = 7;
+
+/// How many days of notifications are planned at a time, with today.
+const _daysAhead = 7;
 
 /// The provider keeps about three months of past data.
 const _backfillDays = 90;
@@ -181,15 +191,20 @@ class AppStore {
     AqiScale? aqiScale,
     bool autoAqiScale = false,
     bool? eveningCheck,
+    bool? milestoneNotices,
     CharacterLook? look,
     Backdrop? backdrop,
     bool autoBackdrop = false,
   }) => _add('prefs', {
     if (aqiScale != null || autoAqiScale) 'aqiScale': aqiScale?.name,
     'eveningCheck': ?eveningCheck,
+    'milestoneNotices': ?milestoneNotices,
     'look': ?look?.name,
     if (backdrop != null || autoBackdrop) 'backdrop': backdrop?.name,
   });
+
+  /// Puts away [AppSnapshot.news]. The milestones themselves are kept.
+  Future<void> closeNews() => _add('milestonesSeen', {});
 
   Future<void> setPlace(Place place) => _add('place', place.toJson());
 
@@ -464,8 +479,51 @@ class AppStore {
 
     final answered = days.last.logged != null;
 
+    // Looks a week ahead, as if nothing more were logged, to know what can be
+    // told by a notification. Someone who smokes has no smoke-free days there,
+    // because days without an answer count as usual. Days away say nothing
+    // until the user has answered for them.
+    final ahead = dayStart(today + _daysAhead);
+    final smokeFree = wasAway
+        ? const <int>[]
+        : _smokeFree(recorded, until: ahead);
+    final toCome = <Milestone>[];
+    if (!wasAway) {
+      final lungAhead = lungAt(ahead, recorded);
+      final fetchedAt = int.tryParse(await _meta('air:${place?.cell}') ?? '');
+      for (final m in newMilestones(
+        smokeFree: smokeFree,
+        lung: lungAhead,
+        usual: recorded.usualAtBirth,
+        airKnownBefore: fetchedAt == null
+            ? birthDay
+            : dayOf(DateTime.fromMillisecondsSinceEpoch(fetchedAt)),
+        known: recorded.milestones,
+      )) {
+        if (m.day < today) {
+          // Stored for good, like a death, so that air data or records that
+          // arrive later never take it away.
+          await _add('milestone', m.toJson(), id: m.id);
+          recorded.milestones.add(m);
+          recorded.unseen.add(m);
+        } else if (m.day - birthDay < lungAhead.states.length &&
+            lungAhead.states[m.day - birthDay].death == null) {
+          toCome.add(m);
+        }
+      }
+    }
+    final smokedToday = (days.last.logged ?? 0) > 0;
+    final unseen = latestFirst(recorded.unseen);
+    final news = [
+      if (!smokedToday)
+        for (final m in unseen)
+          if (m.day == unseen.first.day && m.day >= today - _newsDays) m,
+    ];
+    DateTime inDays(int count, int hour) =>
+        DateTime(now.year, now.month, now.day + count, hour);
+
     /// What the plan led to on an earlier day, by the end of it.
-    ({int day, double yearsLost})? milestoneOn(int day) {
+    ({int day, double yearsLost})? outlookOn(int day) {
       final then = dayStart(day + 1).subtract(const Duration(milliseconds: 1));
       final past = _RecordState.of([
         for (final r in rows)
@@ -488,16 +546,34 @@ class AppStore {
       look: recorded.look,
       autoBackdrop: backdropFor(place, now, await _land),
       pickedBackdrop: recorded.pickedBackdrop,
-      reminders: [
+      milestoneNotices: recorded.milestoneNotices,
+      notices: withinDailyLimit([
         if (habits.smokes && recorded.eveningCheck)
-          for (var i = answered ? 1 : 0; i < 7; i++)
-            if (DateTime(now.year, now.month, now.day + i, 20) case final at
-                when at.isAfter(now))
-              at,
-      ],
+          for (var i = answered ? 1 : 0; i < _daysAhead; i++)
+            Notice.eveningCheck(inDays(i, 20)),
+        // The morning after. Once the app is open, it has told it itself.
+        if (recorded.milestoneNotices)
+          for (final day in {for (final m in toCome) m.day})
+            Notice.milestones(inDays(day + 1 - today, 9), [
+              for (final m in toCome)
+                if (m.day == day) m,
+            ]),
+      ], now: now),
       place: place,
       habits: habits,
       memorials: memorials,
+      milestones: latestFirst(recorded.milestones),
+      news: news,
+      smokeFreeDays: recorded.smokedSince == null
+          ? null
+          : SmokeFreeDays.of(
+              [
+                for (final day in smokeFree)
+                  if (day < today) day,
+              ],
+              today: today,
+              smokedToday: smokedToday,
+            ),
       askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
       lung: lung,
       breathing: recorded.breathingSince == null
@@ -512,7 +588,7 @@ class AppStore {
         habits: habits,
         choices: choices,
         steps: steps,
-        before: birthDay < today ? milestoneOn(max(birthDay, today - 7)) : null,
+        before: birthDay < today ? outlookOn(max(birthDay, today - 7)) : null,
         airToCome: {
           if (place != null)
             for (final MapEntry(key: hour, value: pm) in (await _airHours(
@@ -525,6 +601,27 @@ class AppStore {
         },
       ),
     );
+  }
+
+  /// The user's days without a cigarette that are over by the midnight [until].
+  /// They go back to when the user first smoked here, through any lungs before
+  /// this one.
+  static List<int> _smokeFree(
+    _RecordState recorded, {
+    required DateTime until,
+  }) {
+    final since = recorded.smokedSince;
+    if (since == null) return const [];
+    final firstBirth = recorded.births.values.first;
+    return [
+      for (final d in resolveDays(
+        bornAt: DateTime.fromMillisecondsSinceEpoch(firstBirth.at),
+        now: until,
+        events: recorded.events,
+        pm25ByDay: const {},
+      ))
+        if (d.day >= since && d.day < dayOf(until) && d.cigarettes == 0) d.day,
+    ];
   }
 
   Lung _lungAt(
@@ -588,6 +685,8 @@ class _RecordState {
           recorded.born = r;
           recorded.steps = StepLog();
           recorded.births[r.id] = r;
+          recorded.usualAtBirth = recorded.habits.baseline;
+          recorded.unseen.removeWhere((m) => m.kind == MilestoneKind.wonBack);
         case 'died':
           final birth = recorded.births[p['lungId']]!;
           recorded.dead.add(birth.id);
@@ -624,6 +723,7 @@ class _RecordState {
             purifier: p['purifier'] as bool?,
           );
           recorded.events.add(h);
+          if ((h.baseline ?? 0) > 0) recorded.smokedSince ??= r.day;
           recorded.habits = Habits(
             baseline: h.baseline ?? recorded.habits.baseline,
             hoursOutside: h.hoursOutside ?? recorded.habits.hoursOutside,
@@ -638,6 +738,8 @@ class _RecordState {
           }
           recorded.eveningCheck =
               p['eveningCheck'] as bool? ?? recorded.eveningCheck;
+          recorded.milestoneNotices =
+              p['milestoneNotices'] as bool? ?? recorded.milestoneNotices;
           // A newer version, backed up from another phone, may know more looks.
           // FeFu was saved as Mochi at first (ADR-0029).
           recorded.look = p['look'] == 'mochi'
@@ -683,6 +785,16 @@ class _RecordState {
           recorded.steps.choose(WeekStep.fromJson(p), r.day);
         case 'away':
           recorded.steps.away(p['from'] as int, p['to'] as int);
+        case 'milestone':
+          final name =
+              (jsonDecode(recorded.births[p['lungId']]!.payload)
+                  as Map)['name'];
+          if (Milestone.fromJson(p, name: name as String) case final m?) {
+            recorded.milestones.add(m);
+            recorded.unseen.add(m);
+          }
+        case 'milestonesSeen':
+          recorded.unseen.clear();
         case 'breathStep':
           recorded.breathingSince = p['on'] == true ? r.day : null;
         case 'breath':
@@ -701,11 +813,23 @@ class _RecordState {
   Place? place;
   var habits = const Habits();
   RecordRow? born;
+
+  /// Cigarettes on a typical day, as they were when [born] was.
+  var usualAtBirth = 0.0;
   final births = <String, RecordRow>{};
   final memorials = <Memorial>[];
+
+  final milestones = <Milestone>[];
+
+  /// Those of [milestones] that the user has not put away.
+  final unseen = <Milestone>[];
+
+  /// The first day with a number of cigarettes on a typical day.
+  int? smokedSince;
   final dead = <String>{};
   AqiScale? pickedScale;
   var eveningCheck = true;
+  var milestoneNotices = true;
   var look = CharacterLook.fefu;
 
   /// Null while the place decides.
