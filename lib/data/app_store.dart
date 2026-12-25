@@ -87,7 +87,14 @@ class AppStore {
   Future<void>? _lastTurn;
 
   /// The time that all records go by.
-  DateTime get now => _clock();
+  DateTime get now {
+    final at = _clock(), born = _born;
+    return born != null && at.isBefore(born) ? born : at;
+  }
+
+  /// When the lung was born, as far as it is loaded. Nothing can be before that:
+  /// the clock of the phone was ahead then, and is put right since.
+  DateTime? _born;
 
   /// Waits for what is under way with the server. A deletion in the middle of a
   /// backup would let the backup write the records again.
@@ -112,7 +119,7 @@ class AppStore {
   }
 
   Future<void> _add(String kind, Map<String, dynamic> payload, {String? id}) {
-    final now = _clock();
+    final now = this.now;
     return _db
         .into(_db.records)
         .insert(
@@ -193,16 +200,19 @@ class AppStore {
   /// day has no answer again, unless it was a smoke-free one before.
   Future<void> undoCigarette() => _db.transaction(() async {
     final logged = (await load()).today?.logged ?? 0;
-    if (logged > 1) return setTodayTotal(logged - 1);
     if (logged < 1) return;
     final today = dayOf(now);
-    final last = (await _rows())
-        .where((r) => r.kind == 'total' && r.day == today)
-        .lastOrNull;
-    final wasFree =
-        last != null &&
-        (jsonDecode(last.payload) as Map<String, dynamic>)['count'] == 0;
-    await _add('total', {'count': wasFree ? 0 : null});
+    // What the user said last, and not what an undo left.
+    final said = [
+      for (final r in await _rows())
+        if (r.kind == 'total' && r.day == today)
+          jsonDecode(r.payload) as Map<String, dynamic>,
+    ].where((total) => total['undo'] != true).lastOrNull;
+    final none = said != null && said['count'] == 0 ? 0 : null;
+    await _add('total', {
+      'count': logged > 1 ? logged - 1 : none,
+      'undo': true,
+    });
   });
 
   Future<void> setTodayTotal(int count) => _add('total', {'count': count});
@@ -315,7 +325,7 @@ class AppStore {
 
   /// Fills the days since the app was last open.
   Future<void> answerCatchUp(double perDay) async {
-    final today = dayOf(_clock());
+    final today = dayOf(now);
     final last = await _lastUsed(await _rows(), today);
     await _add('catchUp', {
       'from': last + 1,
@@ -348,7 +358,7 @@ class AppStore {
     final profile = rows.lastWhere((r) => r.kind == 'profile');
     final age = (jsonDecode(profile.payload) as Map)['age'] as num;
     final years =
-        (_clock().millisecondsSinceEpoch - profile.at) /
+        (now.millisecondsSinceEpoch - profile.at) /
         Duration.millisecondsPerDay /
         365.25;
     await _add('born', {
@@ -358,7 +368,7 @@ class AppStore {
       ..._terms(rights, isFirst: false),
     });
     // Time spent without a lung is not an absence.
-    await _setMeta('lastOpen', '${dayOf(_clock())}');
+    await _setMeta('lastOpen', '${dayOf(now)}');
     return true;
   });
 
@@ -390,7 +400,7 @@ class AppStore {
     if (claims.isEmpty && held.isEmpty && (take || !anew)) return null;
     String news(List<HeldPurchase> held) =>
         '${[for (final c in claims) c.token]..sort()} $held';
-    final now = _clock();
+    final now = this.now;
     if (_purchasesTold case (final told, final at)
         when !anew &&
             told == news(held) &&
@@ -460,7 +470,7 @@ class AppStore {
   /// planned last for a time that has passed did. Android can take up to an
   /// hour longer, but by then the app was open and told it itself.
   Future<List<(NoticeType, DateTime)>> _arrivedToday() async {
-    final now = _clock();
+    final now = this.now;
     return [
       for (final n in jsonDecode(await _meta('notices') ?? '[]') as List)
         if ((
@@ -496,7 +506,7 @@ class AppStore {
       final room = n['type'] == NoticeType.air.name ? noticesPerDay : 1;
       perDay[dayOf(at)] = (perDay[dayOf(at)] ?? 0) + room;
     }
-    final today = dayOf(_clock());
+    final today = dayOf(now);
     final fullDays = [
       for (final MapEntry(key: day, value: count) in perDay.entries)
         if (day >= today && count >= noticesPerDay) day,
@@ -519,7 +529,7 @@ class AppStore {
         'notices',
         jsonEncode([
           ...notices,
-          {'type': NoticeType.air.name, 'at': _clock().millisecondsSinceEpoch},
+          {'type': NoticeType.air.name, 'at': now.millisecondsSinceEpoch},
         ]),
       );
     });
@@ -610,7 +620,7 @@ class AppStore {
   Future<bool> refreshAir() => _inTurn(_refreshAir);
 
   Future<bool> _refreshAir() async {
-    final now = _clock();
+    final now = this.now;
     final rows = await _rows();
     final bornAt = rows.where((r) => r.kind == 'born').lastOrNull?.at;
     if (bornAt == null) return true;
@@ -688,7 +698,7 @@ class AppStore {
   /// data. Only a question about the place, so it adds no records (ADR-0032).
   /// Throws when it needs a download that fails.
   Future<Map<int, double>> pm25In(Place place) async {
-    final today = dayOf(_clock());
+    final today = dayOf(now);
     final born = (await _rows()).lastWhere((r) => r.kind == 'born');
     final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(born.at));
     final first = max(birthDay, today - _backfillDays);
@@ -767,7 +777,7 @@ class AppStore {
   /// Adds the records of the server that are not here yet.
   Future<void> _adopt(List<RecordRow> remote) async {
     final known = {for (final r in await _rows()) r.id};
-    final oldest = dayOf(_clock()) - _backfillDays;
+    final oldest = dayOf(now) - _backfillDays;
     if (remote.any((r) => r.day < oldest && !known.contains(r.id))) {
       await _setMeta('oldAir', 'missing');
     }
@@ -1083,12 +1093,13 @@ class AppStore {
   Future<AppSnapshot> load() => _db.transaction(_load);
 
   Future<AppSnapshot> _load() async {
-    var now = _clock();
     final rows = await _rows();
     final recorded = _RecordState.of(rows);
     final _RecordState(:place, :habits, :steps, :choices, :memorials) =
         recorded;
     final born = recorded.born;
+    _born = born == null ? null : DateTime.fromMillisecondsSinceEpoch(born.at);
+    final now = this.now;
     if (born == null) {
       return AppSnapshot(
         at: now,
@@ -1097,9 +1108,6 @@ class AppStore {
       );
     }
 
-    // Born while the clock of the phone was ahead, and that is put right now.
-    final bornAt = DateTime.fromMillisecondsSinceEpoch(born.at);
-    if (now.isBefore(bornAt)) now = bornAt;
     final today = dayOf(now);
     if (recorded.dead.contains(born.id)) {
       return _withoutLung(rows, recorded, now: now, today: today);

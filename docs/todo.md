@@ -6,7 +6,7 @@ Never put a password or a key file into this folder or a chat. The publishable k
 
 ## Now
 
-- [ ] **Commit the work.** The bug fixes and calmer screens of 2026-12-25 are not in Git yet.
+- [ ] **Commit the work.** The last fixes of 2026-12-25 are not in Git yet.
 - [ ] **Turn on bad-air alerts:** make a Firebase key and put it into Supabase as `FIREBASE_SERVICE_ACCOUNT`. Until then nobody gets an alert. Steps: [README, Bad-air alerts](../README.md#bad-air-alerts) · Ticket [22](tickets/22-bad-air-alerts.md)
 - [ ] After that, run `dart run tool/check_server.dart`. Every line should say “ok”, except those about purchases, which wait for selling to be set up.
 - [ ] **Turn on Google sign-in:** make two clients at Google, put the web client ID into `server.json`, and turn Google on in Supabase. Step 4 there is done. Steps: [README, Google sign-in](../README.md#google-sign-in) · Ticket [17](tickets/17-phone-sign-in.md)

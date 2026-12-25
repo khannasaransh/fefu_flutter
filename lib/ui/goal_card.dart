@@ -23,14 +23,10 @@ String goalTitle(FinalGoal goal) => switch (goal.kind) {
   GoalKind.purifier => 'An air purifier at home',
 };
 
-/// Where cutting down begins and when it ends. The weeks between go down evenly.
+/// Where cutting down begins and ends. The weeks between go down evenly.
 String cutDownSchedule(int from) {
   final limits = PlanChoices(goal: PlanAction.cutDown, from: from);
-  final last = Iterable<int>.generate(
-    cutDownWeeks + 1,
-  ).firstWhere((week) => limits.limitOn(week * 7) == 0);
-  return 'at most ${limits.limitOn(0)} a day at first, and none after $last '
-      'weeks';
+  return 'at most ${limits.limitOn(0)} a day at first, and none in the end';
 }
 
 /// The time an action wins back when it is kept up for [planDays] days.

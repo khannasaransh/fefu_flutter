@@ -98,7 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _low = low;
     if (wasUp || !_sheet.isAttached) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _sheet.isAttached && !_isUp) _sheet.jumpTo(_low);
+      if (mounted && _sheet.isAttached) _sheet.jumpTo(_low);
     });
   }
 
@@ -110,13 +110,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Starts from [soFar], or from nothing when the user has yet to answer.
   Future<void> _setTotal([int? soFar]) async {
+    final shown = ref.read(appProvider).value?.at;
     final count = await askNumber(
       context,
       title: 'Cigarettes smoked today',
       label: 'So far',
       initial: soFar,
     );
-    if (count != null) await _runToday((s) => s.setTodayTotal(count));
+    if (count == null) return;
+    await ref
+        .read(appProvider.notifier)
+        .runToday(
+          (s) => s.setTodayTotal(count),
+          day: shown == null ? null : dayOf(shown),
+        );
   }
 
   Future<void> _log() async {
@@ -189,6 +196,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           builder: (context, box) {
             // A low window has no height to spare for a sheet.
             if (box.maxWidth >= (box.maxHeight < 480 ? 560 : 680)) {
+              // It may have been up when the phone was turned, and is only gone
+              // after this frame.
+              if (_up.value) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _up.value = _isUp;
+                });
+              }
               return Row(
                 children: [
                   Expanded(
@@ -252,8 +266,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   snap: true,
                   builder: (context, scroll) => _Sheet(
                     scroll: scroll,
-                    handle: Tooltip(
-                      message: 'More about ${lung?.name ?? appName}',
+                    handle: ValueListenableBuilder(
+                      valueListenable: _up,
+                      builder: (_, up, child) => Tooltip(
+                        message:
+                            '${up ? 'Less' : 'More'} about '
+                            '${lung?.name ?? appName}',
+                        child: child,
+                      ),
                       child: TextButton.icon(
                         onPressed: () => _moveSheet(_isUp ? low : _raised),
                         iconAlignment: IconAlignment.end,
@@ -265,9 +285,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 : Icons.keyboard_arrow_up,
                           ),
                         ),
-                        label: ListenableBuilder(
-                          listenable: _sheet,
-                          builder: (_, _) => Text(_isUp ? 'Less' : 'More'),
+                        // The tooltip says it already.
+                        label: ExcludeSemantics(
+                          child: ListenableBuilder(
+                            listenable: _sheet,
+                            builder: (_, _) => Text(_isUp ? 'Less' : 'More'),
+                          ),
                         ),
                       ),
                     ),
@@ -388,7 +411,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Expanded(
                   child: Column(
                     children: [
-                      if (!large) top,
+                      if (!large)
+                        _TopRow(app: app, today: today, isNarrow: true),
                       Expanded(child: view(card: false)),
                       ?craving,
                     ],
@@ -597,14 +621,25 @@ class _BarGap extends StatelessWidget {
 
 /// Where the air is from, and what the official index calls it.
 class _TopRow extends StatelessWidget {
-  const _TopRow({required this.app, required this.today});
+  const _TopRow({
+    required this.app,
+    required this.today,
+    this.isNarrow = false,
+  });
   final AppSnapshot app;
   final ResolvedDay today;
+
+  /// Shows only the number of the air, or neither that nor the city would be
+  /// whole. A tap says the rest.
+  final bool isNarrow;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final index = aqi(app.aqiScale, today.pm25);
+    final air =
+        'AQI ${index.value} · ${index.label}'
+        '${today.airEstimated ? ' · latest known' : ''}';
     final bold = theme.textTheme.titleSmall?.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -613,7 +648,7 @@ class _TopRow extends StatelessWidget {
       spacing: 8,
       children: [
         Flexible(
-          flex: 2,
+          flex: isNarrow ? 4 : 2,
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
             onTap: () => choosePlace(context),
@@ -636,6 +671,10 @@ class _TopRow extends StatelessWidget {
                     Flexible(
                       child: Text(
                         app.place?.shortLabel ?? 'Set your city',
+                        // Never broken in the middle of a word.
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                         style: bold,
                       ),
                     ),
@@ -650,11 +689,18 @@ class _TopRow extends StatelessWidget {
           Flexible(
             flex: 3,
             child: _Pill(
-              child: Text(
-                'AQI ${index.value} · ${index.label}'
-                '${today.airEstimated ? ' · latest known' : ''}',
-                style: bold,
-              ),
+              child: isNarrow
+                  ? Tooltip(
+                      message: air,
+                      triggerMode: TooltipTriggerMode.tap,
+                      excludeFromSemantics: true,
+                      child: Text(
+                        'AQI ${index.value}',
+                        semanticsLabel: air,
+                        style: bold,
+                      ),
+                    )
+                  : Text(air, style: bold),
             ),
           ),
       ],

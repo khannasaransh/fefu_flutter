@@ -52,6 +52,11 @@ void main() {
     final s = await store.load();
     expect(s.phase, AppPhase.alive);
     expect(s.lung!.state.health, 100);
+    // And what is logged meanwhile counts.
+    await store.logCigarette();
+    expect((await store.load()).today!.logged, 1);
+    expect(await store.refreshAir(), isTrue);
+    expect((await store.load()).today!.airEstimated, isFalse);
   });
 
   group('logging', () {
@@ -78,6 +83,11 @@ void main() {
       await store.logCigarette();
       await store.undoCigarette();
       expect((await store.load()).lung!.today.logged, 0);
+      await store.logCigarette();
+      await store.logCigarette();
+      await store.undoCigarette();
+      await store.undoCigarette();
+      expect((await store.load()).lung!.today.logged, 0, reason: 'two taps');
     });
 
     test('undo with nothing logged does nothing', () async {

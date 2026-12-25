@@ -1769,7 +1769,7 @@ void main() {
       await tap(tester, 'Stop smoking');
       expect(
         find.text(
-          'Cutting down: at most 1 a day at first, and none after 3 weeks.',
+          'Cutting down: at most 1 a day at first, and none in the end.',
         ),
         findsOneWidget,
       );
@@ -2462,6 +2462,24 @@ void main() {
       expect([for (final d in days) d.logged], [1, null]);
     });
 
+    testWidgets('a total typed over midnight is not for the new day', (
+      tester,
+    ) async {
+      await live();
+      now = DateTime(2026, 3, 1, 23, 59);
+      await open(tester);
+      await tap(tester, '0 smoked');
+      await type(tester, '9');
+      now = DateTime(2026, 3, 2, 0, 1);
+      // The screen behind shows the new day by then.
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Save');
+      expect((await store.load()).today!.logged, isNull);
+    });
+
     testWidgets('never stops the app when it fails', (tester) async {
       homeWidget.broken = true;
       await live();
@@ -2511,7 +2529,7 @@ void main() {
       await live();
       await open(tester);
       double top() =>
-          tester.getTopLeft(find.byTooltip(RegExp('More about'))).dy;
+          tester.getTopLeft(find.byTooltip(RegExp('(More|Less) about'))).dy;
       final low = top();
       await tester.tap(find.byTooltip(RegExp('More about')));
       await tester.pumpAndSettle();
@@ -2524,6 +2542,25 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(top(), low);
+    });
+
+    testWidgets('back leaves the app after turning with the sheet up', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await tester.tap(find.byTooltip(RegExp('More about')));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(RegExp('Less about')), findsOneWidget);
+      tester.view.physicalSize = const Size(900, 400);
+      await tester.pumpAndSettle();
+      final around = find.ancestor(
+        of: find.bySemanticsLabel('Log one cigarette'),
+        matching: find.byWidgetPredicate((w) => w is PopScope),
+      );
+      expect([
+        for (final p in tester.widgetList<PopScope>(around)) p.canPop,
+      ], everyElement(isTrue));
     });
 
     testWidgets('the page that was reloaded opens again', (tester) async {
@@ -2699,11 +2736,10 @@ void main() {
           tester.view.padding = bar;
           tester.view.viewPadding = bar;
           await tester.pumpAndSettle();
-          final handle = find.byTooltip('More about Puff');
-          await tester.tap(handle);
+          await tester.tap(find.byTooltip('More about Puff'));
           await tester.pumpAndSettle();
           return tester.getTopLeft(find.text('Trends')).dy -
-              tester.getBottomLeft(handle).dy;
+              tester.getBottomLeft(find.byTooltip('Less about Puff')).dy;
         }
 
         await live();
@@ -5233,6 +5269,29 @@ void main() {
       expect(find.text('Signed in with Google'), findsOneWidget);
       expect((await store.load()).lung!.name, 'Puff');
       expect(cloud.server.accounts, hasLength(1));
+    });
+
+    testWidgets('first finishes a deletion, and then keeps what comes back', (
+      tester,
+    ) async {
+      await anns();
+      await live();
+      await store.sync(cloud);
+      // The app was closed in the middle of deleting everything.
+      await db
+          .into(db.meta)
+          .insertOnConflictUpdate(
+            MetaCompanion.insert(key: 'deleting', value: 'yes'),
+          );
+      cloud.offline = true;
+      await open(tester);
+      expect((await store.load()).lung!.name, 'Puff');
+      await go(tester, 'Settings');
+      cloud.offline = false;
+      await tap(tester, 'Sign in with Google');
+      await open(tester);
+      expect((await store.load()).lung!.name, 'Old');
+      expect(await store.deletionWasCutShort(), isFalse);
     });
 
     testWidgets('is asked for again after being signed out', (tester) async {

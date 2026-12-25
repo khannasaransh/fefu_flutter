@@ -140,9 +140,14 @@ class AppController extends AsyncNotifier<AppSnapshot> {
 
   /// For an answer about the day on the screen. When that is over by now, the
   /// answer is not taken for the new day, which is shown first.
-  Future<void> runToday(Future<void> Function(AppStore store) change) async {
+  /// [day] is that day, where it was asked about some time ago.
+  Future<void> runToday(
+    Future<void> Function(AppStore store) change, {
+    int? day,
+  }) async {
     final shown = state.value?.at;
-    if (shown != null && dayOf(shown) < dayOf(_services.store.now)) {
+    day ??= shown == null ? null : dayOf(shown);
+    if (day != null && day < dayOf(_services.store.now)) {
       return refresh();
     }
     await run(change);
@@ -195,6 +200,10 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   /// Signs in with Google. [choose] is asked when there are two lungs.
   Future<SignInOutcome> signIn(ChooseLung choose) async {
     final Services(:store, :googleAccounts, :cloud) = _services;
+    // Or what comes back would be deleted along with what was here.
+    if (await store.deletionWasCutShort() && !await deleteEverything()) {
+      return SignInOutcome.serverFailed;
+    }
     final GoogleProof? proof;
     try {
       proof = await googleAccounts.ask();
@@ -281,6 +290,8 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   /// already. Before any money moves, our server has to be there and reach the
   /// store, because only it can unlock the lung.
   Future<ShopOutcome> buyLung(LungItem item) async {
+    // Everything here is about to be deleted, and a lung just paid for as well.
+    if (await _services.store.deletionWasCutShort()) return ShopOutcome.offline;
     final PurchaseAnswer? before;
     try {
       before = await _settle(payingAt: _services.shop.store);
