@@ -24,19 +24,16 @@ class BreathingCard extends StatelessWidget {
     super.key,
     required this.week,
     required this.name,
-    required this.onAdd,
     required this.onRemove,
   });
 
-  /// Null when it is not added.
-  final BreathingWeek? week;
+  final BreathingWeek week;
   final String name;
-  final VoidCallback onAdd;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme, week = this.week;
+    final text = Theme.of(context).textTheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -45,43 +42,29 @@ class BreathingCard extends StatelessWidget {
           children: [
             Text(_title, style: text.titleMedium),
             const SizedBox(height: 4),
-            if (week != null) ...[
-              Text(
-                '${week.kept} of $breathingDays days',
-                style: text.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              StepDays(startDay: week.startDay, marks: week.marks),
-              const SizedBox(height: 12),
-            ],
+            Text(
+              daysOf(week.kept, breathingDays),
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            StepDays(startDay: week.startDay, marks: week.marks),
+            const SizedBox(height: 12),
             Text('Good practice, but it does not change $name’s health.'),
             const SizedBox(height: 12),
-            if (week == null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: onAdd,
-                  child: const Text('Add to my week'),
-                ),
-              )
-            else ...[
-              Builder(
-                builder: (context) => FilledButton.tonal(
-                  onPressed: () =>
-                      context.push('/breathe', extra: openFrom(context)),
-                  child: const Text('Breathe now'),
-                ),
+            Builder(
+              builder: (context) => FilledButton.tonal(
+                onPressed: () =>
+                    context.push('/breathe', extra: openFrom(context)),
+                child: const Text('Breathe now'),
               ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: onRemove,
-                  child: const Text('Remove from my week'),
-                ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: onRemove,
+                child: const Text('Remove from my week'),
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -294,7 +277,7 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
       week == null
           ? 'That was $breathingMinutes minutes.'
           : 'That was $breathingMinutes minutes. Today is ticked off: '
-                '${week.kept} of $breathingDays days this week.',
+                '${daysOf(week.kept, breathingDays)} this week.',
     ),
     const SizedBox(height: 20),
     FilledButton(onPressed: _close, child: const Text('Done')),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lung_model/lung_model.dart';
 
 import 'app_controller.dart';
 import 'data/app_state.dart';
@@ -52,12 +53,17 @@ class _AppState extends ConsumerState<_App> {
   final _phase = ValueNotifier<AppPhase?>(null);
   late final AppLifecycleListener _lifecycle;
   late final Timer _clock;
+  late Timer _midnight;
   late final List<StreamSubscription<NoticeType>> _taps;
 
   /// Where a tapped notification leads, and whether the app is there yet. Kept
   /// until the next update, which can bring questions that come first.
   String? _tapped;
   var _followed = false;
+
+  /// The page of the browser's address when the app was opened there. It waits
+  /// until the lung is loaded.
+  String? _opened;
 
   /// Screens that show nothing without a living lung.
   static const _aboutTheLung = {
@@ -74,6 +80,9 @@ class _AppState extends ConsumerState<_App> {
     redirect: (context, state) {
       final path = state.uri.path;
       const gates = {'/loading', '/welcome', '/catch-up', '/memorial'};
+      if (_phase.value == null && path != '/' && !gates.contains(path)) {
+        _opened = '${state.uri}';
+      }
       return switch (_phase.value) {
         null => path == '/loading' ? null : '/loading',
         AppPhase.onboarding => path == '/welcome' ? null : '/welcome',
@@ -101,6 +110,13 @@ class _AppState extends ConsumerState<_App> {
       ),
       GoRoute(
         path: '/new-lung',
+        // There is nothing to do for a lung that lives and is paid for.
+        redirect: (_, _) {
+          final app = ref.read(appProvider).value;
+          return app?.phase == AppPhase.alive && !app!.owned.needsPaying
+              ? '/'
+              : null;
+        },
         pageBuilder: (_, state) => fadePage(state, const NewLungScreen()),
       ),
       GoRoute(
@@ -168,16 +184,35 @@ class _AppState extends ConsumerState<_App> {
   void initState() {
     super.initState();
     void refresh() => ref.read(appProvider.notifier).refresh();
-    _lifecycle = AppLifecycleListener(onResume: refresh);
+    _lifecycle = AppLifecycleListener(
+      onResume: refresh,
+      onHide: () => ref.read(appProvider.notifier).backUp(),
+    );
     // The lung keeps ageing while the app stays open. Out of sight it waits:
     // planning notifications again clears those that are still unread.
-    _clock = Timer.periodic(const Duration(minutes: 10), (_) {
+    void refreshInSight() {
       final seen = WidgetsBinding.instance.lifecycleState;
       if (seen != AppLifecycleState.hidden &&
           seen != AppLifecycleState.paused) {
         refresh();
       }
-    });
+    }
+
+    _clock = Timer.periodic(
+      const Duration(minutes: 10),
+      (_) => refreshInSight(),
+    );
+    // A new day starts at once, or answers would still be about the last one.
+    void awaitMidnight() {
+      final now = ref.read(servicesProvider).store.now;
+      final wait = dayStart(dayOf(now) + 1).difference(now);
+      _midnight = Timer(wait + const Duration(seconds: 1), () {
+        refreshInSight();
+        awaitMidnight();
+      });
+    }
+
+    awaitMidnight();
     final Services(:reminders, :airAlerts) = ref.read(servicesProvider);
     _taps = [
       for (final taps in [reminders.tapped(), airAlerts.tapped()])
@@ -220,6 +255,7 @@ class _AppState extends ConsumerState<_App> {
       unawaited(taps.cancel());
     }
     _clock.cancel();
+    _midnight.cancel();
     _lifecycle.dispose();
     _router.dispose();
     _phase.dispose();
@@ -230,6 +266,12 @@ class _AppState extends ConsumerState<_App> {
   Widget build(BuildContext context) {
     ref.listen(appProvider, (_, next) {
       _phase.value = next.value?.phase;
+      if (_phase.value != null) {
+        final opened = _opened;
+        _opened = null;
+        // Questions about the lung come first, and lead home afterwards.
+        if (opened != null && _canFollow) _router.go(opened);
+      }
       if (!_canFollow) {
         _followed = false;
       } else if (_followed) {

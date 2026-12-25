@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lung_model/lung_model.dart';
 
 import 'data/app_store.dart';
 import 'services/air_alerts.dart';
@@ -137,6 +138,24 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     await _reload();
   }
 
+  /// For an answer about the day on the screen. When that is over by now, the
+  /// answer is not taken for the new day, which is shown first.
+  Future<void> runToday(Future<void> Function(AppStore store) change) async {
+    final shown = state.value?.at;
+    if (shown != null && dayOf(shown) < dayOf(_services.store.now)) {
+      return refresh();
+    }
+    await run(change);
+  }
+
+  /// Sends what is new to the server as the user leaves the app, which may not
+  /// be opened again on this phone.
+  Future<void> backUp() async {
+    final Services(:store, :cloud) = _services;
+    if (cloud == null || _deleting || await store.deletionWasCutShort()) return;
+    if (await store.hasUnsent()) await store.sync(cloud);
+  }
+
   /// Deletes all there is about the user, here and on the server, and goes back
   /// to the beginning. False when it could not be done, and nothing is lost.
   Future<bool> deleteEverything() async {
@@ -222,6 +241,9 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     final store = _services.store;
     if (!_deleting && await store.deletionWasCutShort()) {
       if (await deleteEverything()) return;
+      // The user said yes twice, so nothing goes to the server any more. The
+      // next refresh tries again.
+      return _reload();
     }
     final cloud = _services.cloud;
     // Another phone may be the one that sets the location by now, so that has

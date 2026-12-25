@@ -117,6 +117,20 @@ class WeekSummary {
       if (d.steps == stepsPerDay) d.cigarettes,
   ]);
 
+  /// Whether it looks as if more was smoked than in the week [before], but only
+  /// because days without an answer count as usual ones.
+  late final onlyAssumedMore = () {
+    final before = this.before;
+    if (before == null || smoked <= before.smoked) return false;
+    final known = [
+      for (final d in _days)
+        if (d.steps == stepsPerDay && _isLogged(d)) d.cigarettes,
+    ];
+    return known.length < livedDays &&
+        known.isNotEmpty &&
+        mean(known) < before.smoked + _noticeable;
+  }();
+
   /// Whether some of [smoked] was assumed and not logged.
   late final guessed =
       startsWithPart || _days.any((d) => d.cigarettes > (d.logged ?? 0));

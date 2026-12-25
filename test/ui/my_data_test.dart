@@ -183,7 +183,7 @@ void main() {
       'Craving: Still there. Next help: breathe slowly',
       'Cigarette: 1 logged',
       'Craving: Smoked',
-      'Cigarettes that day: Back to none logged',
+      'Cigarettes that day: 0, smoke-free',
       'Craving: Smoking taken back',
       'Craving: Next help: let it pass',
       'Craving: It passed',

@@ -237,6 +237,21 @@ void main() {
     expect(week.smoked, closeTo((5 * 5 + 2 * 10) / 7, 0.001));
   });
 
+  test('days without an answer are not put down as smoking more', () async {
+    await born();
+    await days([...List.filled(7, 5), 5, 5, null, 5, 5, null, 5]);
+    final [_, second] = await weeks();
+    expect(second.causes.more, {WeekCause.smoking});
+    expect(second.onlyAssumedMore, isTrue);
+  });
+
+  test('really smoking more is said, also with days unanswered', () async {
+    await born();
+    await days([...List.filled(7, 5), 8, 8, null, 8, 8, null, 8]);
+    final [_, second] = await weeks();
+    expect(second.onlyAssumedMore, isFalse);
+  });
+
   test('a week without measured air says so', () async {
     air.offline = true;
     await born();

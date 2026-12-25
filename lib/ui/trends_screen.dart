@@ -20,6 +20,7 @@ import 'week_summary_screen.dart';
 import 'words.dart';
 
 const _shownDays = 30;
+const _fewMilestones = 3;
 
 /// Checked for colour-blind safety and contrast on both surfaces.
 ({Color air, Color smoked}) seriesColours(BuildContext context) =>
@@ -45,7 +46,7 @@ class TrendsScreen extends ConsumerStatefulWidget {
 }
 
 class _TrendsScreenState extends ConsumerState<TrendsScreen> {
-  var _table = false;
+  var _table = false, _allMilestones = false;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +58,37 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
     final days = all.sublist(max(0, all.length - _shownDays));
     final colours = seriesColours(context);
 
+    // Each leads to more, on one panel so that the charts stay the main thing.
+    final more = [
+      if (lung != null) ...[
+        _Link(
+          icon: Icons.calendar_today_outlined,
+          title: 'Your week',
+          detail: switch (weekSummaries(lung).lastOrNull) {
+            null => firstWeekLine(lung),
+            final week => '${dateSpan(week.from, week.to)}. ${weekLine(week)}',
+          },
+          path: '/week',
+        ),
+        const _Link(
+          icon: Icons.compare_arrows,
+          title: 'What if?',
+          detail: 'Fewer cigarettes, another city, an N95 or a purifier',
+          path: '/compare',
+        ),
+      ],
+      if (app.smokeFreeDays != null) const _MoneyTile(),
+      if (app.smokeFreeDays != null || app.triggers.all.isNotEmpty)
+        _Link(
+          icon: Icons.psychology_alt_outlined,
+          title: 'What sets it off',
+          detail: triggerLine(app.triggers),
+          path: '/triggers',
+        ),
+    ];
+    final reached = app.milestones;
+    final shown = _allMilestones ? reached : reached.take(_fewMilestones);
+
     return Scaffold(
       body: PageBody(
         maxWidth: 760,
@@ -66,11 +98,28 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const PageTitle('Trends'),
-              if (lung != null)
-                TextButton(
-                  onPressed: () => setState(() => _table = !_table),
-                  child: Text(_table ? 'Show as charts' : 'Show as table'),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (lung != null)
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => setState(() => _table = !_table),
+                        child: Text(
+                          _table ? 'Show as charts' : 'Show as table',
+                        ),
+                      ),
+                    ),
+                  if (progressCards(app).isNotEmpty)
+                    Builder(
+                      builder: (button) => IconButton(
+                        tooltip: 'Share your progress',
+                        onPressed: () => openShare(button),
+                        icon: const Icon(Icons.share_outlined),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
           Text(
@@ -81,115 +130,36 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
           ),
           const SizedBox(height: 20),
           if (lung != null) ...[
-            Card(
-              child: Builder(
-                builder: (context) => ListTile(
-                  leading: const Icon(Icons.calendar_today_outlined),
-                  title: const Text('Your week'),
-                  subtitle: Text(switch (weekSummaries(lung).lastOrNull) {
-                    null => firstWeekLine(lung),
-                    final week =>
-                      '${dateSpan(week.from, week.to)}. ${weekLine(week)}',
-                  }),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/week', extra: openFrom(context)),
+            if (_table)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _DayTable(days: days),
+                ),
+              )
+            else
+              ChartCard(
+                title: 'Years lost',
+                note: '${timeSpan(days.last.yearsLost)}, at this rate',
+                chart: _LineChart(
+                  days: days,
+                  value: (d) => d.yearsLost,
+                  say: timeSpan,
                 ),
               ),
-            ),
             const SizedBox(height: 12),
+          ],
+          if (more.isNotEmpty)
             Card(
-              child: Builder(
-                builder: (context) => ListTile(
-                  leading: const Icon(Icons.compare_arrows),
-                  title: const Text('What if?'),
-                  subtitle: Text(
-                    '${lung.name} with other cigarettes, in another city, or '
-                    'with an N95 or a purifier',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      context.push('/compare', extra: openFrom(context)),
-                ),
+              child: Column(
+                children: [
+                  for (final (i, tile) in more.indexed) ...[
+                    if (i > 0) const Divider(height: 1, indent: 56),
+                    tile,
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-          ],
-          if (app.smokeFreeDays != null) ...[
-            const _MoneyTile(),
-            const SizedBox(height: 12),
-          ],
-          if (app.smokeFreeDays != null || app.triggers.all.isNotEmpty) ...[
-            Card(
-              child: Builder(
-                builder: (context) => ListTile(
-                  leading: const Icon(Icons.psychology_alt_outlined),
-                  title: const Text('What sets it off'),
-                  subtitle: Text(triggerLine(app.triggers)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      context.push('/triggers', extra: openFrom(context)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (progressCards(app).isNotEmpty) ...[
-            Card(
-              child: Builder(
-                builder: (context) => ListTile(
-                  leading: const Icon(Icons.share_outlined),
-                  title: const Text('Share your progress'),
-                  subtitle: const Text(
-                    'A picture for others. You see it first and choose what is '
-                    'on it',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => openShare(context),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (lung == null)
-            const SizedBox.shrink()
-          else if (_table)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _DayTable(days: days),
-              ),
-            )
-          else ...[
-            ChartCard(
-              title: 'Years lost',
-              note: '${timeSpan(days.last.yearsLost)}, at this rate',
-              chart: _LineChart(
-                days: days,
-                value: (d) => d.yearsLost,
-                say: timeSpan,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ChartCard(
-              title: 'Cigarettes a day',
-              note:
-                  '$_todaySoFar: ${_smoked(days.last)} and '
-                  '${count(days.last.air)} from the air',
-              legend: [('From air', colours.air), ('Smoked', colours.smoked)],
-              chart: _DoseChart(days: days),
-            ),
-            const SizedBox(height: 12),
-            ChartCard(
-              title: 'Health',
-              note: 'Now ${days.last.health.round()} of 100',
-              chart: _LineChart(
-                days: days,
-                value: (d) => d.health,
-                say: (health) => '${health.round()} of 100',
-                high: 100,
-              ),
-            ),
-          ],
           const SectionTitle('Milestones'),
           if (app.smokeFreeDays case final days? when days.inAll > 0)
             Padding(
@@ -212,7 +182,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               ),
             )
           else
-            for (final m in app.milestones)
+            for (final m in shown)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 leading: Icon(milestoneIcon(m)),
@@ -222,6 +192,33 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
                     ? null
                     : ShareMilestone(m),
               ),
+          if (reached.length > shown.length)
+            TextButton(
+              onPressed: () => setState(() => _allMilestones = true),
+              child: Text('Show all ${reached.length} milestones'),
+            ),
+          if (lung != null && !_table) ...[
+            const SizedBox(height: 28),
+            ChartCard(
+              title: 'Cigarettes a day',
+              note:
+                  '$_todaySoFar: ${_smoked(days.last)} and '
+                  '${count(days.last.air)} from the air',
+              legend: [('From air', colours.air), ('Smoked', colours.smoked)],
+              chart: _DoseChart(days: days),
+            ),
+            const SizedBox(height: 12),
+            ChartCard(
+              title: 'Health',
+              note: 'Now ${days.last.health.round()} of 100',
+              chart: _LineChart(
+                days: days,
+                value: (d) => d.health,
+                say: (health) => '${health.round()} of 100',
+                high: 100,
+              ),
+            ),
+          ],
           const SectionTitle('Memorial wall'),
           if (app.memorials.isEmpty)
             const Padding(
@@ -245,6 +242,29 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
   }
 }
 
+/// A line that opens a screen of its own.
+class _Link extends StatelessWidget {
+  const _Link({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.path,
+  });
+  final IconData icon;
+  final String title;
+  final String detail;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: Text(detail),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => context.push(path, extra: openFrom(context)),
+  );
+}
+
 /// What smoking less has saved, or how to see it (ADR-0049).
 class _MoneyTile extends ConsumerWidget {
   const _MoneyTile();
@@ -266,14 +286,12 @@ class _MoneyTile extends ConsumerWidget {
             'day you used to smoke${app.habits.smokes ? '. Days without an answer are left out' : ''}',
       ),
     };
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.savings_outlined),
-        title: Text(title),
-        subtitle: Text(detail),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => askPackPrice(context),
-      ),
+    return ListTile(
+      leading: const Icon(Icons.savings_outlined),
+      title: Text(title),
+      subtitle: Text(detail),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => askPackPrice(context),
     );
   }
 }
@@ -316,6 +334,7 @@ class ChartCard extends StatelessWidget {
     this.legend = const [],
     this.height = 180,
     this.remarks = const [],
+    this.folded = false,
   });
   final String title;
   final String note;
@@ -326,9 +345,38 @@ class ChartCard extends StatelessWidget {
   /// What to know about the chart, in small print below it.
   final List<String> remarks;
 
+  /// Shows only the title and the figure until it is opened.
+  final bool folded;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final drawing = [
+      if (legend.isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Legend(legend)),
+      const SizedBox(height: 16),
+      SizedBox(
+        height: height,
+        child: DrawnIn(child: chart),
+      ),
+      for (final remark in remarks)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(remark, style: theme.textTheme.bodySmall),
+        ),
+    ];
+    if (folded) {
+      return Card(
+        child: ExpansionTile(
+          leading: const Icon(Icons.show_chart),
+          title: Text(title),
+          subtitle: Text(note),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: drawing,
+        ),
+      );
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -342,21 +390,7 @@ class ChartCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (legend.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Legend(legend),
-              ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: height,
-              child: DrawnIn(child: chart),
-            ),
-            for (final remark in remarks)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(remark, style: theme.textTheme.bodySmall),
-              ),
+            ...drawing,
           ],
         ),
       ),

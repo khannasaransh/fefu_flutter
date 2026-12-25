@@ -209,7 +209,9 @@ class RecentSmoking {
     return RecentSmoking(
       upTo: counts[(counts.length * _mostDays / _week).ceil() - 1].round(),
       onSmokingDays: smoked.isEmpty ? 0 : mean(smoked),
-      freeDays: week.where((d) => d.logged == 0).length,
+      // Days after a long absence, and those of someone whose usual amount is
+      // none, are free ones without a log.
+      freeDays: week.where((d) => d.cigarettes == 0).length,
       firstAt: timed.contains(null) || firsts.length < 3
           ? null
           : firsts[firsts.length ~/ 2],
@@ -697,7 +699,11 @@ bool? _keeps(
   // A whole day without any is one without this one, too. Otherwise a day
   // without a tick is not known, and no failure.
   StepKind.without =>
-    ticked.contains(step.trigger) || isOver && day.logged == 0 ? true : null,
+    ticked.contains(step.trigger) || isOver && day.cigarettes == 0
+        ? true
+        : null,
+  // Nobody asks someone whose usual amount is none.
+  _ when isOver && day.cigarettes == 0 => true,
   _ when day.logged == null => null,
   StepKind.limit => day.logged! <= step.target,
   StepKind.smokeFree => day.logged == 0,

@@ -73,6 +73,11 @@ class SettingsScreen extends ConsumerWidget {
 
     final services = ref.watch(servicesProvider);
     final hasAirAlerts = services.hasAirAlerts;
+    final noticeTypes = [
+      for (final type in app.noticeTypes)
+        if (type != NoticeType.air || hasAirAlerts) type,
+    ];
+    final on = noticeTypes.where((t) => !app.switchedOff.contains(t)).length;
 
     Widget noticeSwitch(NoticeType type) {
       final name = app.lung?.name ?? 'your lung';
@@ -90,7 +95,7 @@ class SettingsScreen extends ConsumerWidget {
           'When the week of a step is over, between 9:00 and 10:00',
         ),
         NoticeType.eveningCheck => (
-          Icons.notifications_outlined,
+          Icons.nightlight_outlined,
           'Asks whether you were smoke-free, between 20:00 and 21:00 on days '
               'you logged nothing',
         ),
@@ -221,7 +226,7 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: pickScale,
               ),
             ]),
-            if (services.reminders.available) ...[
+            if (services.reminders.available && noticeTypes.isNotEmpty) ...[
               const SectionTitle('Notifications'),
               _Group([
                 if (app.wantsNotices &&
@@ -237,14 +242,18 @@ class SettingsScreen extends ConsumerWidget {
                       child: const Text('Turn on'),
                     ),
                   ),
-                for (final type in app.noticeTypes)
-                  if (type != NoticeType.air || hasAirAlerts)
-                    noticeSwitch(type),
+                ExpansionTile(
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('What you are told'),
+                  subtitle: Text(
+                    '$on of ${noticeTypes.length} switched on. Never more than '
+                    '$noticesPerDay a day',
+                  ),
+                  children: [
+                    for (final type in noticeTypes) noticeSwitch(type),
+                  ],
+                ),
               ]),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-                child: Text('Never more than $noticesPerDay a day.'),
-              ),
             ],
             if (app.owned.sells) ...[
               const SectionTitle('Your lung'),

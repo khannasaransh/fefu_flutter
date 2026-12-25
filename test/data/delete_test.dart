@@ -90,6 +90,23 @@ void main() {
     expect(await rowsOnThePhone(), 0);
   });
 
+  test('one that was cut short goes on, even if a try fails', () async {
+    await store.sync(cloud);
+    // As if the app was closed in the middle of it.
+    await db
+        .into(db.meta)
+        .insertOnConflictUpdate(
+          MetaCompanion.insert(key: 'deleting', value: 'yes'),
+        );
+    cloud.offline = true;
+    await expectLater(store.deleteEverything(cloud), throwsException);
+    expect(await store.deletionWasCutShort(), isTrue);
+    cloud.offline = false;
+    await store.deleteEverything(cloud);
+    expect(await store.deletionWasCutShort(), isFalse);
+    expect(await rowsOnThePhone(), 0);
+  });
+
   test('a backup under way cannot bring anything back', () async {
     final answer = Completer<void>();
     cloud.slow = answer.future;

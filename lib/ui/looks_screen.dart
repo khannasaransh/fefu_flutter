@@ -46,6 +46,10 @@ class _LooksScreenState extends ConsumerState<LooksScreen> {
 
   /// Null for auto.
   late var _backdrop = ref.read(appProvider).value?.pickedBackdrop;
+
+  /// Moves the lungs along when the phone is turned: two rows of them cannot
+  /// share [_pages].
+  final _carousel = GlobalKey();
   late final _pages = PageController(
     viewportFraction: 0.64,
     initialPage: _look.index,
@@ -100,6 +104,7 @@ class _LooksScreenState extends ConsumerState<LooksScreen> {
             child: LayoutBuilder(
               builder: (context, box) {
                 final carousel = _Carousel(
+                  key: _carousel,
                   pages: _pages,
                   onPage: (i) =>
                       setState(() => _look = CharacterLook.values[i]),
@@ -232,6 +237,7 @@ class _Name extends StatelessWidget {
 /// The lungs in a row that turns away at both ends.
 class _Carousel extends StatelessWidget {
   const _Carousel({
+    super.key,
     required this.pages,
     required this.onPage,
     required this.onTap,
@@ -350,42 +356,44 @@ class _Backdrops extends StatelessWidget {
                         child: InkWell(
                           onTap: () => onChoose(b),
                           borderRadius: BorderRadius.circular(18),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
+                          child: SizedBox(
                             width: wide,
-                            height: 84,
-                            padding: EdgeInsets.all(b == chosen ? 4 : 0),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                width: 2.5,
-                                color: b == chosen
-                                    ? scheme.primary
-                                    : scheme.surface.withValues(alpha: 0.8),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              height: 84,
+                              padding: EdgeInsets.all(b == chosen ? 4 : 0),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  width: 2.5,
+                                  color: b == chosen
+                                      ? scheme.primary
+                                      : scheme.surface.withValues(alpha: 0.8),
+                                ),
                               ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                b == chosen ? 11 : 15,
-                              ),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  OpenSky(
-                                    // In very dirty air they would all look
-                                    // the same.
-                                    pm25: min(pm25, 25),
-                                    backdrop: b ?? auto,
-                                    still: true,
-                                  ),
-                                  if (b == null)
-                                    Icon(
-                                      Icons.near_me,
-                                      size: 20,
-                                      color: scheme.onSurface,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  b == chosen ? 11 : 15,
+                                ),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    OpenSky(
+                                      // In very dirty air they would all look
+                                      // the same.
+                                      pm25: min(pm25, 25),
+                                      backdrop: b ?? auto,
+                                      still: true,
                                     ),
-                                ],
+                                    if (b == null)
+                                      Icon(
+                                        Icons.near_me,
+                                        size: 20,
+                                        color: scheme.onSurface,
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

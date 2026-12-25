@@ -23,12 +23,14 @@ String goalTitle(FinalGoal goal) => switch (goal.kind) {
   GoalKind.purifier => 'An air purifier at home',
 };
 
-/// The limits of cutting down, week by week: "8, 6, 4, 2, 0".
+/// Where cutting down begins and when it ends. The weeks between go down evenly.
 String cutDownSchedule(int from) {
   final limits = PlanChoices(goal: PlanAction.cutDown, from: from);
-  return [
-    for (var w = 0; w <= cutDownWeeks; w++) '${limits.limitOn(w * 7)}',
-  ].join(', ');
+  final last = Iterable<int>.generate(
+    cutDownWeeks + 1,
+  ).firstWhere((week) => limits.limitOn(week * 7) == 0);
+  return 'at most ${limits.limitOn(0)} a day at first, and none after $last '
+      'weeks';
 }
 
 /// The time an action wins back when it is kept up for [planDays] days.
@@ -207,8 +209,7 @@ class GoalChooser extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Cutting down: at most ${cutDownSchedule(usual)} a day, a week '
-              'at a time.',
+              'Cutting down: ${cutDownSchedule(usual)}.',
               style: text.bodySmall,
             ),
           ],
@@ -297,7 +298,9 @@ class _GoalCardState extends State<GoalCard> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          chooser(() => setState(() => _changing = false)),
+          chooser(() {
+            if (mounted) setState(() => _changing = false);
+          }),
           TextButton(
             onPressed: () => setState(() => _changing = false),
             child: const Text('Keep my goal'),

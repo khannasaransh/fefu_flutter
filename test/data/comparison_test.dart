@@ -65,6 +65,17 @@ void main() {
     expect((c.real.smoked, c.other.smoked), (10, 0));
   });
 
+  test('a birth day that is only a part counts as a whole one', () async {
+    now = DateTime(2026, 3, 1, 18);
+    await born();
+    await store.logCigarette();
+    now = DateTime(2026, 3, 2, 9);
+    // One in those six hours does not make it a day of one.
+    final c = compare((await store.load()).lung!, perDay: 2)!;
+    expect(c.real.smoked, closeTo(5, 1e-9));
+    expect(c.other.smoked, closeTo(2, 1e-9));
+  });
+
   test('there is nothing to compare until the first day is over', () async {
     await born();
     now = DateTime(2026, 3, 1, 23, 59);
@@ -287,6 +298,17 @@ void main() {
         ahead.other.yearsLost.last,
         closeTo(ahead.real.yearsLost.last, 0.001),
       );
+    });
+
+    test('ahead goes by what is used now, not by the days before', () async {
+      air.levels = {delhi.cell: 125.4};
+      await born();
+      final past = await liveUntil(10, perDay: 5);
+      expect(compare(past, ahead: true)!.purifier.always, isFalse);
+      await store.updateHabits(purifier: true);
+      final lung = (await store.load()).lung!;
+      expect(compare(lung)!.purifier.always, isFalse);
+      expect(compare(lung, ahead: true)!.purifier.always, isTrue);
     });
 
     test('knows on how many days it was used', () async {

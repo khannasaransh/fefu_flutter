@@ -73,7 +73,10 @@ String _why(WeekStep step, WeekPlan week, String name) {
         'You managed the last one, so this asks for a bit more.',
       _ when step == ended.step =>
         'The same again. Most people need more than one try.',
-      _ => 'A bit easier than the last one.',
+      _ when step == week.easier(ended.step) =>
+        'A bit easier than the last one.',
+      // Another kind of step says why by itself.
+      _ => from,
     };
   }
   return week.poorHealth && week.past.isEmpty && step == week.next
@@ -121,10 +124,14 @@ class _StepOfferState extends State<StepOffer> {
   Widget build(BuildContext context) {
     final week = widget.week, running = widget.running;
     final text = Theme.of(context).textTheme;
-    final step = _picked ?? running ?? week.next!;
-    final kinds = [week.next!, ...week.others];
-    final after = kinds.indexWhere((s) => s.kind == step.kind) + 1;
-    final other = kinds[after % kinds.length];
+    // Someone who has a step may have no other one to take any more.
+    final step = _picked ?? running ?? week.next;
+    if (step == null) return const SizedBox.shrink();
+    // Two of the same kind can be about different moments of the day.
+    bool isLike(WeekStep s) => s.kind == step.kind && s.trigger == step.trigger;
+    final kinds = [?week.next, ...week.others];
+    final after = kinds.indexWhere(isLike) + 1;
+    final other = kinds.isEmpty ? null : kinds[after % kinds.length];
     final easier = week.easier(step), harder = week.harder(step);
     return Card(
       child: Padding(
@@ -153,7 +160,7 @@ class _StepOfferState extends State<StepOffer> {
                     child: const Text('Harder'),
                   ),
                 ],
-                if (other.kind != step.kind)
+                if (other != null && !isLike(other))
                   TextButton(
                     onPressed: () => _pick(other),
                     child: const Text('Something else'),
@@ -178,8 +185,13 @@ String _weekOf(StepRun run) =>
 String _score(StepRun run) => switch (run.step.kind) {
   StepKind.purifier => run.isMet ? 'done' : 'not yet',
   _ when run.result == StepResult.notNeeded => 'no bad-air days',
-  _ => '${run.kept} of ${run.needed} ${run.needed == 1 ? 'day' : 'days'}',
+  _ => daysOf(run.kept, run.needed),
 };
+
+/// "3 of 5 days". Whoever did more than was asked gets to see that.
+String daysOf(int kept, int needed) => kept > needed
+    ? '$kept days, $needed needed'
+    : '$kept of $needed ${needed == 1 ? 'day' : 'days'}';
 
 /// How a week went, in words that never blame.
 class StepOutcome extends StatelessWidget {
@@ -377,7 +389,7 @@ class _StepProgressState extends State<StepProgress> {
           onPressed: () => setState(() => _changing = true),
           child: const Text('Change'),
         ),
-      TextButton(onPressed: widget.onDrop, child: const Text('Stop this step')),
+      TextButton(onPressed: widget.onDrop, child: const Text('Drop this step')),
     ],
   );
 }

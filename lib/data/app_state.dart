@@ -213,10 +213,14 @@ class AppSnapshot {
   /// The types of notification that the user does not want.
   final Set<NoticeType> switchedOff;
 
-  /// The types of notification that this user can get, if switched on.
+  /// The types of notification that this user can get, if switched on. Without
+  /// a lung, only the air has something to tell.
   List<NoticeType> get noticeTypes => [
     for (final type in NoticeType.values)
-      if (type != NoticeType.eveningCheck || habits.smokes) type,
+      if (lung == null
+          ? type == NoticeType.air
+          : type != NoticeType.eveningCheck || habits.smokes)
+        type,
   ];
 
   /// Whether any of [noticeTypes] is switched on.

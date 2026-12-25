@@ -189,13 +189,21 @@ class AppStore {
   Future<void> tickWithout(Trigger trigger, bool done) =>
       _add('without', {'trigger': trigger.name, 'done': done});
 
-  /// Adds a lower total instead of deleting the tap.
-  Future<void> undoCigarette() async {
+  /// Adds a lower total instead of deleting the tap. Without the only one, the
+  /// day has no answer again, unless it was a smoke-free one before.
+  Future<void> undoCigarette() => _db.transaction(() async {
     final logged = (await load()).today?.logged ?? 0;
-    if (logged > 0) {
-      await _add('total', {'count': logged > 1 ? logged - 1 : null});
-    }
-  }
+    if (logged > 1) return setTodayTotal(logged - 1);
+    if (logged < 1) return;
+    final today = dayOf(now);
+    final last = (await _rows())
+        .where((r) => r.kind == 'total' && r.day == today)
+        .lastOrNull;
+    final wasFree =
+        last != null &&
+        (jsonDecode(last.payload) as Map<String, dynamic>)['count'] == 0;
+    await _add('total', {'count': wasFree ? 0 : null});
+  });
 
   Future<void> setTodayTotal(int count) => _add('total', {'count': count});
 
@@ -630,10 +638,16 @@ class AppStore {
       final known = (await _airHours(cell)).keys.toSet();
       final missing = hours.where((h) => !known.contains(h));
       final isCurrent = hours.last == _hourOf(dayStart(today + 1)) - 1;
-      if (missing.isEmpty && !isCurrent) continue;
-      // Refetch yesterday too, because it was partly a forecast last time.
+      // From the last download on it was only a forecast, however long ago that
+      // is, and also where the user has left since.
+      final fetchedHour = fetchedAt ~/ Duration.millisecondsPerHour;
+      final forecast = fetchedAt == 0
+          ? const <int>[]
+          : hours.where((h) => h >= fetchedHour);
+      if (missing.isEmpty && forecast.isEmpty && !isCurrent) continue;
       final from = [
         if (missing.isNotEmpty) missing.first ~/ 24,
+        if (forecast.isNotEmpty) forecast.first ~/ 24,
         if (isCurrent) hours.last ~/ 24 - 2,
       ].reduce(min);
       try {
@@ -907,6 +921,9 @@ class AppStore {
   /// there is about the user, on the server and then here. When the server
   /// cannot be asked it throws, and everything is still here.
   Future<void> deleteEverything(RecordCloud? cloud) => _inTurn(() async {
+    // One that was cut short goes on until it is done: the user said yes twice,
+    // and the server may have done its part already.
+    final goesOn = await deletionWasCutShort();
     await _setMeta('deleting', 'yes');
     try {
       if (cloud != null) {
@@ -915,7 +932,7 @@ class AppStore {
         await cloud.deleteAccount();
       }
     } catch (_) {
-      await _dropMeta('deleting');
+      if (!goesOn) await _dropMeta('deleting');
       rethrow;
     }
     _deleted = true;
@@ -1066,7 +1083,7 @@ class AppStore {
   Future<AppSnapshot> load() => _db.transaction(_load);
 
   Future<AppSnapshot> _load() async {
-    final now = _clock();
+    var now = _clock();
     final rows = await _rows();
     final recorded = _RecordState.of(rows);
     final _RecordState(:place, :habits, :steps, :choices, :memorials) =
@@ -1080,6 +1097,9 @@ class AppStore {
       );
     }
 
+    // Born while the clock of the phone was ahead, and that is put right now.
+    final bornAt = DateTime.fromMillisecondsSinceEpoch(born.at);
+    if (now.isBefore(bornAt)) now = bornAt;
     final today = dayOf(now);
     if (recorded.dead.contains(born.id)) {
       return _withoutLung(rows, recorded, now: now, today: today);

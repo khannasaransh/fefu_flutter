@@ -62,11 +62,17 @@ void openCraving(BuildContext context, [Craving? craving]) => context.push(
 
 /// Starts the help, from Home and the Plan.
 class CravingButton extends StatelessWidget {
-  const CravingButton({super.key});
+  const CravingButton({super.key, this.color});
+
+  /// For where the usual one would not stand out, as in front of the sea.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => FilledButton.tonalIcon(
-    style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(64, 44),
+      backgroundColor: color,
+    ),
     onPressed: () => openCraving(context),
     icon: const Icon(Icons.spa_outlined, size: 20),
     label: const Text('I want to smoke'),

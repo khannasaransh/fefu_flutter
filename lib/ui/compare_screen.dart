@@ -179,6 +179,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                       title: 'N95 outside',
                       protection: comparison.n95,
                       days: comparison.days,
+                      ahead: comparison.ahead,
                       onPick: (on) => setState(() => _n95 = on),
                     ),
                     const Divider(endIndent: 8),
@@ -186,6 +187,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                       title: 'Air purifier at home',
                       protection: comparison.purifier,
                       days: comparison.days,
+                      ahead: comparison.ahead,
                       onPick: (on) => setState(() => _purifier = on),
                     ),
                   ],
@@ -461,11 +463,13 @@ class _ProtectionSwitch extends StatelessWidget {
     required this.title,
     required this.protection,
     required this.days,
+    required this.ahead,
     required this.onPick,
   });
   final String title;
   final ComparedProtection protection;
   final int days;
+  final bool ahead;
 
   /// Null is for as it was.
   final ValueChanged<bool?> onPick;
@@ -476,13 +480,15 @@ class _ProtectionSwitch extends StatelessWidget {
     return SwitchListTile(
       contentPadding: const EdgeInsets.only(right: 8),
       title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
-      subtitle: p.daysUsed == 0
+      subtitle: p.daysUsed == 0 && !p.always
           ? null
           : Text(
               !p.always
                   ? 'You had it on ${p.daysUsed} of $days days'
                   : p.on
                   ? 'You already have it every day, so it makes no difference'
+                  : ahead
+                  ? 'You have it every day now'
                   : 'You really had it every day',
             ),
       value: p.on,
@@ -684,9 +690,15 @@ class _YearsDayByDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = comparison, colours = _colours(context);
+    // Nothing is lost at birth yet, but a line that shoots up from there would
+    // look like a disaster on the first day. So it starts at the first rate.
+    List<double> shown(Replay lung) => switch (lung.yearsLost) {
+      [_, final first, ...final rest] when !c.ahead => [first, first, ...rest],
+      final all => all,
+    };
     final lines = [
-      YearsLine(_nameOfReal(c), c.real.yearsLost, colours.real),
-      YearsLine(_with(c), c.other.yearsLost, colours.other, imagined: true),
+      YearsLine(_nameOfReal(c), shown(c.real), colours.real),
+      YearsLine(_with(c), shown(c.other), colours.other, imagined: true),
     ];
     if (c.ahead) {
       return ChartCard(

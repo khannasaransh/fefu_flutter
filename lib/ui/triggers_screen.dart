@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
@@ -21,7 +22,7 @@ class TriggersScreen extends ConsumerStatefulWidget {
 
 class _TriggersScreenState extends ConsumerState<TriggersScreen> {
   static const _more = 20;
-  var _shown = _more;
+  var _shown = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +43,13 @@ class _TriggersScreenState extends ConsumerState<TriggersScreen> {
         ).replaceFirst(clock24 ? '' : ':00', ''),
     ].join(' to ');
     return Scaffold(
-      appBar: AppBar(title: const Text('What sets it off')),
+      appBar: AppBar(
+        leading: BackButton(
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/trends'),
+        ),
+        title: const Text('What sets it off'),
+      ),
       body: PageBody(
         children: [
           if (log.all.isEmpty)
@@ -75,7 +82,8 @@ class _TriggersScreenState extends ConsumerState<TriggersScreen> {
               const SectionTitle('Times of day'),
               Card(
                 child: _Bars([
-                  for (final (i, n) in byTime.indexed) (block(i), n),
+                  for (final (i, n) in byTime.indexed)
+                    if (n > 0) (block(i), n),
                 ], most: byTime.reduce(max)),
               ),
               const Padding(

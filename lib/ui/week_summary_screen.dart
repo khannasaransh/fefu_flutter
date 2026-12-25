@@ -37,13 +37,17 @@ String firstWeekLine(Lung lung) =>
     'The first summary comes on '
     '${shortDate(lung.days.first.day + WeekSummary.length)}';
 
-String _clause(WeekCause cause, {required bool more}) => switch (cause) {
-  WeekCause.smoking => 'you smoked ${more ? 'more' : 'less'}',
-  WeekCause.air => 'the air was ${more ? 'worse' : 'better'}',
-  WeekCause.shelter =>
-    '${more ? 'more' : 'less'} of the outside air reached you',
-  WeekCause.firstDay => 'your first day no longer counts as a usual one',
-};
+String _clause(WeekCause cause, WeekSummary week, {required bool more}) =>
+    switch (cause) {
+      // Forgetting to answer is not smoking more.
+      WeekCause.smoking when week.onlyAssumedMore =>
+        'days without an answer count as usual ones',
+      WeekCause.smoking => 'you smoked ${more ? 'more' : 'less'}',
+      WeekCause.air => 'the air was ${more ? 'worse' : 'better'}',
+      WeekCause.shelter =>
+        '${more ? 'more' : 'less'} of the outside air reached you',
+      WeekCause.firstDay => 'your first day no longer counts as a usual one',
+    };
 
 /// Why the week differs from the one before, or null when nothing stands out.
 /// It names what helped and what did harm, whichever was stronger.
@@ -51,8 +55,8 @@ String? _reason(WeekSummary week) {
   final before = week.before;
   if (before == null) return null;
   final (:more, :less) = week.causes;
-  final harm = [for (final c in more) _clause(c, more: true)];
-  final help = [for (final c in less) _clause(c, more: false)];
+  final harm = [for (final c in more) _clause(c, week, more: true)];
+  final help = [for (final c in less) _clause(c, week, more: false)];
   // What decided it comes last.
   final worse = week.yearsLost >= before.yearsLost;
   final sides = [
@@ -137,9 +141,11 @@ List<String> _remarks(WeekSummary week) => [
 /// Why there is no summary: "Cigarettes were logged on 2 of these 7 days."
 String _tooLittle(WeekSummary week) => [
   if (week.pausedDays > 0) 'Your lung was paused on ${_days(week.pausedDays)}.',
-  if (!week.hasLogs)
+  // A pause can be the only reason.
+  if (!week.hasLogs && week.loggedDays < week.livedDays)
     'Cigarettes were logged on ${week.loggedDays} of these 7 days.',
-  if (!week.hasAir) 'There is air data for ${week.airDays} of these 7 days.',
+  if (!week.hasAir && week.airDays < week.livedDays)
+    'There is air data for ${week.airDays} of these 7 days.',
   'That is too little to say how the week went.',
 ].join(' ');
 

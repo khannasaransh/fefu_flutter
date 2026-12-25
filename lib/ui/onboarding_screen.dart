@@ -28,7 +28,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Place? _place;
   var _pickCity = false, _notFound = false, _busy = false;
 
+  /// Only the location button waits for this: a city can be picked meanwhile.
+  var _locating = false;
+
   void _go(_Step step) => setState(() => _step = step);
+
+  void _back() {
+    if (!_busy) _go(_steps[_steps.indexOf(_step) - 1]);
+  }
 
   bool get _sells => ref.read(servicesProvider).shop.available;
 
@@ -51,7 +58,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _locate() async {
     setState(() {
-      _busy = true;
+      _locating = true;
       _pickCity = _notFound = false;
     });
     final here = await ref.read(servicesProvider).places.current(ask: true);
@@ -59,7 +66,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     // The user went back, or chose to pick a city, while this was looking.
     final moot = _step != _Step.place || _pickCity;
     setState(() {
-      _busy = false;
+      _locating = false;
       if (!moot) _pickCity = _notFound = here == null;
     });
     if (here != null && !moot) await _placed(here);
@@ -133,234 +140,238 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final text = Theme.of(context).textTheme;
     final back = _step == _Step.intro
         ? null
-        : BackButton(
-            onPressed: _busy
-                ? null
-                : () => _go(_steps[_steps.indexOf(_step) - 1]),
-          );
-    return Scaffold(
-      appBar: AppBar(
-        leading: back,
-        title: TweenAnimationBuilder<double>(
-          tween: Tween(end: (_steps.indexOf(_step) + 1) / _steps.length),
-          duration: const Duration(milliseconds: 450),
-          curve: Curves.easeOutCubic,
-          builder: (_, done, _) => LinearProgressIndicator(
-            value: done,
-            borderRadius: BorderRadius.circular(4),
-            semanticsLabel: 'Setup progress',
+        : BackButton(onPressed: _busy ? null : _back);
+    // The system's back button goes one question back, too.
+    return PopScope(
+      canPop: _step == _Step.intro,
+      onPopInvokedWithResult: (left, _) {
+        if (!left) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: back,
+          title: TweenAnimationBuilder<double>(
+            tween: Tween(end: (_steps.indexOf(_step) + 1) / _steps.length),
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOutCubic,
+            builder: (_, done, _) => LinearProgressIndicator(
+              value: done,
+              borderRadius: BorderRadius.circular(4),
+              semanticsLabel: 'Setup progress',
+            ),
           ),
         ),
-      ),
-      body: PageBody(
-        key: ValueKey(_step),
-        children: switch (_step) {
-          _Step.intro => [
-            Text(
-              appName,
-              textAlign: TextAlign.center,
-              style: text.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w700,
+        body: PageBody(
+          key: ValueKey(_step),
+          children: switch (_step) {
+            _Step.intro => [
+              Text(
+                appName,
+                textAlign: TextAlign.center,
+                style: text.titleLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const ExcludeSemantics(
-              child: SizedBox(
-                height: 230,
-                child: LungCharacter(health: 100, mood: Mood.happy),
+              const ExcludeSemantics(
+                child: SizedBox(
+                  height: 230,
+                  child: LungCharacter(health: 100, mood: Mood.happy),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text('Look after a digital lung', style: text.headlineMedium),
-            const SizedBox(height: 16),
-            const Text(
-              'It breathes your air and shares your smoking habits. It ages '
-              'ten days for each of yours, so you see early where they lead.',
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Everything it shows is an estimate, not medical advice.',
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              // A lung may be on its way back.
-              onPressed: _busy ? null : () => _go(_Step.age),
-              child: const Text('I understand'),
-            ),
-            TextButton(
-              onPressed: () => showPrivacyPolicy(context),
-              child: const Text('Privacy policy'),
-            ),
-            if (ref.watch(accountProvider).value case (
-              :final google,
-              signedOut: _,
-            ))
-              ...google == null
-                  ? [
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Had a lung before? If you signed in with Google then, '
-                        'it can come back.',
-                        textAlign: TextAlign.center,
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : _signIn,
-                        child: Text(
-                          _busy ? 'Signing in…' : 'Sign in with Google',
+              const SizedBox(height: 12),
+              Text('Look after a digital lung', style: text.headlineMedium),
+              const SizedBox(height: 16),
+              const Text(
+                'It breathes your air and shares your smoking habits. It ages '
+                'ten days for each of yours, so you see early where they lead.',
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Everything it shows is an estimate, not medical advice.',
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                // A lung may be on its way back.
+                onPressed: _busy ? null : () => _go(_Step.age),
+                child: const Text('I understand'),
+              ),
+              TextButton(
+                onPressed: () => showPrivacyPolicy(context),
+                child: const Text('Privacy policy'),
+              ),
+              if (ref.watch(accountProvider).value case (
+                :final google,
+                signedOut: _,
+              ))
+                ...google == null
+                    ? [
+                        const SizedBox(height: 24),
+                        const Text(
+                          'Had a lung before? If you signed in with Google then, '
+                          'it can come back.',
+                          textAlign: TextAlign.center,
                         ),
+                        TextButton(
+                          onPressed: _busy ? null : _signIn,
+                          child: Text(
+                            _busy ? 'Signing in…' : 'Sign in with Google',
+                          ),
+                        ),
+                      ]
+                    : [
+                        const SizedBox(height: 24),
+                        Text(
+                          'Signed in with Google'
+                          '${google.email == null ? '' : ' as ${google.email}'}. '
+                          'Your new lung will be kept there.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+            ],
+            _Step.age => _question(
+              title: 'How old are you?',
+              detail: 'Your lung starts healthy, at your age.',
+              field: (done) => _field(
+                onDone: done,
+                label: 'Age',
+                value: _age,
+                onChanged: (v) => _age = v,
+                digits: 3,
+              ),
+              problem: switch (int.tryParse(_age)) {
+                final age? when _age.length >= 2 && age < 18 =>
+                  'This app is for people aged 18 and over.',
+                final age? when age > 110 => 'Enter an age up to 110.',
+                _ => null,
+              },
+              ready: () => switch (int.tryParse(_age)) {
+                final age? => age >= 18 && age <= 110,
+                null => false,
+              },
+              next: () => _go(_Step.smoking),
+            ),
+            _Step.smoking =>
+              _smokes != true
+                  ? [
+                      Text('Do you smoke?', style: text.headlineSmall),
+                      const SizedBox(height: 24),
+                      // Neither answer is the better one.
+                      FilledButton.tonal(
+                        onPressed: () => setState(() => _smokes = true),
+                        child: const Text('Yes'),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.tonal(
+                        onPressed: _doesNotSmoke,
+                        child: const Text('No'),
                       ),
                     ]
                   : [
-                      const SizedBox(height: 24),
-                      Text(
-                        'Signed in with Google'
-                        '${google.email == null ? '' : ' as ${google.email}'}. '
-                        'Your new lung will be kept there.',
-                        textAlign: TextAlign.center,
+                      ..._question(
+                        title: 'How many cigarettes on a typical day?',
+                        detail: 'Used for days when you log nothing.',
+                        field: (done) => _field(
+                          onDone: done,
+                          label: 'Cigarettes a day',
+                          value: _perDay,
+                          onChanged: (v) => _perDay = v,
+                          digits: 3,
+                        ),
+                        ready: () => (int.tryParse(_perDay) ?? 0) > 0,
+                        next: () => _go(_Step.place),
+                      ),
+                      TextButton(
+                        onPressed: _doesNotSmoke,
+                        child: const Text('I don’t smoke'),
                       ),
                     ],
-          ],
-          _Step.age => _question(
-            title: 'How old are you?',
-            detail: 'Your lung starts healthy, at your age.',
-            field: (done) => _field(
-              onDone: done,
-              label: 'Age',
-              value: _age,
-              onChanged: (v) => _age = v,
-              digits: 3,
-            ),
-            problem: _age.length >= 2 && (int.parse(_age) < 18)
-                ? 'This app is for people aged 18 and over.'
-                : null,
-            ready: () => switch (int.tryParse(_age)) {
-              final age? => age >= 18 && age <= 110,
-              null => false,
-            },
-            next: () => _go(_Step.smoking),
-          ),
-          _Step.smoking =>
-            _smokes != true
-                ? [
-                    Text('Do you smoke?', style: text.headlineSmall),
-                    const SizedBox(height: 24),
-                    // Neither answer is the better one.
-                    FilledButton.tonal(
-                      onPressed: () => setState(() => _smokes = true),
-                      child: const Text('Yes'),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      onPressed: _doesNotSmoke,
-                      child: const Text('No'),
-                    ),
-                  ]
-                : [
-                    ..._question(
-                      title: 'How many cigarettes on a typical day?',
-                      detail: 'Used for days when you log nothing.',
-                      field: (done) => _field(
-                        onDone: done,
-                        label: 'Cigarettes a day',
-                        value: _perDay,
-                        onChanged: (v) => _perDay = v,
-                        digits: 3,
-                      ),
-                      ready: () => (int.tryParse(_perDay) ?? 0) > 0,
-                      next: () => _go(_Step.place),
-                    ),
-                    TextButton(
-                      onPressed: _doesNotSmoke,
-                      child: const Text('I don’t smoke'),
-                    ),
-                  ],
-          _Step.place => [
-            Text('Where do you breathe?', style: text.headlineSmall),
-            const SizedBox(height: 12),
-            const Text('Your lung needs the air quality around you.'),
-            const SizedBox(height: 24),
-            if (_pickCity) ...[
-              if (_notFound) ...[
-                const PlaceNotFound(),
-                const SizedBox(height: 16),
-              ],
-              CityPicker(onPicked: _placed),
+            _Step.place => [
+              Text('Where do you breathe?', style: text.headlineSmall),
               const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: _locate,
-                icon: const Icon(Icons.my_location),
-                label: const Text('Use my location'),
+              const Text('Your lung needs the air quality around you.'),
+              const SizedBox(height: 24),
+              if (_pickCity) ...[
+                if (_notFound) ...[
+                  const PlaceNotFound(),
+                  const SizedBox(height: 16),
+                ],
+                CityPicker(onPicked: _placed),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: _locating ? null : _locate,
+                  icon: const Icon(Icons.my_location),
+                  label: const Text('Use my location'),
+                ),
+              ] else ...[
+                FilledButton.icon(
+                  onPressed: _locating ? null : _locate,
+                  icon: const Icon(Icons.my_location),
+                  label: Text(
+                    _locating ? 'Finding your area…' : 'Use my location',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => setState(() => _pickCity = true),
+                  child: const Text('Choose a city'),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text(locationUse, style: text.bodySmall),
+            ],
+            _Step.trial => _trial(
+              ref.watch(appProvider).value?.owned ?? const Ownership(),
+            ),
+            _Step.reminders => [
+              Text(
+                _smokes!
+                    ? 'Reminders and good news'
+                    : 'Air alerts and good news',
+                style: text.headlineSmall,
               ),
-            ] else ...[
-              FilledButton.icon(
-                onPressed: _busy ? null : _locate,
-                icon: const Icon(Icons.my_location),
-                label: Text(_busy ? 'Finding your area…' : 'Use my location'),
+              const SizedBox(height: 16),
+              Points([
+                if (_smokes!)
+                  'In the evening, if you logged nothing: were you '
+                      'smoke-free?',
+                if (_hasAirAlerts)
+                  'In the morning, when the air is much worse than last week',
+                'When your digital lung needs help, or a weekly step is over',
+                'Milestones, such as '
+                    '${_smokes! ? '7 smoke-free days' : 'fewer years lost'}',
+              ]),
+              const SizedBox(height: 16),
+              const Text(
+                'Never more than $noticesPerDay a day. You can change each one in '
+                'Settings.',
+              ),
+              if (_hasAirAlerts) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Air alerts are sent through Google’s Firebase, which gives '
+                  'this phone an address for them.',
+                  style: text.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        await ref.read(appProvider.notifier).askForReminders();
+                        await _finish();
+                      },
+                child: Text(_smokes! ? 'Turn on reminders' : 'Turn on alerts'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () => setState(() => _pickCity = true),
-                child: const Text('Choose a city'),
+                onPressed: _busy ? null : () => _finish(notify: false),
+                child: const Text('Not now'),
               ),
             ],
-            const SizedBox(height: 16),
-            Text(locationUse, style: text.bodySmall),
-          ],
-          _Step.trial => _trial(
-            ref.watch(appProvider).value?.owned ?? const Ownership(),
-          ),
-          _Step.reminders => [
-            Text(
-              _smokes! ? 'Reminders and good news' : 'Air alerts and good news',
-              style: text.headlineSmall,
-            ),
-            if (_smokes!) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'On days you log nothing, the app can ask in the evening '
-                'whether you were smoke-free. Without an answer it assumes your '
-                'usual amount.',
-              ),
-            ],
-            if (_hasAirAlerts) ...[
-              const SizedBox(height: 12),
-              Text(
-                '${_smokes! ? 'It' : 'The app'} can tell you in the morning '
-                'when the air is much worse than in the last week.',
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(
-              'It can also tell you when your digital lung needs help, when a '
-              'weekly step is over, and about milestones, such as '
-              '${_smokes! ? '7 smoke-free days' : 'fewer years lost'}. You '
-              'never get more than $noticesPerDay notifications a day.',
-            ),
-            if (_hasAirAlerts) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Air alerts are sent through Google’s Firebase, which gives '
-                'this phone an address for them.',
-                style: text.bodySmall,
-              ),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      await ref.read(appProvider.notifier).askForReminders();
-                      await _finish();
-                    },
-              child: Text(_smokes! ? 'Turn on reminders' : 'Turn on alerts'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _busy ? null : () => _finish(notify: false),
-              child: const Text('Not now'),
-            ),
-          ],
-        },
+          },
+        ),
       ),
     );
   }

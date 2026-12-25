@@ -176,7 +176,6 @@ class LungPlan {
     this.limitToday,
     this.keptDays = 0,
     this.loggedDays = 0,
-    this.smokeFreeDays = 0,
     this.cleanestHour,
   });
 
@@ -224,9 +223,6 @@ class LungPlan {
   /// Of the [loggedDays] since the smoking goal began, those within the limit.
   final int keptDays;
   final int loggedDays;
-
-  /// Days in a row without a cigarette, up to now.
-  final int smokeFreeDays;
 
   /// When the cleanest few daytime hours still to come begin, or null if the
   /// air stays about the same.
@@ -357,10 +353,6 @@ LungPlan makePlan({
       if (choices.hasBegun(d.day))
         if (d.logged case final n?) n <= choices.limitOn(d.day)!,
   ];
-  final free = lung.days.reversed
-      .skipWhile((d) => d == today && logged == null)
-      .takeWhile((d) => d.logged == 0)
-      .length;
 
   final worthwhile = [
     for (final o in options)
@@ -486,7 +478,6 @@ LungPlan makePlan({
     limitToday: limit,
     keptDays: kept.where((k) => k).length,
     loggedDays: kept.length,
-    smokeFreeDays: free,
     cleanestHour: _cleanestHour(airToCome),
     smoked: smoked,
     air: air,

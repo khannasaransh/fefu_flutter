@@ -144,6 +144,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens the chart of the next 30 days on Plan.
+  Future<void> openForecast(WidgetTester tester) async {
+    final tile = find.textContaining('lost with');
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapTip(WidgetTester tester, String tip) async {
+    await tester.ensureVisible(find.byTooltip(tip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tip));
+    await tester.pumpAndSettle();
+  }
+
   /// Presses the log button for [time].
   Future<void> hold(
     WidgetTester tester, [
@@ -201,6 +217,28 @@ void main() {
       expect(s.habits.baseline, 5);
       expect(s.lung!.state.lungAge, closeTo(30, 0.01));
       expect(s.place, delhi);
+    });
+
+    testWidgets('the system’s back button goes one question back', (
+      tester,
+    ) async {
+      await toAge(tester);
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      expect(find.text('Yes'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Yes'), findsNothing);
+      expect(find.text('Continue'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('I understand'), findsOneWidget);
+    });
+
+    testWidgets('says why an age is too high', (tester) async {
+      await toAge(tester);
+      await type(tester, '130');
+      expect(find.text('Enter an age up to 110.'), findsOneWidget);
     });
 
     testWidgets('lets someone say they do not smoke after all', (tester) async {
@@ -1159,9 +1197,9 @@ void main() {
       // Never above the step that matters.
       expect(
         tester.getTopLeft(find.text('Start this step')).dy,
-        lessThan(tester.getTopLeft(find.text('Slow breathing')).dy),
+        lessThan(tester.getTopLeft(find.text('Slow breathing, 5 minutes')).dy),
       );
-      await tap(tester, 'Add to my week');
+      await tapTip(tester, 'Add to my week');
       expect(find.text('Breathe now'), findsOneWidget);
       await tap(tester, 'Remove from my week');
       expect((await store.load()).breathing, isNull);
@@ -1264,6 +1302,7 @@ void main() {
       await open(tester);
       await go(tester, 'Plan');
       expect(find.textContaining('10 cigarettes smoked'), findsOneWidget);
+      await tap(tester, 'Stop smoking');
       await tap(tester, 'Cut down over 4 weeks');
       expect(find.text('Smoke 8 or fewer'), findsOneWidget);
       expect(find.textContaining('1800-11-2356'), findsOneWidget); // India's.
@@ -1273,7 +1312,7 @@ void main() {
       expect(find.text('Smoke-free from 29 Mar 2026'), findsOneWidget);
       await tap(tester, 'Remove');
       expect(find.text('Smoke 8 or fewer'), findsNothing);
-      expect(find.text('Stop from today'), findsOneWidget);
+      expect(find.text('Stop smoking'), findsOneWidget);
     });
 
     testWidgets('a non-smoker in dirty air is offered protection', (
@@ -1339,7 +1378,7 @@ void main() {
       await tap(tester, 'Something else');
       await tap(tester, 'Something else');
       expect(find.text('9 or fewer cigarettes on 5 of 7 days'), findsOneWidget);
-      await tap(tester, 'Add to my week');
+      await tapTip(tester, 'Add to my week');
       expect(find.text('0 of 5 days'), findsOneWidget);
     });
 
@@ -1361,8 +1400,8 @@ void main() {
       expect(find.text('You said you smoke about 10 a day.'), findsOneWidget);
       // The step is the first thing, and stopping at once comes right after.
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('Start this step'), lessThan(top('Stop from today')));
-      expect(top('Stop from today'), lessThan(top('Puff in 30 days')));
+      expect(top('Start this step'), lessThan(top('Stop smoking')));
+      expect(top('Stop smoking'), lessThan(top('Puff in 30 days')));
       await tap(tester, 'Something else');
       expect(find.text('1 day without a cigarette'), findsOneWidget);
       await tap(tester, 'Something else');
@@ -1378,7 +1417,7 @@ void main() {
       expect(find.byTooltip('1 Mar: done'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('3 of 5 days')).dy,
-        lessThan(tester.getTopLeft(find.text('Stop from today')).dy),
+        lessThan(tester.getTopLeft(find.text('Stop smoking')).dy),
       );
 
       await tap(tester, 'Change');
@@ -1388,7 +1427,7 @@ void main() {
       await tap(tester, 'Something else');
       await tap(tester, 'Start this step');
       expect(find.text('0 of 1 day'), findsOneWidget);
-      await tap(tester, 'Stop this step');
+      await tap(tester, 'Drop this step');
       expect(find.text('This week'), findsNothing);
     });
 
@@ -1402,14 +1441,14 @@ void main() {
       await go(tester, 'Plan');
       expect(find.text('You did it!'), findsOneWidget);
       expect(
-        find.textContaining('7 of 5 days, 1 Mar to 7 Mar'),
+        find.textContaining('7 days, 5 needed, 1 Mar to 7 Mar'),
         findsOneWidget,
       );
       expect(find.text('8 or fewer cigarettes on 5 of 7 days'), findsOneWidget);
       // The result, then the next step, then stopping.
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
       expect(top('You did it!'), lessThan(top('Start this step')));
-      expect(top('Start this step'), lessThan(top('Stop from today')));
+      expect(top('Start this step'), lessThan(top('Stop smoking')));
       await tap(tester, 'Start this step');
 
       await logged(8, 14, 12);
@@ -1431,7 +1470,7 @@ void main() {
       expect(find.text('A bit easier than the last one.'), findsOneWidget);
 
       await tap(tester, 'Earlier steps');
-      expect(find.text('7 of 5 days, 1 Mar to 7 Mar'), findsOneWidget);
+      expect(find.text('7 days, 5 needed, 1 Mar to 7 Mar'), findsOneWidget);
       expect(find.text('0 of 5 days, 8 Mar to 14 Mar'), findsOneWidget);
     });
 
@@ -1456,6 +1495,7 @@ void main() {
       await live(baseline: 10);
       await open(tester);
       await go(tester, 'Plan');
+      await tap(tester, 'Stop smoking');
       await tap(tester, 'Pick a stop day');
       await tap(tester, 'OK');
       expect(find.text('Smoke-free from 8 Mar 2026'), findsOneWidget);
@@ -1473,7 +1513,7 @@ void main() {
       expect(find.text('Stay smoke-free'), findsOneWidget);
       expect(find.textContaining('That is tomorrow'), findsNothing);
       await tap(tester, 'Remove');
-      expect(find.text('Stop from today'), findsOneWidget);
+      expect(find.text('Stop smoking'), findsOneWidget);
     });
 
     testWidgets('asks again about stopping after four weeks', (tester) async {
@@ -1487,7 +1527,7 @@ void main() {
       expect(find.text('Is it time to pick a day to stop?'), findsOneWidget);
       await tap(tester, 'Not yet');
       expect(find.text('Is it time to pick a day to stop?'), findsNothing);
-      expect(find.text('Stop from today'), findsOneWidget);
+      expect(find.text('Stop smoking'), findsOneWidget);
     });
 
     testWidgets('a final goal can be chosen, changed and removed', (
@@ -1497,6 +1537,7 @@ void main() {
       await open(tester);
       await go(tester, 'Plan');
       expect(find.text('Your final goal'), findsOneWidget);
+      await tap(tester, 'Stop smoking');
       await tap(tester, 'Smoke-free, one small step at a time');
       expect(find.text('Smoke-free'), findsOneWidget);
       expect(find.text('Stop from today'), findsNothing);
@@ -1590,6 +1631,7 @@ void main() {
       await store.planAlso(PlanAction.purifier, true);
       await open(tester);
       await go(tester, 'Plan');
+      await tap(tester, 'Choose a goal');
       await tap(tester, 'An N95 on every bad-air day');
       expect((await store.load()).plan!.finalGoal!.kind, GoalKind.mask);
     });
@@ -1621,6 +1663,7 @@ void main() {
       await open(tester);
       await go(tester, 'Plan');
       expect(find.text('Stop from today'), findsNothing);
+      await tap(tester, 'Choose a goal');
       await tap(tester, 'Stay smoke-free');
       expect(find.text('Smoke-free'), findsOneWidget);
       expect(find.textContaining('You are there'), findsOneWidget);
@@ -1634,6 +1677,7 @@ void main() {
       await go(tester, 'Plan');
       expect(find.text('Your final goal'), findsOneWidget);
       expect(find.textContaining('heart'), findsNothing);
+      await tap(tester, 'Choose a goal');
       await tap(tester, 'An air purifier at home');
       expect(
         (await store.load()).plan!.finalGoal,
@@ -1658,12 +1702,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('6.1 years if nothing changes'), findsOneWidget);
+      // The rest is for who opens it.
+      expect(find.byType(YearsChart), findsNothing);
+      await openForecast(tester);
+      expect(find.byType(YearsChart), findsOneWidget);
       expect(find.textContaining('smoke the remaining'), findsOneWidget);
       expect(
-        find.textContaining('estimate, not medical advice'),
+        find.textContaining('Estimate, not medical advice'),
         findsOneWidget,
       );
       expect(find.textContaining('This has moved'), findsNothing);
+      await tap(tester, 'Stop smoking');
       await tap(tester, 'Stop from today');
       expect(find.text('0 years lost with your plan'), findsOneWidget);
       expect(find.textContaining('smoke the remaining'), findsNothing);
@@ -1677,6 +1726,7 @@ void main() {
       await logged(5, 10, 5);
       await open(tester);
       await go(tester, 'Plan');
+      await openForecast(tester);
       expect(
         find.textContaining('This has moved. On 4 Mar it was 4.4 years'),
         findsOneWidget,
@@ -1694,6 +1744,7 @@ void main() {
       await open(tester);
       await go(tester, 'Plan');
       expect(find.text('0 years lost with your plan'), findsOneWidget);
+      await openForecast(tester);
       expect(find.textContaining('This has moved'), findsNothing);
     });
 
@@ -1703,9 +1754,51 @@ void main() {
       await live(baseline: 1);
       await open(tester);
       await go(tester, 'Plan');
+      await tap(tester, 'Stop smoking');
       expect(find.text('Stop from today'), findsOneWidget);
       expect(find.text('Cut down over 4 weeks'), findsNothing);
       expect(find.text('1 day without a cigarette'), findsOneWidget);
+    });
+
+    testWidgets('says where cutting down begins and when it ends', (
+      tester,
+    ) async {
+      await live(baseline: 2);
+      await open(tester);
+      await go(tester, 'Plan');
+      await tap(tester, 'Stop smoking');
+      expect(
+        find.text(
+          'Cutting down: at most 1 a day at first, and none after 3 weeks.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('changing a step still works for who smokes no more', (
+      tester,
+    ) async {
+      await live(baseline: 5);
+      await store.acceptStep(
+        const WeekStep(StepKind.limit, days: 5, target: 4),
+      );
+      await store.updateHabits(baseline: 0);
+      await open(tester);
+      await go(tester, 'Plan');
+      if (find.text('Change').evaluate().isNotEmpty) {
+        await tap(tester, 'Change');
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.text('Good to know'), findsOneWidget);
+    });
+
+    testWidgets('makes nothing of a step too small to see', (tester) async {
+      air.levels = {delhi.cell: 0};
+      await live(baseline: 0);
+      await store.refreshAir();
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.textContaining('The same as if'), findsNothing);
     });
 
     for (final (size, words) in const [
@@ -2076,7 +2169,7 @@ void main() {
       expect(find.textContaining('₹'), findsNothing);
       await hold(tester);
       expect(find.text('1 smoked'), findsOneWidget);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       expect(find.text('₹200, once'), findsOneWidget);
       expect(find.textContaining('the next one costs ₹400'), findsOneWidget);
       await tap(tester, 'Buy for ₹200');
@@ -2092,7 +2185,7 @@ void main() {
 
     testWidgets('going back from the store costs nothing', (tester) async {
       await pause(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       till.next = Payment.cancelled;
       await tap(tester, 'Buy for ₹200');
       expect(find.text('Nothing was paid.'), findsOneWidget);
@@ -2107,7 +2200,7 @@ void main() {
       tester,
     ) async {
       await pause(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       cloud.offline = true;
       await tap(tester, 'Buy for ₹200');
       expect(find.textContaining('This needs a connection'), findsOneWidget);
@@ -2124,7 +2217,7 @@ void main() {
       tester,
     ) async {
       await pause(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       // From before, with a lung that has died since.
       final claim = cloud.server.pay(LungItem.first, now);
       cloud.server.spend(claim);
@@ -2139,7 +2232,7 @@ void main() {
       tester,
     ) async {
       await pause(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       till.next = Payment.waiting;
       await tap(tester, 'Buy for ₹200');
       expect(find.textContaining('do not pay again'), findsOneWidget);
@@ -2153,7 +2246,7 @@ void main() {
       tester,
     ) async {
       await pause(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       till.next = Payment.waiting;
       await tap(tester, 'Buy for ₹200');
       till.claims.add(cloud.server.pay(LungItem.first, now));
@@ -2177,7 +2270,7 @@ void main() {
 
     testWidgets('closing the page while restoring is fine', (tester) async {
       await pause(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       till.claims.add(cloud.server.pay(LungItem.first, now));
       final answer = Completer<void>();
       cloud.slow = answer.future;
@@ -2203,7 +2296,7 @@ void main() {
       cloud.server.refund(claim);
       now = now.add(const Duration(days: 9));
       await open(tester);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       expect(find.textContaining('was given back'), findsOneWidget);
       expect(find.text('₹200, once'), findsOneWidget);
     });
@@ -2316,7 +2409,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tap(tester, 'Go on');
+      await tap(tester, 'See options');
       expect(tester.takeException(), isNull);
       await tap(tester, 'Not now');
       await go(tester, 'Settings');
@@ -2355,6 +2448,20 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('is not asked about once the day it showed is over', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      now = DateTime(2026, 3, 2, 0, 5);
+      await tap(tester, '1 smoked');
+      await type(tester, '9');
+      await tap(tester, 'Save');
+      final days = (await store.load()).lung!.days;
+      expect([for (final d in days) d.logged], [1, null]);
+    });
+
     testWidgets('never stops the app when it fails', (tester) async {
       homeWidget.broken = true;
       await live();
@@ -2364,16 +2471,11 @@ void main() {
       expect(reminders.planned, isNotEmpty);
     });
 
-    for (final screen in ['Settings', 'Plan', 'Change the look']) {
+    for (final screen in ['Settings', 'Plan', 'Lung and background']) {
       testWidgets('opens Home from $screen', (tester) async {
         await live();
         await open(tester);
-        if (screen == 'Change the look') {
-          await tester.tap(find.byTooltip(screen));
-          await tester.pumpAndSettle();
-        } else {
-          await go(tester, screen);
-        }
+        await go(tester, screen);
         expect(find.bySemanticsLabel('Log one cigarette'), findsNothing);
         // What Android sends when the widget is tapped.
         await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -2405,6 +2507,86 @@ void main() {
   });
 
   group('trends and settings', () {
+    testWidgets('the back button first lowers the sheet', (tester) async {
+      await live();
+      await open(tester);
+      double top() =>
+          tester.getTopLeft(find.byTooltip(RegExp('More about'))).dy;
+      final low = top();
+      await tester.tap(find.byTooltip(RegExp('More about')));
+      await tester.pumpAndSettle();
+      expect(top(), lessThan(low - 100));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(top(), low);
+      // And it is down after another screen.
+      await go(tester, 'Trends');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(top(), low);
+    });
+
+    testWidgets('the page that was reloaded opens again', (tester) async {
+      await live();
+      tester.platformDispatcher.defaultRouteNameTestValue = '/trends';
+      await open(tester);
+      expect(find.textContaining('Today is not over yet'), findsOneWidget);
+    });
+
+    testWidgets('there is no page for a new lung while this one lives', (
+      tester,
+    ) async {
+      await live();
+      tester.platformDispatcher.defaultRouteNameTestValue = '/new-lung';
+      await open(tester);
+      expect(find.bySemanticsLabel('Log one cigarette'), findsOneWidget);
+    });
+
+    testWidgets('milestones show the latest first, and all when asked', (
+      tester,
+    ) async {
+      await live();
+      for (var day = 1; day <= 31; day++) {
+        now = DateTime(2026, 3, day, 21);
+        await store.setTodayTotal(0);
+        await store.load();
+      }
+      now = DateTime(2026, 4, 1, 9);
+      await open(tester);
+      await go(tester, 'Trends');
+      final all = (await store.load()).milestones.length;
+      expect(all, greaterThan(3));
+      final shares = find.byTooltip('Share');
+      expect(shares, findsNWidgets(3));
+      await tap(tester, 'Show all $all milestones');
+      expect(shares, findsNWidgets(all));
+    });
+
+    testWidgets('new records are sent as the user leaves', (tester) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      await tester.pumpAndSettle();
+      final before = cloud.asked.length;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpAndSettle();
+      expect(await store.hasUnsent(), isFalse);
+      expect(cloud.asked.length, greaterThan(before));
+      // Nothing new, nothing sent.
+      final sent = cloud.asked.length;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpAndSettle();
+      expect(cloud.asked.length, sent);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('trends list the days and past lungs', (tester) async {
       air.levels = {delhi.cell: 0};
       await live(baseline: 60);
@@ -2539,6 +2721,7 @@ void main() {
       await open(tester);
       for (final screen in ['Trends', 'Plan']) {
         await go(tester, screen);
+        if (screen == 'Plan') await openForecast(tester);
         final labels = screen == 'Trends'
             ? find.text('100')
             : find.descendant(
@@ -2809,6 +2992,7 @@ void main() {
       await open(tester);
       expect(cloud.server.alerts.keys, ['my phone']);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       await tap(tester, 'Bad-air alerts');
       expect(cloud.server.alerts, isEmpty);
       expect(alerts.isOn, isFalse);
@@ -2822,6 +3006,7 @@ void main() {
       await live();
       await open(tester);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       alerts.broken = true;
       await tap(tester, 'Bad-air alerts');
       expect(cloud.server.alerts, isEmpty);
@@ -2851,6 +3036,7 @@ void main() {
       await open(tester);
       expect(cloud.server.alerts, isEmpty);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       expect(find.text('Weekly step'), findsOneWidget);
       expect(find.text('Bad-air alerts'), findsNothing);
     });
@@ -2888,6 +3074,7 @@ void main() {
       await open(tester);
       expect(reminders.planned, isNotEmpty);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       await tap(tester, 'Evening check-in');
       expect(reminders.planned, isEmpty);
     });
@@ -2896,6 +3083,7 @@ void main() {
       await live();
       await open(tester);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       await tap(tester, 'Milestones');
       final s = await store.load();
       expect(s.switchedOff, {NoticeType.milestone});
@@ -2907,6 +3095,7 @@ void main() {
       await live(baseline: 0);
       await open(tester);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       for (final type in [
         'Critical lung',
         'Lung infections',
@@ -2922,6 +3111,7 @@ void main() {
       await live();
       await open(tester);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       for (final (title, type) in [
         ('Critical lung', NoticeType.critical),
         ('Lung infections', NoticeType.infection),
@@ -3061,6 +3251,7 @@ void main() {
         Notice(NoticeType.step, now, lungName: 'Puff'),
       ]);
       await go(tester, 'Settings');
+      await tap(tester, 'What you are told');
       await tap(tester, 'Evening check-in');
       expect(reminders.planned.first.at, DateTime(2026, 3, 2, 20));
     });
@@ -3460,10 +3651,7 @@ void main() {
         find.bySemanticsLabel(RegExp(r'^9 AM to 12 PM\n6$')),
         findsOneWidget,
       );
-      expect(
-        find.bySemanticsLabel(RegExp(r'^12 AM to 3 AM\n0$')),
-        findsOneWidget,
-      );
+      expect(find.textContaining('12 AM to 3 AM'), findsNothing);
       // The latest first.
       expect(find.text('7 Mar, 7:20 PM'), findsOneWidget);
       expect(find.text('2 Mar, 10:20 AM'), findsNothing);
@@ -3718,7 +3906,7 @@ void main() {
     Future<void> openProgress(WidgetTester tester) async {
       await open(tester);
       await go(tester, 'Trends');
-      await tap(tester, 'Share your progress');
+      await tapTip(tester, 'Share your progress');
     }
 
     Future<void> openMilestone(WidgetTester tester, String title) async {
@@ -3801,7 +3989,7 @@ void main() {
       await tap(tester, 'City');
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
-      await tap(tester, 'Share your progress');
+      await tapTip(tester, 'Share your progress');
       expect(onCard('Delhi'), findsNothing);
     });
 
@@ -3886,7 +4074,7 @@ void main() {
       await open(tester);
       await go(tester, 'Trends');
       expect(find.text('What if?'), findsOneWidget);
-      expect(find.text('Share your progress'), findsNothing);
+      expect(find.byTooltip('Share your progress'), findsNothing);
     });
 
     testWidgets('of a milestone comes from Trends', (tester) async {
@@ -3944,7 +4132,7 @@ void main() {
       expect(find.byTooltip('Share'), findsNothing);
       await go(tester, 'Trends');
       expect(find.byTooltip('Share'), findsNothing);
-      expect(find.text('Share your progress'), findsNothing);
+      expect(find.byTooltip('Share your progress'), findsNothing);
     });
 
     testWidgets('of something that is not there says so', (tester) async {
@@ -4756,8 +4944,7 @@ void main() {
     testWidgets('is chosen on its own screen and kept', (tester) async {
       await live();
       await open(tester);
-      await tester.tap(find.byTooltip('Change the look'));
-      await tester.pumpAndSettle();
+      await go(tester, 'Lung and background');
       expect(find.text('FeFu'), findsOneWidget);
       await tester.tap(find.byTooltip('Next lung'));
       await tester.pumpAndSettle();
@@ -4806,8 +4993,7 @@ void main() {
       await store.updatePrefs(backdrop: Backdrop.meadow);
       await open(tester);
       expect(shown(tester), Backdrop.meadow);
-      await tester.tap(find.byTooltip('Change the look'));
-      await tester.pumpAndSettle();
+      await go(tester, 'Lung and background');
       expect(find.text('Meadow'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Auto background, now City'));
       await tester.pumpAndSettle();
@@ -4843,8 +5029,7 @@ void main() {
     testWidgets('does not change when the screen is closed', (tester) async {
       await live();
       await open(tester);
-      await tester.tap(find.byTooltip('Change the look'));
-      await tester.pumpAndSettle();
+      await go(tester, 'Lung and background');
       await tester.tap(find.byTooltip('Next lung'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close without changing'));
@@ -4863,15 +5048,12 @@ void main() {
       testWidgets('fits in $size with text at $words', (tester) async {
         await live();
         await open(tester);
+        await go(tester, 'Lung and background');
         tester.platformDispatcher.textScaleFactorTestValue = words;
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byTooltip('Change the look'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Change the look'));
-        await tester.pumpAndSettle();
         await tap(tester, 'Use this look');
-        expect(find.byTooltip('Change the look'), findsOneWidget);
+        expect(find.byTooltip('Explore in 3D'), findsOneWidget);
       });
     }
   });
@@ -4893,11 +5075,13 @@ void main() {
     await tester.tap(find.text('Lung'));
     await wait();
     expect(find.byType(NavigationBar), findsNothing);
-    await tester.tap(find.byTooltip('Change the look'));
+    await tester.tap(find.byTooltip(RegExp('More about')));
+    await wait();
+    await tester.tap(find.text('Lung and background'));
     await wait();
     await tester.tap(find.text('Use this look'));
     await wait();
-    expect(find.byTooltip('Change the look').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Explore in 3D').hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

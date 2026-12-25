@@ -20,7 +20,8 @@ class Replay {
     required this.diedDay,
   });
 
-  /// Cigarettes a day, on average.
+  /// Cigarettes a day, on average. A birth day that is only a part counts as a
+  /// whole one, as it does for the years lost.
   final double smoked;
 
   /// At birth, and then at the end of each day it lived. Ahead, it starts with
@@ -89,6 +90,9 @@ class ComparedProtection {
 
   /// Of the finished days, those on which it was really used.
   final int daysUsed;
+
+  /// Whether the lung as it was has it all the time. Ahead, that goes by how it
+  /// lives now.
   final bool always;
 
   /// Whether the other lung has it all the time.
@@ -172,9 +176,7 @@ Comparison? compare(
         ? states.skip(min(past.length, states.length - 1))
         : states;
     return Replay(
-      smoked: mean(
-        doses.skip(ahead ? days.length : 0).map((d) => d.cigarettes),
-      ),
+      smoked: mean(doses.skip(ahead ? days.length : 0).map((d) => d.wholeDay)),
       health: [if (!ahead) 100, for (final s in shown) s.health],
       yearsLost: [if (!ahead) 0, for (final s in shown) s.projectedYearsLost],
       end: states.last,
@@ -223,12 +225,16 @@ Comparison? compare(
           ? 0
           : _firstForNonSmokers);
 
-  ComparedProtection protection(bool? picked, bool Function(ResolvedDay) used) {
+  ComparedProtection protection(
+    bool? picked,
+    bool Function(ResolvedDay) used, {
+    required bool now,
+  }) {
     final daysUsed = past.where(used).length;
     return ComparedProtection(
       picked: picked,
       daysUsed: daysUsed,
-      always: daysUsed == past.length,
+      always: ahead ? now : daysUsed == past.length,
     );
   }
 
@@ -279,8 +285,8 @@ Comparison? compare(
         ),
     ]),
     perDay: picked,
-    n95: protection(n95, (d) => d.n95),
-    purifier: protection(purifier, (d) => d.purifier),
+    n95: protection(n95, (d) => d.n95, now: usual.masked == 1),
+    purifier: protection(purifier, (d) => d.purifier, now: usual.purifier),
     air: from == null
         ? null
         : ComparedAir(

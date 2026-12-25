@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
@@ -9,6 +10,7 @@ import 'craving_screen.dart';
 import 'goal_card.dart';
 import 'health_chart.dart';
 import 'if_then_sheet.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'trends_screen.dart' show ChartCard, seriesColours;
 import 'week_card.dart';
@@ -27,6 +29,9 @@ class PlanScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     Future<void> run(Future<void> Function(AppStore) change) =>
         ref.read(appProvider.notifier).run(change);
+    // For answers about the day that is shown here.
+    Future<void> runToday(Future<void> Function(AppStore) change) =>
+        ref.read(appProvider.notifier).runToday(change);
 
     final smokes = plan.options.any((o) => o.action.isSmoking);
     final week = plan.week, goal = plan.finalGoal;
@@ -90,6 +95,21 @@ class PlanScreen extends ConsumerWidget {
     void notYet() => run((s) => s.postponeStopDay());
 
     final daily = [
+      // Only good for today, so it stands with it.
+      if (plan.cleanestHour case final hour?) ...[
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.air),
+            title: Text(
+              'Cleanest air: ${clock(hour * 60)} to ${clock((hour + 3) * 60)}',
+            ),
+            subtitle: const Text(
+              'The best time today to go out or open the windows',
+            ),
+          ),
+        ),
+      ],
       if (plan.today.isNotEmpty) ...[
         const SectionTitle('Today'),
         Card(
@@ -102,15 +122,14 @@ class PlanScreen extends ConsumerWidget {
                     state: step.state,
                     plan: plan,
                     logged: lung.today.logged,
+                    smokeFree: app.smokeFreeDays?.inARow ?? 0,
                   )
                 else
                   _StepTile(
                     step: step,
-                    onTick: (done) => run(
-                      (s) => step.action == PlanAction.mask
-                          ? s.setN95(done)
-                          : s.updateHabits(purifier: done),
-                    ),
+                    onTick: (done) => step.action == PlanAction.mask
+                        ? runToday((s) => s.setN95(done))
+                        : run((s) => s.updateHabits(purifier: done)),
                     onRemove: () => run((s) => s.planAlso(step.action, false)),
                   ),
               ],
@@ -151,9 +170,10 @@ class PlanScreen extends ConsumerWidget {
               week: week,
               onStart: start,
               onDrop: () => run((s) => s.dropStep()),
-              onMask: (on) => run((s) => s.setN95(on)),
-              onWithout: (done) =>
-                  run((s) => s.tickWithout(week.running!.step.trigger!, done)),
+              onMask: (on) => runToday((s) => s.setN95(on)),
+              onWithout: (done) => runToday(
+                (s) => s.tickWithout(week.running!.step.trigger!, done),
+              ),
               onPurifier: () => run((s) => s.updateHabits(purifier: true)),
             ),
           ],
@@ -203,27 +223,16 @@ class PlanScreen extends ConsumerWidget {
             ),
           ] else if (!asksStopDay && !choices.isEmpty) ...[
             const SectionTitle('Your final goal'),
-            chooser(),
+            _GoalOffer(
+              quit: choices.quit,
+              chooser: (onChosen) => chooser(onChosen: onChosen),
+            ),
           ],
           if (plan.withPlan case final then? when !app.isPaused) ...[
             SectionTitle('${lung.name} in $planDays days'),
             Text(_situation(lung.name, plan)),
             const SizedBox(height: 12),
             _Milestone(plan: plan, then: then),
-          ],
-          if (plan.cleanestHour case final hour?) ...[
-            const SizedBox(height: 12),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.air),
-                title: Text(
-                  'Cleanest air: ${clock(hour * 60)} to ${clock((hour + 3) * 60)}',
-                ),
-                subtitle: const Text(
-                  'The best time today to go out or open the windows',
-                ),
-              ),
-            ),
           ],
           if (options.isNotEmpty && !app.isPaused) ...[
             SectionTitle(
@@ -259,6 +268,10 @@ class PlanScreen extends ConsumerWidget {
           Card(
             child: Column(
               children: [
+                if (app.breathing == null) ...[
+                  _BreathingOffer(app),
+                  const Divider(height: 1),
+                ],
                 if (smokes || plan.goal != null) ...[
                   _HelpWithStopping(app.place?.country),
                   const Divider(height: 1),
@@ -331,9 +344,19 @@ class _WithoutLung extends ConsumerWidget {
           IfThenCard(plans: app.ifThens, missing: app.missingIfThen),
         ],
         _Breathing(app),
-        if (app.smokeFreeDays != null) ...[
+        if (app.smokeFreeDays != null || app.breathing == null) ...[
           const SectionTitle('Good to know'),
-          Card(child: _HelpWithStopping(app.place?.country)),
+          Card(
+            child: Column(
+              children: [
+                if (app.breathing == null) _BreathingOffer(app),
+                if (app.smokeFreeDays != null) ...[
+                  if (app.breathing == null) const Divider(height: 1),
+                  _HelpWithStopping(app.place?.country),
+                ],
+              ],
+            ),
+          ),
         ],
       ],
     ),
@@ -345,22 +368,87 @@ class _Breathing extends ConsumerWidget {
   final AppSnapshot app;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    void practise(bool on) =>
-        ref.read(appProvider.notifier).run((s) => s.practiseBreathing(on));
-    return Column(
+  Widget build(BuildContext context, WidgetRef ref) => switch (app.breathing) {
+    null => const SizedBox.shrink(),
+    final week => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('Slow breathing'),
         BreathingCard(
-          week: app.breathing,
+          week: week,
           name: app.lung?.name ?? appName,
-          onAdd: () => practise(true),
-          onRemove: () => practise(false),
+          onRemove: () => ref
+              .read(appProvider.notifier)
+              .run((s) => s.practiseBreathing(false)),
         ),
       ],
-    );
+    ),
+  };
+}
+
+/// Can be tried at once, or made a habit.
+class _BreathingOffer extends ConsumerWidget {
+  const _BreathingOffer(this.app);
+  final AppSnapshot app;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
+    leading: const Icon(Icons.spa_outlined),
+    title: const Text('Slow breathing, $breathingMinutes minutes'),
+    subtitle: Text(
+      'Good practice, but it does not change ${app.lung?.name ?? appName}’s '
+      'health.',
+    ),
+    trailing: IconButton.filledTonal(
+      tooltip: 'Add to my week',
+      onPressed: () =>
+          ref.read(appProvider.notifier).run((s) => s.practiseBreathing(true)),
+      icon: const Icon(Icons.add),
+    ),
+    onTap: () => context.push('/breathe', extra: openFrom(context)),
+  );
+}
+
+/// One line about a final goal, until the user wants to choose one.
+class _GoalOffer extends StatefulWidget {
+  const _GoalOffer({required this.quit, required this.chooser});
+
+  /// What stopping would do, for someone who smokes.
+  final PlanOption? quit;
+  final Widget Function(VoidCallback onChosen) chooser;
+
+  @override
+  State<_GoalOffer> createState() => _GoalOfferState();
+}
+
+class _GoalOfferState extends State<_GoalOffer> {
+  var _open = false;
+
+  void _close() {
+    if (mounted) setState(() => _open = false);
   }
+
+  @override
+  Widget build(BuildContext context) => _open
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            widget.chooser(_close),
+            TextButton(onPressed: _close, child: const Text('Not now')),
+          ],
+        )
+      : Card(
+          child: ListTile(
+            leading: const Icon(Icons.flag_outlined),
+            title: Text(widget.quit == null ? 'Choose a goal' : 'Stop smoking'),
+            subtitle: switch (widget.quit) {
+              null => const Text('Where you want to get to in the end'),
+              final quit => Gains(quit),
+            },
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => setState(() => _open = true),
+          ),
+        );
 }
 
 class _HelpWithStopping extends StatelessWidget {
@@ -380,6 +468,13 @@ class _HelpWithStopping extends StatelessWidget {
 }
 
 String _situation(String name, LungPlan plan) {
+  // Nothing measured yet, which must not pass for clean air.
+  if (plan.air == 0) {
+    return plan.smoked == 0
+        ? 'There is no air data yet.'
+        : 'A usual day: ${cigaretteCount(plan.smoked)} smoked. There is no air '
+              'data yet.';
+  }
   if (plan.smoked == 0) {
     return plan.air < 1 && plan.airIsFine
         ? '$name’s air is clean: it does less harm than one cigarette a day.'
@@ -392,11 +487,9 @@ String _situation(String name, LungPlan plan) {
       'as ${count(plan.air)} more.';
 }
 
-String? _progress(LungPlan plan) {
+String? _progress(LungPlan plan, int smokeFree) {
   if (plan.goal == null) return null;
-  if (plan.smokeFreeDays > 1) {
-    return '${plan.smokeFreeDays} days smoke-free in a row.';
-  }
+  if (smokeFree > 1) return '$smokeFree days smoke-free in a row.';
   return plan.loggedDays == 0
       ? null
       : 'Within the limit on ${plan.keptDays} of ${plan.loggedDays} logged '
@@ -438,10 +531,14 @@ class _SmokingStep extends StatelessWidget {
     required this.state,
     required this.plan,
     required this.logged,
+    required this.smokeFree,
   });
   final PlanStepState state;
   final LungPlan plan;
   final int? logged;
+
+  /// The finished days in a row without one, as Trends counts them.
+  final int smokeFree;
 
   @override
   Widget build(BuildContext context) {
@@ -473,9 +570,8 @@ class _SmokingStep extends StatelessWidget {
             [
               plan.goal == PlanAction.quit
                   ? 'No cigarettes since $since.'
-                  : 'At most ${cutDownSchedule(plan.choices.from)} a day, a week at '
-                        'a time, from $since.',
-              ?_progress(plan),
+                  : 'Since $since: ${cutDownSchedule(plan.choices.from)}.',
+              ?_progress(plan, smokeFree),
             ].join(' '),
             style: theme.textTheme.bodySmall,
           ),
@@ -535,11 +631,19 @@ class _Milestone extends StatelessWidget {
       null => null,
       final b => (day: shortDate(b.day), lost: timeSpan(b.yearsLost)),
     };
+    // The two figures say it. The way there is for who wants to know more.
     return ChartCard(
-      title: '$kept lost $way',
-      note: kept == asNow
+      folded: true,
+      // The first small steps can make too little difference to be seen, and
+      // saying so would only put people off.
+      title: kept == asNow && !plan.isUnderWay
+          ? '$asNow lost if nothing changes'
+          : '$kept lost $way',
+      note: kept != asNow
+          ? '$asNow if nothing changes'
+          : plan.isUnderWay
           ? 'The same as if nothing changes'
-          : '$asNow if nothing changes',
+          : 'Day by day',
       legend: [for (final l in lines) (l.name, l.colour)],
       height: 170,
       chart: YearsChart(
@@ -556,7 +660,7 @@ class _Milestone extends StatelessWidget {
           'It may be too hopeful: people who cut down often smoke the '
               'remaining ones harder.',
         'Years lost are at the rate of that day, and are worked out again as '
-            'your days come in. An estimate, not medical advice.',
+            'your days come in.',
       ],
     );
   }

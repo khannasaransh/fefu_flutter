@@ -206,6 +206,19 @@ void main() {
       expect(run.isMet, isFalse);
     });
 
+    test('of someone who smokes none needs no logs', () async {
+      await born(baseline: 0);
+      await store.acceptStep(free(5));
+      await days(1, [null, null, 1, null]);
+      final run = (await week()).running!;
+      expect(run.marks.take(4), [
+        StepMark.kept,
+        StepMark.kept,
+        StepMark.missed,
+        StepMark.kept,
+      ]);
+    });
+
     test('counts today only once it is over', () async {
       await born();
       await store.acceptStep(limit(9));

@@ -98,7 +98,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     if (lung == null) return const Scaffold();
     final window = MediaQuery.sizeOf(context);
     // A phone on its side: height is scarce, so everything else goes beside.
-    final short = window.height < 500;
+    // Half a screen can be low and narrow, with no room there.
+    final short = window.height < 500 && window.width >= 600;
     final wide = !short && window.width >= 840;
 
     final view = Stack(

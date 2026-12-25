@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lung_model/lung_model.dart';
@@ -44,11 +45,68 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void dispose() {
     _sheet.dispose();
+    _up.dispose();
     super.dispose();
   }
 
   Future<void> _run(Future<void> Function(AppStore) change) =>
       ref.read(appProvider.notifier).run(change);
+
+  /// For answers about the day that is shown here.
+  Future<void> _runToday(Future<void> Function(AppStore) change) =>
+      ref.read(appProvider.notifier).runToday(change);
+
+  /// How much of the screen the sheet covers when it is down.
+  var _low = 0.0;
+
+  bool get _isUp => _sheet.isAttached && _sheet.size > _low + 0.05;
+
+  /// [_isUp], for what is built around the sheet.
+  final _up = ValueNotifier(false);
+
+  /// The sheet can also move while it is laid out, when nothing around it may
+  /// change.
+  void _follow() {
+    if (_up.value == _isUp) return;
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      scheduler.addPostFrameCallback((_) {
+        if (mounted) _up.value = _isUp;
+      });
+    } else {
+      _up.value = _isUp;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sheet.addListener(_follow);
+  }
+
+  void _moveSheet(double to) => _sheet.animateTo(
+    to,
+    duration: const Duration(milliseconds: 260),
+    curve: Curves.easeOut,
+  );
+
+  /// A sheet that is down stays down when the height changes, as it does for a
+  /// moment while the tabs of the other screens come in.
+  void _lowTo(double low) {
+    if (low == _low) return;
+    final wasUp = _isUp;
+    _low = low;
+    if (wasUp || !_sheet.isAttached) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _sheet.isAttached && !_isUp) _sheet.jumpTo(_low);
+    });
+  }
+
+  /// Leaves for another screen, and lets the lung be in sight again after it.
+  void _leave(VoidCallback open) {
+    if (_isUp) _sheet.jumpTo(_low);
+    open();
+  }
 
   /// Starts from [soFar], or from nothing when the user has yet to answer.
   Future<void> _setTotal([int? soFar]) async {
@@ -58,7 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       label: 'So far',
       initial: soFar,
     );
-    if (count != null) await _run((s) => s.setTodayTotal(count));
+    if (count != null) await _runToday((s) => s.setTodayTotal(count));
   }
 
   Future<void> _log() async {
@@ -115,104 +173,119 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     Widget sky([ValueListenable<double>? lift]) =>
         ChangingSky(pm25: today.pm25, backdrop: app.backdrop, lift: lift);
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: LayoutBuilder(
-        builder: (context, box) {
-          // A low window has no height to spare for a sheet.
-          if (box.maxWidth >= (box.maxHeight < 480 ? 560 : 680)) {
-            return Row(
+    return ValueListenableBuilder(
+      valueListenable: _up,
+      // The system's back button first lowers the sheet.
+      builder: (_, up, screen) => PopScope(
+        canPop: !up,
+        onPopInvokedWithResult: (left, _) {
+          if (!left && _isUp) _moveSheet(_low);
+        },
+        child: screen!,
+      ),
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: LayoutBuilder(
+          builder: (context, box) {
+            // A low window has no height to spare for a sheet.
+            if (box.maxWidth >= (box.maxHeight < 480 ? 560 : 680)) {
+              return Row(
+                children: [
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        sky(),
+                        SafeArea(child: _stage(app, today)),
+                      ],
+                    ),
+                  ),
+                  if (lung != null)
+                    SizedBox(
+                      width: min(340, box.maxWidth * 0.36),
+                      child: SafeArea(
+                        left: false,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+                          children: [
+                            _YearsLost(state: lung.state, paused: app.isPaused),
+                            const SizedBox(height: 16),
+                            _Meanings(lung, paused: app.isPaused),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }
+            final inset = MediaQuery.paddingOf(context).bottom;
+            final grown = _grown(context);
+            // What shows of the sheet when it is down: its handle, the years
+            // lost and the disclaimer. Only the handle where the lung and
+            // its buttons need the height, of which there is one more for help
+            // with a craving.
+            final figures = 72 * grown + 16;
+            final roomy =
+                lung != null &&
+                box.maxHeight - _handleHeight - figures - inset >
+                    370 + 190 * grown + (app.offersCravingHelp ? 44 : 0);
+            final peek = _handleHeight + (roomy ? figures : 0) + inset;
+            final low = min(peek / box.maxHeight, 0.5);
+            _lowTo(low);
+            final lift = _Lift(_sheet, low);
+            return Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
+                sky(lift),
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: low * box.maxHeight),
+                    child: _stage(app, today),
+                  ),
+                ),
+                DraggableScrollableSheet(
+                  controller: _sheet,
+                  initialChildSize: low,
+                  minChildSize: low,
+                  maxChildSize: _raised,
+                  snap: true,
+                  builder: (context, scroll) => _Sheet(
+                    scroll: scroll,
+                    handle: Tooltip(
+                      message: 'More about ${lung?.name ?? appName}',
+                      child: TextButton.icon(
+                        onPressed: () => _moveSheet(_isUp ? low : _raised),
+                        iconAlignment: IconAlignment.end,
+                        icon: ListenableBuilder(
+                          listenable: _sheet,
+                          builder: (_, _) => Icon(
+                            _isUp
+                                ? Icons.keyboard_arrow_down
+                                : Icons.keyboard_arrow_up,
+                          ),
+                        ),
+                        label: ListenableBuilder(
+                          listenable: _sheet,
+                          builder: (_, _) => Text(_isUp ? 'Less' : 'More'),
+                        ),
+                      ),
+                    ),
                     children: [
-                      sky(),
-                      SafeArea(child: _stage(app, today)),
+                      // Whatever comes next stays out of sight behind the
+                      // system's bar: the figures, or the links below them.
+                      if (!roomy) _BarGap(lift: lift, height: inset),
+                      ..._details(
+                        app,
+                        gap: roomy ? _BarGap(lift: lift, height: inset) : null,
+                      ),
                     ],
                   ),
                 ),
-                if (lung != null)
-                  SizedBox(
-                    width: min(340, box.maxWidth * 0.36),
-                    child: SafeArea(
-                      left: false,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
-                        children: [
-                          _YearsLost(state: lung.state, paused: app.isPaused),
-                          const SizedBox(height: 16),
-                          _Meanings(lung, paused: app.isPaused),
-                        ],
-                      ),
-                    ),
-                  ),
               ],
             );
-          }
-          final inset = MediaQuery.paddingOf(context).bottom;
-          final scaler = MediaQuery.textScalerOf(context);
-          // What shows of the sheet when it is down: its handle, the years
-          // lost and the disclaimer. Only the handle where the lung and
-          // its buttons need the height, of which there is one more for help
-          // with a craving.
-          final figures = scaler.scale(72) + 16;
-          final roomy =
-              lung != null &&
-              box.maxHeight - _handleHeight - figures - inset >
-                  370 + scaler.scale(190) + (app.offersCravingHelp ? 44 : 0);
-          final peek = _handleHeight + (roomy ? figures : 0) + inset;
-          final low = min(peek / box.maxHeight, 0.5);
-          final lift = _Lift(_sheet, low);
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              sky(lift),
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: low * box.maxHeight),
-                  child: _stage(app, today),
-                ),
-              ),
-              DraggableScrollableSheet(
-                controller: _sheet,
-                initialChildSize: low,
-                minChildSize: low,
-                maxChildSize: _raised,
-                snap: true,
-                builder: (context, scroll) => _Sheet(
-                  scroll: scroll,
-                  handle: IconButton(
-                    tooltip: 'More about ${lung?.name ?? appName}',
-                    onPressed: () => _sheet.animateTo(
-                      _sheet.size > low + 0.05 ? low : _raised,
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOut,
-                    ),
-                    icon: ListenableBuilder(
-                      listenable: _sheet,
-                      builder: (_, _) => Icon(
-                        _sheet.isAttached && _sheet.size > low + 0.05
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_up,
-                      ),
-                    ),
-                  ),
-                  children: [
-                    // Whatever comes next stays out of sight behind the
-                    // system's bar: the figures, or the links below them.
-                    if (!roomy) _BarGap(lift: lift, height: inset),
-                    ..._details(
-                      app,
-                      gap: roomy ? _BarGap(lift: lift, height: inset) : null,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -223,12 +296,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       app: app,
       today: today,
       onSetTotal: () => _setTotal(today.logged ?? 0),
-      onUndo: () => _run((s) => s.undoCigarette()),
+      onUndo: () => _runToday((s) => s.undoCigarette()),
     );
-    final view = switch (app.lung) {
-      null => const _NoLung(),
-      final lung => _LungView(app: app, lung: lung, coughs: _coughs),
-    };
     // One at a time. Questions first: the lung goes by their answers, and what
     // happened with a craving can answer the one about the day.
     final unanswered = app.unansweredCraving, week = app.newWeek;
@@ -249,7 +318,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           )
         : app.askSmokeFree
         ? _EveningCard(
-            onYes: () => _run((s) => s.confirmSmokeFree()),
+            onYes: () => _runToday((s) => s.confirmSmokeFree()),
             onNo: _setTotal,
           )
         : app.news.isNotEmpty
@@ -261,7 +330,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 : 'All milestones are in Trends',
             // Where the words would have no room beside it, Trends has it.
             share:
-                MediaQuery.textScalerOf(context).scale(310) <= width &&
+                310 * _grown(context) <= width &&
                     milestoneCard(app, app.news.first) != null
                 ? ShareMilestone(app.news.first)
                 : null,
@@ -287,13 +356,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       quiet: !app.habits.smokes && (today.logged ?? 0) == 0,
       onLog: _log,
       onShort: _heldTooShort,
-      onN95: () => _run((s) => s.setN95(!today.n95)),
+      onN95: () => _runToday((s) => s.setN95(!today.n95)),
     );
     // Gives its room to the question about the one just smoked, or little of the
     // lung would be left.
     final craving = app.offersCravingHelp && !asksTrigger
-        ? const CravingButton()
+        ? CravingButton(color: Theme.of(context).colorScheme.surface)
         : null;
+
+    /// Beside a [card] the lung keeps its room, and says less.
+    Widget view({required bool card}) => switch (app.lung) {
+      null => const _NoLung(),
+      final lung => _LungView(
+        app: app,
+        lung: lung,
+        coughs: _coughs,
+        quiet: card,
+      ),
+    };
     return LayoutBuilder(
       builder: (context, box) {
         // Low and wide, such as a phone on its side: the lung goes beside the
@@ -309,7 +389,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: Column(
                     children: [
                       if (!large) top,
-                      Expanded(child: view),
+                      Expanded(child: view(card: false)),
                       ?craving,
                     ],
                   ),
@@ -368,6 +448,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               opacity: open,
                               child: SizeTransition(
                                 sizeFactor: open,
+                                alignment: Alignment.topCenter,
                                 child: card,
                               ),
                             ),
@@ -380,7 +461,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     child: card,
                                   ),
                           ),
-                          Expanded(child: view),
+                          Expanded(child: view(card: card != null)),
                         ],
                       ),
                     ),
@@ -404,15 +485,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// [gap] keeps the links out of sight while only the figures show.
   List<Widget> _details(AppSnapshot app, {Widget? gap}) {
-    Widget link(IconData icon, String title, String detail, String path) =>
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: Text(detail),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.go(path),
-        );
+    Widget link(
+      IconData icon,
+      String title,
+      String detail,
+      void Function(BuildContext) open,
+    ) => Builder(
+      builder: (context) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(detail),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _leave(() => open(context)),
+      ),
+    );
     return [
       if (app.lung case final lung?) ...[
         _YearsLost(
@@ -423,12 +510,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 12),
       ],
       ?gap,
-      link(Icons.show_chart, 'Trends', 'Day by day, and past lungs', '/trends'),
+      link(
+        Icons.show_chart,
+        'Trends',
+        'Day by day, and past lungs',
+        (context) => context.go('/trends'),
+      ),
+      // It shows the living lung in each look.
+      if (app.lung != null)
+        link(
+          Icons.palette_outlined,
+          'Lung and background',
+          'Change how it looks',
+          (context) => context.push('/looks', extra: openFrom(context)),
+        ),
       link(
         Icons.settings,
         'Settings',
         'City, habits and reminders',
-        '/settings',
+        (context) => context.go('/settings'),
       ),
       SizedBox(height: 16 + MediaQuery.paddingOf(context).bottom),
     ];
@@ -447,6 +547,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       );
 }
+
+/// How many times taller text is than usual. Android makes small text grow more
+/// than large text, so it goes by the size that most of it has.
+double _grown(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) / 14;
 
 const _handleHeight = 40.0;
 
@@ -643,10 +748,14 @@ class _LungView extends StatelessWidget {
     required this.app,
     required this.lung,
     required this.coughs,
+    required this.quiet,
   });
   final AppSnapshot app;
   final Lung lung;
   final int coughs;
+
+  /// Leaves out how it feels, unless that is urgent.
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -656,7 +765,7 @@ class _LungView extends StatelessWidget {
       children: [
         Expanded(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 170),
+            constraints: BoxConstraints(minHeight: quiet ? 150 : 170),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -685,40 +794,30 @@ class _LungView extends StatelessWidget {
                 ),
                 Align(
                   alignment: Alignment.topRight,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (tip, icon, path) in const [
-                        ('Explore in 3D', Icons.threed_rotation, '/explore'),
-                        ('Change the look', Icons.palette_outlined, '/looks'),
-                      ])
-                        Builder(
-                          builder: (context) => IconButton.filledTonal(
-                            tooltip: tip,
-                            style: IconButton.styleFrom(
-                              backgroundColor: colors.surface.withValues(
-                                alpha: 0.8,
-                              ),
-                              foregroundColor: colors.primary,
-                            ),
-                            onPressed: () =>
-                                context.push(path, extra: openFrom(context)),
-                            icon: Icon(icon),
-                          ),
-                        ),
-                    ],
+                  child: Builder(
+                    builder: (context) => IconButton.filledTonal(
+                      tooltip: 'Explore in 3D',
+                      style: IconButton.styleFrom(
+                        backgroundColor: colors.surface.withValues(alpha: 0.8),
+                        foregroundColor: colors.primary,
+                      ),
+                      onPressed: () =>
+                          context.push('/explore', extra: openFrom(context)),
+                      icon: const Icon(Icons.threed_rotation),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        if (app.isPaused || mood == Mood.critical || !quiet)
+          const SizedBox(height: 4),
         if (app.isPaused)
           _LungCard(
             title: '${lung.name} is paused',
             text: 'It does not age, get sick or die. All you log is kept.',
-            button: 'Go on',
+            button: 'See options',
           )
         else if (mood == Mood.critical)
           _Pill(
@@ -732,7 +831,7 @@ class _LungView extends StatelessWidget {
               ),
             ),
           )
-        else
+        else if (!quiet)
           Text(moodLine(lung.name, mood), textAlign: TextAlign.center),
       ],
     );
