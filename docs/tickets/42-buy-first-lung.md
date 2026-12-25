@@ -27,3 +27,4 @@
 - [ ] Purchase events follow ticket [21](21-usage-analytics.md) and never say which lung it was, because that shows how many have died
 - [ ] A full purchase, restore and refund are done with a test buyer on an Android phone, and on an iPhone or it is written down why not
 - [ ] Tests cover the end of the trial, the pause, an existing lung, restore, refund, and no connection
+- [ ] The privacy policy (`assets/privacy.md`) covers purchases, and what the server keeps about one after deleting

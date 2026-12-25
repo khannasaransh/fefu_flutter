@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/app_store.dart';
+import 'services/air_alerts.dart';
 import 'services/file_saver.dart';
 import 'services/google_accounts.dart';
 import 'services/home_widget.dart';
@@ -16,6 +17,7 @@ class Services {
     required this.store,
     required this.places,
     required this.reminders,
+    required this.airAlerts,
     required this.homeWidget,
     required this.files,
     required this.googleAccounts,
@@ -24,12 +26,16 @@ class Services {
   final AppStore store;
   final PlaceFinder places;
   final Reminders reminders;
+  final AirAlerts airAlerts;
   final HomeWidget homeWidget;
   final FileSaver files;
   final GoogleAccounts googleAccounts;
 
   /// Null until a Supabase project is configured.
   final RecordCloud? cloud;
+
+  /// Whether bad-air alerts can reach this device.
+  bool get hasAirAlerts => cloud != null && airAlerts.available;
 }
 
 final servicesProvider = Provider<Services>(
@@ -89,6 +95,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   Future<bool> deleteEverything() async {
     _deleting = true;
     final wasSignedIn = await _services.store.usesGoogle();
+    final hadAlerts = await _services.store.hasAirAlerts();
     try {
       await _services.store.deleteEverything(_services.cloud);
     } catch (e) {
@@ -104,6 +111,8 @@ class AppController extends AsyncNotifier<AppSnapshot> {
         debugPrint('Google may still list the app: $e');
       }
     }
+    // Firebase is told after this, by [_keepAirAlerts], or at the next start.
+    if (hadAlerts || _askedFirebase) await _services.store.noteAirAlerts();
     await _reload();
     return true;
   }
@@ -168,6 +177,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     if (before.phase == AppPhase.onboarding) {
       // The app may have been closed right after deleting everything.
       unawaited(_plan(const []));
+      unawaited(_keepAirAlerts(before, askServer: false));
       return;
     }
     // Days may have passed. Show that at once: finding the position is slow.
@@ -183,16 +193,45 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     if (cloud != null && (!synced || await store.hasUnsent())) {
       await store.sync(cloud);
     }
-    await _reload();
+    await _reload(askServer: true);
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool askServer = false}) async {
     final next = await _services.store.load();
     if (!ref.mounted) return;
     state = AsyncData(next);
     unawaited(_showOutside(next));
     await _plan(next.notices);
+    unawaited(_keepAirAlerts(next, askServer: askServer));
   }
+
+  /// Has the server send bad-air alerts while the user wants them, and stops it
+  /// when not. [askServer] also finds out whether one came.
+  Future<void> _keepAirAlerts(AppSnapshot app, {required bool askServer}) =>
+      _alerting.run(() async {
+        final Services(:store, :reminders, :airAlerts, :cloud) = _services;
+        if (cloud == null || !_services.hasAirAlerts) return;
+        final hasLung =
+            app.phase == AppPhase.alive || app.phase == AppPhase.catchUp;
+        if (hasLung &&
+            !app.switchedOff.contains(NoticeType.air) &&
+            await reminders.allowed()) {
+          if (!await store.wantAirAlerts()) return;
+          _askedFirebase = true;
+          final address = await airAlerts.turnOn();
+          if (await store.keepAirAlerts(cloud, address, anew: askServer)) {
+            // There is less room left today.
+            await _reload();
+          }
+        } else if (await store.hasAirAlerts()) {
+          await store.dropAirAlerts(cloud);
+          await airAlerts.turnOff();
+          _askedFirebase = false;
+          await store.forgetAirAlerts();
+        }
+      });
+
+  var _askedFirebase = false;
 
   Future<void> _plan(List<Notice> notices) => _remind((r) async {
     await r.plan(notices);
@@ -210,6 +249,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   }
 
   final _reminding = _OneByOne('Reminders');
+  final _alerting = _OneByOne('Bad-air alerts');
   final _showing = _OneByOne('The home-screen widget');
 
   Future<void> _remind(Future<void> Function(Reminders) change) =>

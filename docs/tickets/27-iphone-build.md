@@ -10,6 +10,7 @@
 - [ ] Firebase’s settings file is in the app. It was added to the Xcode project by hand, and never built. Its package needs iOS 15, so older iPhones are left out (and macOS 11)
 - [ ] Onboarding, location, logging, the 3D lung and evening check-ins work
 - [ ] The permission questions are in plain words, and match what the app does
+- [ ] Bad-air alerts arrive after `IPHONE_ALERTS` is set to true ([ADR-0045](../adr/0045-bad-air-alerts.md)). The push permission was added to the Xcode project by hand, and never built. TestFlight and the App Store need `aps-environment` to be `production`: check that Xcode sets it
 - [ ] Swiping back works on every screen
 - [ ] Exporting saves the file. Decide whether iCloud backups may hold the records, as Android’s may not ([ADR-0042](../adr/0042-export-and-delete.md))
 - [ ] It is possible to share a test build with others

@@ -1,6 +1,6 @@
 # ADR-0039: Notifications about the lung and the weekly step
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0015 and ADR-0038 · Ticket [12](../tickets/12-lung-and-step-notifications.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0015 and ADR-0038 · Bad-air alerts were added in ADR-0045 · Ticket [12](../tickets/12-lung-and-step-notifications.md)
 
 ## Context
 ADR-0015 planned warnings about the lung. The phone has to plan them while the app is open, without a server, from what it knows then. Afterwards the air can change, and a day without an answer counts as a usual day until the user says otherwise.
@@ -26,7 +26,7 @@ ADR-0015 planned warnings about the lung. The phone has to plan them while the a
 - They say **"Your digital lung"**, not only its name. On a locked phone, "Your lung" or "Puff may be critical" could be read as news about a person.
 
 **2 a day at most**
-- The order is critical lung, evening check-in, infection, milestone, weekly step. A lung in danger cannot wait, and the lung goes by the evening's answer. Milestones happen once, and the step waits on the Plan.
+- The order is critical lung, evening check-in, infection, milestone, weekly step, and last a bad-air alert ([ADR-0045](0045-bad-air-alerts.md)). A lung in danger cannot wait, and the lung goes by the evening's answer. Milestones happen once, and the step waits on the Plan.
 - **The phone remembers what it planned.** What was due before the app was opened again counts as arrived. This is not a record (ADR-0010), because each phone has its own notifications.
 - A lung warning that finds the day full, also with more important ones still to come, waits for the next time, if it is still true then.
 - No type comes twice on one day.

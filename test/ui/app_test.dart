@@ -26,6 +26,7 @@ void main() {
   late FakeAir air;
   late FakePlaces places;
   late FakeReminders reminders;
+  late FakeAirAlerts alerts;
   late FakeHomeWidget homeWidget;
   late FakeFileSaver files;
   late FakeCloud cloud;
@@ -57,6 +58,7 @@ void main() {
     air = FakeAir();
     places = FakePlaces();
     reminders = FakeReminders();
+    alerts = FakeAirAlerts();
     homeWidget = FakeHomeWidget();
     files = FakeFileSaver();
     cloud = FakeCloud();
@@ -68,7 +70,11 @@ void main() {
       loadLand: () async => land,
     );
   });
-  tearDown(() => db.close());
+  tearDown(() {
+    // It keeps texts for the next test, which would wait for them for ever.
+    rootBundle.clear();
+    return db.close();
+  });
 
   Future<void> open(WidgetTester tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -84,6 +90,7 @@ void main() {
           store: store,
           places: places,
           reminders: reminders,
+          airAlerts: alerts,
           homeWidget: homeWidget,
           files: files,
           googleAccounts: google,
@@ -225,6 +232,15 @@ void main() {
       expect(find.text('Hold to log one'), findsOneWidget);
     });
 
+    testWidgets('lets the privacy policy be read first', (tester) async {
+      await open(tester);
+      await tap(tester, 'Privacy policy');
+      expect(find.text('Privacy policy for FeFu'), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Look after a digital lung'), findsOneWidget);
+    });
+
     testWidgets('stops anyone under 18', (tester) async {
       await toAge(tester);
       await type(tester, '17');
@@ -247,8 +263,12 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       await tap(tester, 'Goa');
+      // Nobody who does not smoke is asked about smoke-free evenings.
+      expect(find.textContaining('smoke-free'), findsNothing);
+      expect(find.textContaining('much worse'), findsOneWidget);
+      await tap(tester, 'Turn on alerts');
       expect(find.text('Today FeFu has breathed'), findsOneWidget);
-      expect(reminders.asked, 0);
+      expect(reminders.asked, 1);
       expect((await store.load()).place!.label, 'Goa');
     });
 
@@ -299,6 +319,7 @@ void main() {
       expect(places.settingsOpened, 1);
       places.here = delhi;
       await tap(tester, 'Use my location');
+      await tap(tester, 'Not now');
       expect(find.text('Today FeFu has breathed'), findsOneWidget);
     });
   });
@@ -1855,6 +1876,99 @@ void main() {
       expect((await store.load()).place!.manual, isTrue);
     });
 
+    testWidgets('the privacy policy can be read in Settings', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Privacy policy');
+      expect(find.text('Privacy policy for FeFu'), findsOneWidget);
+      expect(find.textContaining('**'), findsNothing);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy policy for FeFu'), findsNothing);
+    });
+
+    testWidgets('bad-air alerts can be switched off, also on the server', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      expect(cloud.server.alerts.keys, ['my phone']);
+      await go(tester, 'Settings');
+      await tap(tester, 'Bad-air alerts');
+      expect(cloud.server.alerts, isEmpty);
+      expect(alerts.isOn, isFalse);
+      await tap(tester, 'Bad-air alerts');
+      expect(cloud.server.alerts.keys, ['my phone']);
+    });
+
+    testWidgets('Firebase is told again when it did not hear that', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      alerts.broken = true;
+      await tap(tester, 'Bad-air alerts');
+      expect(cloud.server.alerts, isEmpty);
+      expect(alerts.isOn, isTrue);
+      alerts.broken = false;
+      await tap(tester, 'Milestones');
+      expect(alerts.isOn, isFalse);
+    });
+
+    testWidgets('Firebase does not hear of a phone that wants no alerts', (
+      tester,
+    ) async {
+      alerts.broken = true;
+      reminders.isAllowed = false;
+      await live();
+      await open(tester);
+      expect(cloud.asked, isNot(contains('keepAlerts')));
+      expect(cloud.asked, isNot(contains('stopAlerts')));
+      expect(alerts.asked, 0);
+    });
+
+    testWidgets('where alerts cannot arrive, there is no switch for them', (
+      tester,
+    ) async {
+      alerts.available = false;
+      await live();
+      await open(tester);
+      expect(cloud.server.alerts, isEmpty);
+      await go(tester, 'Settings');
+      expect(find.text('Weekly step'), findsOneWidget);
+      expect(find.text('Bad-air alerts'), findsNothing);
+    });
+
+    testWidgets('an alert that came today takes a place in the plan', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      final before = reminders.planned.length;
+      expect(before, greaterThan(0));
+      cloud.server.alerts['my phone']!.told.day = dayOf(now);
+      now = now.add(const Duration(minutes: 10));
+      await open(tester);
+      final meta = await db.select(db.meta).get();
+      expect(
+        meta.singleWhere((m) => m.key == 'notices').value,
+        contains('"air"'),
+      );
+    });
+
+    testWidgets('a tapped alert shows the air of today', (tester) async {
+      await live();
+      alerts.startedBy = NoticeType.air;
+      await open(tester);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
+      await go(tester, 'Settings');
+      alerts.taps.add(NoticeType.air);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Log one cigarette'), findsOneWidget);
+    });
+
     testWidgets('evening reminders can be switched off', (tester) async {
       await live();
       await open(tester);
@@ -2138,6 +2252,40 @@ void main() {
       expect(find.text('Delete my data'), findsOneWidget);
     });
 
+    testWidgets('Firebase forgets the phone, even if it answers late', (
+      tester,
+    ) async {
+      await live();
+      alerts.answer = Completer();
+      await open(tester);
+      expect(alerts.asked, 1);
+      await go(tester, 'Settings');
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      alerts.answer!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Everything was deleted.'), findsOneWidget);
+      expect(alerts.isOn, isFalse);
+      expect(cloud.server.alerts, isEmpty);
+    });
+
+    testWidgets('Firebase hears of it later when it is away', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      alerts.broken = true;
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      expect(find.text('Everything was deleted.'), findsOneWidget);
+      expect(alerts.isOn, isTrue);
+      alerts.broken = false;
+      await open(tester);
+      expect(alerts.isOn, isFalse);
+      expect(await store.hasAirAlerts(), isFalse);
+    });
+
     testWidgets('is gone everywhere, and the app starts from the beginning', (
       tester,
     ) async {
@@ -2157,6 +2305,8 @@ void main() {
       expect(await store.records(), isEmpty);
       expect(cloud.rows, isEmpty);
       expect(cloud.accountId, isNull);
+      expect(cloud.server.alerts, isEmpty);
+      expect(alerts.isOn, isFalse);
       expect(reminders.planned, isEmpty);
       expect(homeWidget.shown!.phase, AppPhase.onboarding);
 
@@ -2166,6 +2316,7 @@ void main() {
       await tap(tester, 'Continue');
       await tap(tester, 'No');
       await tap(tester, 'Use my location');
+      await tap(tester, 'Not now');
       final s = await store.load();
       expect(s.lung!.name, 'FeFu');
       expect(s.lung!.state.lungAge, closeTo(44, 0.01));

@@ -5,6 +5,7 @@ A digital lung that breathes your air and shares your smoking habits. Ten days p
 - [CONTEXT.md](CONTEXT.md): glossary and design summary
 - [docs/lung-model.md](docs/lung-model.md): every formula and its source
 - [docs/adr/](docs/adr/): decisions
+- [docs/todo.md](docs/todo.md): what waits for the owner
 
 ## Run
 
@@ -25,8 +26,10 @@ Without server settings, debug builds call Open-Meteo directly and nothing is ba
    npx supabase link
    npx supabase config push
    npx supabase db push --remote
-   npx supabase functions deploy air --use-api
+   npx supabase functions deploy air alerts --use-api
    ```
+
+   `supabase/migrations/20261225000001_alerts_schedule.sql` names the project’s address. For another project, change it there first.
 
 3. Check the project from the outside: `dart run tool/check_server.dart`.
 4. Add `--dart-define-from-file=server.json` to `flutter run` and `flutter build`.
@@ -54,7 +57,7 @@ If the account chooser closes and nothing happens, the setup at Google is usuall
 
 ## Firebase
 
-Crash reports, analytics and alerts will use the Firebase project **`fefu-37eaf`**. So far the app only holds its settings, and sends nothing. On Android and iPhone the package `firebase_core` starts by itself with the app, but it has no analytics, crash reports or alerts in it.
+Bad-air alerts use the Firebase project **`fefu-37eaf`** ([ADR-0045](docs/adr/0045-bad-air-alerts.md)). Crash reports and analytics will too. On Android and iPhone Firebase starts by itself with the app, but sends nothing until alerts are on.
 
 | File | For |
 |---|---|
@@ -70,14 +73,64 @@ Only the owner can set these, once Google Analytics is on for the project:
 2. On the same page, under the advanced settings for ads personalisation, switch it off for **all regions**.
 3. Under Data retention, choose **2 months** for events and for users, and switch off “Reset on new activity”. It is the shortest period there is, and long enough to see whether people come back after a month.
 4. In the Firebase console, do not link Google Ads or AdMob.
-5. For alerts on iPhones, make a push key: in the [Apple developer account](https://developer.apple.com/account/resources/authkeys/list), Keys, add one with **Apple Push Notifications service (APNs)**. Apple lets you download it only once, so keep a safe copy. Then upload it in the Firebase console under Project settings, Cloud Messaging, at the iPhone app, with its Key ID and your Team ID. The key is a secret: never put it in this folder. Alerts on Android need no key.
+5. For alerts on iPhones, make a push key: in the [Apple developer account](https://developer.apple.com/account/resources/authkeys/list), Keys, add one with **Apple Push Notifications service (APNs)**. Apple lets you download it only once, so keep a safe copy. Then upload it in the Firebase console under Project settings, Cloud Messaging, at the iPhone app, with its Key ID and your Team ID. The key is a secret: never put it in this folder. Alerts on Android need no key. Then set `IPHONE_ALERTS` in `server.json` to `true`.
+
+### Bad-air alerts
+
+The server needs permission to send them. Until then nobody gets one.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts?project=fefu-37eaf), create a service account named `alerts`. Give it only the role **Firebase Cloud Messaging API Admin**.
+2. Open it, then Keys, Add key, Create new key, JSON. A file is downloaded.
+3. In the Supabase dashboard, under Edge Functions, Secrets, add `FIREBASE_SERVICE_ACCOUNT` and paste the whole content of the file.
+4. Delete the file. It is a secret: never put it in this folder. If you lose it, make a new key.
+
+The database starts the `alerts` function at 7 minutes past every hour. What it did is in the dashboard under Edge Functions, alerts, Logs.
+
+## Sign the Android app
+
+A release build needs your own key. Without it, the build stops and says so. `flutter run` and `flutter run --profile` need none.
+
+1. Make the key, outside this folder. It asks for a password, twice, and for your name. Pick a long password.
+
+   ```powershell
+   keytool -genkeypair -v -keystore "$HOME\fefu-upload.jks" -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+
+2. Create the file `android/key.properties`. Git ignores it. Use `/` in the path, and the same password twice:
+
+   ```
+   storeFile=C:/Users/you/fefu-upload.jks
+   storePassword=your password
+   keyAlias=upload
+   keyPassword=your password
+   ```
+
+   If the password has a `\`, write it twice here.
+
+3. **Keep a copy of `fefu-upload.jks` and of the password** in two places that are not this computer, such as a password manager and a USB stick.
+4. Build the file for Google Play: `flutter build appbundle --release --dart-define-from-file=server.json`. It is `build/app/outputs/bundle/release/app-release.aab`.
+5. On the first upload, let Google Play make the app signing key (Play App Signing). Yours is then only the upload key, and Google can replace it if you lose it.
+6. For Google sign-in, add an Android client for each key, as above. The SHA-1 of yours comes from `keytool -list -v -alias upload -keystore "$HOME\fefu-upload.jks"`. Google’s is in the Play Console, under app signing.
+
+A phone that has a test build with the debug key has to uninstall it first, which deletes its lung unless you are signed in.
+
+## Privacy policy
+
+The app shows `assets/privacy.md`, in Settings and on the first screen. Both stores also need it as a web page.
+
+1. In `assets/privacy.md`, write your name and an address for questions where it says “to be added”. Both become public. Change the date at the top.
+2. Let somebody who knows the law read it.
+3. Make the page: `dart run tool/build_privacy_page.dart`. It refuses while something is missing.
+4. Put it on the web. Firebase Hosting is free for this: `npx firebase-tools login`, then `npx firebase-tools deploy --only hosting --project fefu-37eaf`. The address is then https://fefu-37eaf.web.app/privacy, for both stores.
+
+Whoever adds a feature that uses data in a new way changes the text first, and makes the page again.
 
 ## Test
 
 ```
 flutter test
 cd packages/lung_model && dart test
-node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts
+node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts supabase/functions/alerts/handler_test.ts supabase/functions/alerts/firebase_test.ts
 ```
 
 The app icon and start-up pictures are generated too, from the option chosen in `tool/build_icons.py`. After changing it, or its drawing in `tool/store/icons.py`, run this (it needs Chrome and Pillow):

@@ -1,6 +1,6 @@
 # ADR-0038: Milestones that were reached, and notification switches
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0015 · Ticket [11](../tickets/11-milestones-and-switches.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0015 · Who is asked was changed in ADR-0045 · Ticket [11](../tickets/11-milestones-and-switches.md)
 
 ## Context
 ADR-0015 planned four types of notification with a switch for each. Only the evening check-in existed. Good news was not told anywhere, and a slip left nothing to look back on.
@@ -34,7 +34,7 @@ These milestones are not the 30-day milestone of [ADR-0036](0036-final-goal-and-
 
 ## Consequences
 - New records: `milestone` and `milestonesSeen`. An older version of the app ignores them. Export and deletion must include them ([ticket 15](../tickets/15-export-and-delete-data.md)).
-- "Not now" during onboarding switches off every type. People who do not smoke are not asked there, so on most phones their notifications only come after "Turn on" in Settings. The app itself always shows their milestones.
+- "Not now" during onboarding switches off every type. People who do not smoke are asked there too since [ADR-0045](0045-bad-air-alerts.md), where bad-air alerts can arrive.
 - Years can also be won back by the weather or a move. The words say what changed, not who did it.
 - With two phones on one account (a later step, [ticket 17](../tickets/17-phone-sign-in.md)), a phone that has not synced yet could store a milestone that a cigarette on the other one rules out. It has to sync first then.
 - The app no longer refreshes itself while it is out of sight, because planning again clears notifications that nobody has read yet.

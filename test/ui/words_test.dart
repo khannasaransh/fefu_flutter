@@ -84,7 +84,9 @@ void main() {
     final at = DateTime(2026, 3, 1, 9);
     final all = [
       for (final type in NoticeType.values)
-        if (type != NoticeType.milestone) Notice(type, at, lungName: 'Puff'),
+        // The server words those about the air.
+        if (type != NoticeType.milestone && type != NoticeType.air)
+          Notice(type, at, lungName: 'Puff'),
       for (final kind in MilestoneKind.values)
         Notice(
           NoticeType.milestone,

@@ -38,3 +38,4 @@ Events for features that are not built yet are added when they are. A feature bu
 - [ ] The events can be seen arriving in Firebase from a test phone
 - [ ] The full list, with the meaning of each event, is in the docs
 - [ ] Tests check the events for the main actions, and that no private value is in them
+- [ ] The privacy policy (`assets/privacy.md`) says what is measured, and no longer that nothing is

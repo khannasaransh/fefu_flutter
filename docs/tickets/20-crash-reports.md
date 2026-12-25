@@ -20,3 +20,4 @@
 - [ ] Errors the app already handles quietly, such as a failed load or reminder, are reported too
 - [ ] The app still builds and runs on the web, Windows and Linux
 - [ ] The choices are recorded in a new ADR, and tests cover consent
+- [ ] The privacy policy (`assets/privacy.md`) says what is sent, to whom and for how long, and no longer that there are no crash reports

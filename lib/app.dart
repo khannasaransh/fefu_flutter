@@ -47,7 +47,7 @@ class _AppState extends ConsumerState<_App> {
   final _phase = ValueNotifier<AppPhase?>(null);
   late final AppLifecycleListener _lifecycle;
   late final Timer _clock;
-  late final StreamSubscription<NoticeType> _taps;
+  late final List<StreamSubscription<NoticeType>> _taps;
 
   /// Where a tapped notification leads, and whether the app is there yet. Kept
   /// until the next update, which can bring questions that come first.
@@ -133,18 +133,28 @@ class _AppState extends ConsumerState<_App> {
         refresh();
       }
     });
-    _taps = ref.read(servicesProvider).reminders.tapped().listen((type) {
-      _tapped = switch (type) {
-        NoticeType.step => '/plan',
-        // Its news, its questions and how it is doing are all there.
-        NoticeType.critical ||
-        NoticeType.eveningCheck ||
-        NoticeType.infection ||
-        NoticeType.milestone => '/',
-      };
-      _followed = false;
-      _followTap();
-    }, onError: (Object e) => debugPrint('Taps are not known: $e'));
+    final Services(:reminders, :airAlerts) = ref.read(servicesProvider);
+    _taps = [
+      for (final taps in [reminders.tapped(), airAlerts.tapped()])
+        taps.listen(
+          _tap,
+          onError: (Object e) => debugPrint('Taps are not known: $e'),
+        ),
+    ];
+  }
+
+  void _tap(NoticeType type) {
+    _tapped = switch (type) {
+      NoticeType.step => '/plan',
+      // Its news, its questions, its air and how it is doing are all there.
+      NoticeType.critical ||
+      NoticeType.eveningCheck ||
+      NoticeType.infection ||
+      NoticeType.milestone ||
+      NoticeType.air => '/',
+    };
+    _followed = false;
+    _followTap();
   }
 
   void _followTap() {
@@ -158,7 +168,9 @@ class _AppState extends ConsumerState<_App> {
 
   @override
   void dispose() {
-    unawaited(_taps.cancel());
+    for (final taps in _taps) {
+      unawaited(taps.cancel());
+    }
     _clock.cancel();
     _lifecycle.dispose();
     _router.dispose();

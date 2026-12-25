@@ -10,6 +10,7 @@ import 'motion.dart';
 import 'my_data_tiles.dart';
 import 'number_dialog.dart';
 import 'place_sheet.dart';
+import 'privacy_screen.dart';
 import 'sign_in.dart';
 import 'theme.dart';
 import 'words.dart';
@@ -68,6 +69,9 @@ class SettingsScreen extends ConsumerWidget {
       }
     }
 
+    final services = ref.watch(servicesProvider);
+    final hasAirAlerts = services.hasAirAlerts;
+
     Widget noticeSwitch(NoticeType type) {
       final name = app.lung?.name ?? 'your lung';
       final (icon, detail) = switch (type) {
@@ -93,6 +97,11 @@ class SettingsScreen extends ConsumerWidget {
           'Good news, such as '
               '${app.smokeFreeDays == null ? 'fewer years lost' : '7 smoke-free days'}'
               ', between 9:00 and 10:00',
+        ),
+        NoticeType.air => (
+          Icons.masks_outlined,
+          'In the morning, when the air where $name is will be much worse than '
+              'in the last week. Sent through Google’s Firebase',
         ),
       };
       return SwitchListTile(
@@ -195,7 +204,7 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: pickScale,
               ),
             ]),
-            if (ref.watch(servicesProvider).reminders.available) ...[
+            if (services.reminders.available) ...[
               const SectionTitle('Notifications'),
               _Group([
                 if (app.wantsNotices &&
@@ -211,7 +220,9 @@ class SettingsScreen extends ConsumerWidget {
                       child: const Text('Turn on'),
                     ),
                   ),
-                for (final type in app.noticeTypes) noticeSwitch(type),
+                for (final type in app.noticeTypes)
+                  if (type != NoticeType.air || hasAirAlerts)
+                    noticeSwitch(type),
               ]),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
@@ -229,8 +240,15 @@ class SettingsScreen extends ConsumerWidget {
               DeleteMyData(lungName: app.lung?.name ?? 'Your lung'),
             ]),
             const SectionTitle('About'),
-            const _Group([
-              ExpansionTile(
+            _Group([
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy policy'),
+                subtitle: const Text('What is kept, why, and who gets it'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showPrivacyPolicy(context),
+              ),
+              const ExpansionTile(
                 leading: Icon(Icons.info_outline),
                 title: Text('How the numbers are made'),
                 subtitle: Text('Estimates, not medical advice'),

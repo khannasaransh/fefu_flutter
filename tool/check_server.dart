@@ -138,6 +138,39 @@ Future<void> main(List<String> args) async {
     'DO NOT RELEASE: the database gives too many rights.',
   );
 
+  // Bad-air alerts (ADR-0045).
+  const phone = {'phone': 'check', 'busy_days': <int>[]};
+  final kept = await ask('POST', 'rest/v1/rpc/keep_alerts', ann.token, phone);
+  report(
+    'A user can ask for alerts',
+    const {200, 204}.contains(kept.status),
+    'It said: ${kept.status} ${kept.body}. Send the database setup with: '
+        'npx supabase db push --remote',
+  );
+  report(
+    'A stranger cannot, and nobody sees the phones or sends an alert',
+    await refused('POST', 'rest/v1/rpc/keep_alerts', null, phone) &&
+        await refused('GET', 'rest/v1/alert_phones', ann.token) &&
+        await refused('POST', 'rest/v1/rpc/alert_phones_now', ann.token, {}) &&
+        await refused('POST', 'rest/v1/rpc/claim_alert', ann.token, {
+          'phone': 'check',
+          'day': 1,
+        }) &&
+        await refused('POST', 'rest/v1/rpc/is_alerts_key', ann.token, {
+          'given': 'x',
+        }),
+    'DO NOT RELEASE: the database gives too many rights.',
+  );
+  final alerts = await ask('POST', 'functions/v1/alerts', ann.token);
+  report(
+    'The alerts function is ready, and answers only the schedule',
+    alerts.status == 401,
+    alerts.status == 503
+        ? 'It has no FIREBASE_SERVICE_ACCOUNT yet. README.md says how.'
+        : 'It said: ${alerts.status} ${alerts.body}. Send it with: '
+              'npx supabase functions deploy alerts --use-api',
+  );
+
   // Deleting (ADR-0042). Both have a record, to see whose goes.
   const delete = 'rest/v1/rpc/delete_my_account';
   await ask('POST', records, bob.token, record(bob.id, 'check'));

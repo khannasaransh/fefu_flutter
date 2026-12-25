@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
+import 'package:airapp_flutter/services/air_alerts.dart';
 import 'package:airapp_flutter/services/file_saver.dart';
 import 'package:airapp_flutter/services/google_accounts.dart';
 import 'package:airapp_flutter/services/home_widget.dart';
@@ -47,6 +48,10 @@ class FakeServer {
   /// The records of each account, by its id.
   final accounts = <String, Map<String, RecordRow>>{};
 
+  /// The phones that get bad-air alerts, by their address.
+  final alerts =
+      <String, ({String account, List<int> fullDays, AlertDay told})>{};
+
   /// The account that each Google account opens.
   final googles = <String, String>{};
   var _made = 0;
@@ -59,6 +64,11 @@ class FakeServer {
     accounts[id] = {};
     return id;
   }
+}
+
+/// The last day a phone got an alert.
+class AlertDay {
+  int? day;
 }
 
 /// The proof that Google gives for the account with this name.
@@ -84,7 +94,11 @@ class FakeCloud implements RecordCloud {
   var opened = 0;
   FakeCloud? _opener;
 
+  /// Every method that asked the server something.
+  final asked = <String>[];
+
   Future<void> _reach(String what) async {
+    asked.add(what);
     await slow;
     if (offline || server.broken.contains(what)) throw Exception('no $what');
   }
@@ -134,6 +148,27 @@ class FakeCloud implements RecordCloud {
   }
 
   @override
+  Future<int?> keepAlerts(String address, List<int> fullDays) async {
+    await _reach('keepAlerts');
+    _records(accountId!);
+    final told = server.alerts[address]?.told ?? AlertDay();
+    server.alerts[address] = (
+      account: accountId!,
+      fullDays: fullDays,
+      told: told,
+    );
+    return told.day;
+  }
+
+  @override
+  Future<void> stopAlerts(String address) async {
+    await _reach('stopAlerts');
+    if (server.alerts[address]?.account == accountId) {
+      server.alerts.remove(address);
+    }
+  }
+
+  @override
   Future<bool> linkGoogle(GoogleProof proof) async {
     final id = await connect();
     await _reach('linkGoogle');
@@ -168,6 +203,7 @@ class FakeCloud implements RecordCloud {
     await _reach('deleteAccount');
     server.accounts.remove(accountId);
     server.googles.removeWhere((_, account) => account == accountId);
+    server.alerts.removeWhere((_, phone) => phone.account == accountId);
     accountId = null;
   }
 }
@@ -276,6 +312,43 @@ class FakeReminders implements Reminders {
   Future<void> plan(List<Notice> notices) async {
     if (broken) throw StateError('notifications are broken');
     planned = notices;
+  }
+}
+
+class FakeAirAlerts implements AirAlerts {
+  @override
+  bool available = true;
+
+  /// Whether Firebase knows this phone.
+  bool isOn = false, broken = false;
+  int asked = 0;
+
+  /// Holds back the next answer of Firebase.
+  Completer<void>? answer;
+
+  @override
+  Future<String> turnOn() async {
+    asked++;
+    await answer?.future;
+    if (broken) throw StateError('Firebase is away');
+    isOn = true;
+    return 'my phone';
+  }
+
+  @override
+  Future<void> turnOff() async {
+    asked++;
+    if (broken) throw StateError('Firebase is away');
+    isOn = false;
+  }
+
+  NoticeType? startedBy;
+  final taps = StreamController<NoticeType>.broadcast();
+
+  @override
+  Stream<NoticeType> tapped() async* {
+    if (startedBy case final type?) yield type;
+    yield* taps.stream;
   }
 }
 

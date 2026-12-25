@@ -9,6 +9,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "100.0.0"
+  _flutterfire_internals:
+    dependency: transitive
+    description:
+      name: _flutterfire_internals
+      sha256: "8e61ea4a9d2cbbc7de085f660b11ccb2c65f38417bb3f313cfdcf9b62b7e53a3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.4.0"
   analyzer:
     dependency: transitive
     description:
@@ -353,6 +361,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.4.0"
+  firebase_app_installations:
+    dependency: "direct main"
+    description:
+      name: firebase_app_installations
+      sha256: "16f3c71e1e20f02817eee421df87d229cd43ec63d16c1ac790d2817f5e7785ec"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.3"
+  firebase_app_installations_platform_interface:
+    dependency: transitive
+    description:
+      name: firebase_app_installations_platform_interface
+      sha256: "0e585f110812f068d2cddcef4dbdfef5ecb9750d85aaa64e40e7dd975051a007"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.8"
+  firebase_app_installations_web:
+    dependency: transitive
+    description:
+      name: firebase_app_installations_web
+      sha256: "3db3cfe61d8845d134bf37a849041b46735bb19b84de00d4dfab4ded2ac895b9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.10+16"
   firebase_core:
     dependency: "direct main"
     description:
@@ -377,6 +409,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.3.0"
+  firebase_messaging:
+    dependency: "direct main"
+    description:
+      name: firebase_messaging
+      sha256: c10481fa2010ce3da8d2ce7bb7f5dd15bdc0a19b487708724176c2f839ebd142
+      url: "https://pub.dev"
+    source: hosted
+    version: "17.2.0"
+  firebase_messaging_platform_interface:
+    dependency: transitive
+    description:
+      name: firebase_messaging_platform_interface
+      sha256: "818989f6b09ca592dfbf5e2015a0028ae0e791b0616b35fb6d06e6f1b61130b6"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.12.1"
+  firebase_messaging_web:
+    dependency: transitive
+    description:
+      name: firebase_messaging_web
+      sha256: d519ccbf71ca759c4817ee2894960f7bfeb6568d8adef9ec8dbc4bea848b9e74
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.4.0"
   fixnum:
     dependency: transitive
     description:

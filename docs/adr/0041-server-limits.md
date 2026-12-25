@@ -1,6 +1,6 @@
 # ADR-0041: Limits that protect the server
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0011 and ADR-0012 · Ticket [14](../tickets/14-connect-supabase.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0011 and ADR-0012 · Extended by ADR-0045 · Ticket [14](../tickets/14-connect-supabase.md)
 
 ## Context
 The project address and the publishable key are inside the app, so anyone can take them out and use them. Checked on 2026-12-24:
@@ -26,6 +26,10 @@ The project address and the publishable key are inside the app, so anyone can ta
 
 **The database**
 - Every table says who may use it. Users can add and read their own records and nothing else (ADR-0010), except delete their whole account ([ADR-0042](0042-export-and-delete.md)).
+
+**Bad-air alerts** ([ADR-0045](0045-bad-air-alerts.md))
+- The `alerts` function needs about one call a day for each grid cell with a phone that wants them. It counts for one user of that cell.
+- It answers only the schedule in the database.
 
 ## Consequences
 - 9,000 calls are enough for about 1,100 grid cells in use all day. Beyond that, or before earning money, a paid plan is needed (ticket [29](../tickets/29-paid-air-data.md)), and these numbers change with it.

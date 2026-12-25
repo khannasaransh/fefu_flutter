@@ -30,6 +30,11 @@ abstract interface class RecordCloud {
   Future<void> push(String account, List<RecordRow> records);
   Future<List<RecordRow>> pull(String account);
 
+  /// Has bad-air alerts sent to the phone with this address, but not on
+  /// [fullDays]. Gives the last day it got one.
+  Future<int?> keepAlerts(String address, List<int> fullDays);
+  Future<void> stopAlerts(String address);
+
   /// Lets this Google account open the hidden one, whose id stays the same.
   /// False, and nothing changed, when it opens an account already.
   Future<bool> linkGoogle(GoogleProof proof);

@@ -97,6 +97,7 @@ class DeviceReminders implements Reminders {
         NoticeType.infection => 'infections',
         NoticeType.milestone => 'milestones',
         NoticeType.step => 'steps',
+        NoticeType.air => throw StateError('The server sends these'),
       };
       await _plugin.zonedSchedule(
         id: id,

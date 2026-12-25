@@ -1,0 +1,74 @@
+# To do: what waits for the owner
+
+As of 25 December 2026. These are the things only you can do: accounts, keys, money, real phones and decisions. What can be built without you is in [tickets/](tickets/), marked `ready-for-agent`.
+
+Never put a password or a key file into this folder or a chat. The publishable key and the client ID in `server.json` are the exceptions: they are public.
+
+## Now
+
+- [ ] **Commit the work.** Tickets 18, 19, 22, 23 and 25 are not in Git yet.
+- [ ] **Turn on bad-air alerts:** make a Firebase key and put it into Supabase as `FIREBASE_SERVICE_ACCOUNT`. Until then nobody gets an alert. Steps: [README, Bad-air alerts](../README.md#bad-air-alerts) · Ticket [22](tickets/22-bad-air-alerts.md)
+- [ ] After that, run `dart run tool/check_server.dart`. Every line should say “ok”.
+- [ ] **Turn on Google sign-in:** make two clients at Google, put the web client ID into `server.json`, and turn Google on in Supabase. Step 4 there is done. Steps: [README, Google sign-in](../README.md#google-sign-in) · Ticket [17](tickets/17-phone-sign-in.md)
+- [ ] **Make the signing key,** and keep copies of it and its password in two places that are not this computer. Steps: [README, Sign the Android app](../README.md#sign-the-android-app) · Ticket [23](tickets/23-release-signing.md)
+- [ ] Add an Android client at Google for that key too, or Google sign-in fails in release builds.
+
+## Privacy policy
+
+Steps: [README, Privacy policy](../README.md#privacy-policy) · Ticket [25](tickets/25-privacy-policy.md)
+
+- [ ] Choose the name and the contact address it shows. Both become public.
+- [ ] Have someone who knows the law read it, then approve it.
+- [ ] Put it on the web.
+
+## Google Analytics, before ticket 21 is built
+
+Steps 1 to 4: [README, Firebase](../README.md#firebase) · Ticket [19](tickets/19-create-firebase-project.md)
+
+- [ ] Leave Google signals off, and switch off ads personalisation for all regions.
+- [ ] Keep data for 2 months, and switch off “Reset on new activity”.
+- [ ] Do not link Google Ads or AdMob.
+
+## Try it on real phones
+
+Ticket [26](tickets/26-android-phone-test.md) has the whole list. It needs the signing key.
+
+- [ ] Use the app for some days on a slow and a newer Android phone. How smoothly the 3D lung moves on a slow one is still unknown.
+- [ ] Google sign-in with a real account: sign in, reinstall and come back, choose between two lungs, delete.
+- [ ] A real bad-air alert with the app closed. It needs a morning with much worse air than the week before.
+
+## iPhone
+
+Ticket [27](tickets/27-iphone-build.md) has the whole list. The paid Apple developer account is there.
+
+- [ ] Get a Mac to build on. Nothing has been built for iPhone yet.
+- [ ] Make the push key and upload it to Firebase, then set `IPHONE_ALERTS` in `server.json` to `true`. Steps: [README, Firebase](../README.md#firebase), step 5
+- [ ] Decide about signing in: Google, plus what Apple asks for beside it, or none on iPhone.
+- [ ] Decide whether iCloud backups may hold the smoking records.
+
+## Before selling
+
+- [ ] **Choose a paid plan for the air data.** The free one is only for apps that earn nothing, and lungs are sold from the first release. Ticket [29](tickets/29-paid-air-data.md)
+- [ ] **Set up selling in both stores:** bank and tax details, the lower fee for small developers, the items and their prices, test buyers. Ticket [41](tickets/41-set-up-selling.md)
+- [ ] Choose the countries for the launch, and check pack prices there again.
+- [ ] Have someone who knows tax and consumer law look at the plan, including refunds.
+- [ ] Ask a trademark lawyer about “FeFu” before spending money on the name, or launching in China or Germany. [ADR-0027](adr/0027-name-and-icon.md)
+
+## Before the release
+
+- [ ] Upload the first signed build to Google Play and let Google make the app signing key. Then add an Android client at Google for that key as well.
+- [ ] Submit the data safety, privacy and health app forms. The draft answers come with ticket [28](tickets/28-store-listing.md).
+- [ ] Have a doctor or a quit-smoking counsellor read the breathing step (ticket [08](tickets/08-air-steps.md)), and later the craving timer and quit plan ([31](tickets/31-craving-timer.md), [39](tickets/39-quit-plan-questions.md)).
+- [ ] Have a native speaker read the Hindi, once it is there. Tickets [36](tickets/36-hindi-home.md) and [37](tickets/37-hindi-everywhere.md)
+
+## Decisions
+
+- [ ] **Accept or change the proposed decisions:** [0032 comparison](adr/0032-comparison.md), [0034 weekly steps](adr/0034-weekly-steps.md), [0036 final goal](adr/0036-final-goal-and-milestone.md), [0037 automatic backdrop](adr/0037-automatic-backdrop.md), [0038 milestones](adr/0038-reached-milestones.md), [0039 lung notifications](adr/0039-lung-and-step-notifications.md), [0040 widget](adr/0040-home-screen-widget.md), [0041 server limits](adr/0041-server-limits.md), [0042 export and delete](adr/0042-export-and-delete.md), [0043 no background location](adr/0043-no-background-location.md), [0044 Google sign-in](adr/0044-google-sign-in.md), [0045 bad-air alerts](adr/0045-bad-air-alerts.md). They are built already.
+- [ ] Should the app recommend stopping at once? Today it is only listed first. [ADR-0026](adr/0026-personal-plan.md)
+- [ ] Should it ask about pregnancy, heart disease and medicines? Today everyone is told to ask a doctor or pharmacist. [ADR-0026](adr/0026-personal-plan.md)
+- [ ] Choose a logo from `store/logos/`, or none. [store/README.md](../store/README.md)
+- [ ] Should Trends use the path from design F? [ADR-0028](adr/0028-open-air-home.md)
+
+## Good to know
+
+- Supabase may pause the free project when it is hardly used for 7 days. The app then gets no new air and backs nothing up. You start it again in the dashboard.

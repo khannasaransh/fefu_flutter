@@ -20,7 +20,7 @@ Needs Chrome, Pillow, and Cooper Black (it comes with Microsoft Office).
 ## Before you upload
 
 - Read what the trademark search found (ADR-0027), and search again in countries it did not cover.
-- Both stores ask for a privacy policy link and for what data is collected. This app handles rough location and smoking records.
+- Both stores ask for a privacy policy link and for what data is collected. The text is `assets/privacy.md`, and README.md in the main folder says how to put it on the web (“Privacy policy”). Google Play also asks for a page about deleting an account: use the same link, it has a section on that.
 - Google Play also has a health apps declaration.
 - Check the quitline numbers in the description again (ADR-0026).
 - Take the App Store screens again from an iPhone and iPad build. These use Roboto where Apple devices show Apple's font.

@@ -1,0 +1,94 @@
+# Privacy policy for FeFu
+
+Last changed on 25 December 2026.
+
+FeFu shows a digital lung that breathes your air and shares your smoking habits. For that it needs some data about you. This page says which data, why, where it goes and how you delete it.
+
+In short: FeFu has no ads and sells nothing about you. It does not measure how you use the app, and sends no crash reports. There is nothing to buy in it. You can take a copy of your data or delete all of it in Settings.
+
+FeFu is for people aged 18 and over.
+
+## What FeFu keeps about you
+
+You enter most of this yourself:
+
+- **Your age,** which is the age your lung starts at.
+- **Your smoking:** how many cigarettes on a usual day, each one you log and when, and your answers about smoke-free days.
+- **Your habits:** hours outside, an air purifier, days with an N95, breathing sessions.
+- **Your plan,** steps, goals and milestones.
+- **Your places:** each city you pick and each rough area you were in with the app open, and when. The lung needs them to know the air it has breathed.
+- **Your settings,** and the names of your lungs.
+- **A random number for each device,** so that only one of them sets the place.
+
+What you say about smoking is information about your health. It is used only to work out how your lung is doing, to plan with you, and to remind you.
+
+Everything FeFu shows is an estimate and not medical advice.
+
+## Your location
+
+- FeFu uses only your rough area, a square about 11 km across, and looks it up only while the app is open. On Android it cannot see more than a rough position. Other devices can give it a finer one, which it rounds at once. Only the rough area is stored or sent to our server.
+- It asks first. You can say no and pick a city by hand.
+- Your device or browser finds its position with its own location service, for example Google’s, Apple’s or Microsoft’s. Phones and Macs also ask Google or Apple which country the rough area is in, for the right AQI scale and quitline.
+
+## Where your data is
+
+- **On your device.** Everything is there, and FeFu works from it.
+- **On our server,** as a backup and for the air alerts. It is run by Supabase, in Mumbai, India. All data travels encrypted.
+
+You need no name, email address or password. FeFu makes a hidden account for you with a random number. Supabase notes with it when you connected, from which internet address and with what kind of device.
+
+## Signing in with Google
+
+This is optional and not offered everywhere. If you do it, Google gives our server your name, your email address, the web address of your profile picture and the number of your Google account. They are used only to find your lung again on a new phone. Google learns that you use FeFu, but nothing about your lung or your smoking.
+
+## Bad-air alerts
+
+If you allow notifications, our server can tell you when the air is much worse than in the last week. These alerts are on until you switch them off in Settings. They need:
+
+- **An address for your phone,** a random number from Firebase, a service of Google. Our server keeps it, with the day of the last alert, the days with no room for one, and the day the app last asked for alerts.
+- **Your last place,** which the server has already.
+
+Google delivers the message, on an iPhone together with Apple, and so sees its words, such as “Today’s air in Delhi is like 6 cigarettes”. That is about the air. It never says anything about your smoking or your lung.
+
+If you switch the alerts off, the address is deleted, here and at Google. All other notifications are made on your phone, and nobody else sees them.
+
+## Who receives data
+
+- **Supabase** runs our server and stores what is listed above.
+- **Open-Meteo** gives us the air quality and finds cities. Our server sends it the square of about 11 km, or the city name you typed, but nothing about who asked. It deletes its logs after 90 days.
+- **Google Firebase** delivers the air alerts, on phones where they are on.
+- **Google,** if you sign in with it.
+- **The location service of your device or browser,** for your position and country, as said above.
+- **Google,** if you use FeFu in a web browser: the browser loads parts of the app and its letters from Google’s servers, which see your internet address.
+
+Nobody else gets your data. It is never sold and never used for ads.
+
+## How long it is kept
+
+- Your data stays until you delete it. FeFu needs all of it, because your lung is worked out from its whole life.
+- How many times you asked for new air is counted each day, to protect the server. The count is deleted on a later day, as soon as anyone asks for air.
+- Supabase keeps technical logs, which can hold your internet address, for about a day.
+- The phone’s address for alerts is deleted when you switch them off. Our server also deletes it after 270 days without opening FeFu. Google can take up to 180 days to remove it from its systems.
+- The air of each square stays on our server. It does not say who asked for it.
+
+## Take a copy, or delete everything
+
+- **Copy:** Settings, Your data, Export my data. You get one file that any spreadsheet opens. FeFu keeps no copy of it, so the file stays wherever you put it, until you delete it yourself.
+- **Delete:** Settings, Your data, Delete my data. This deletes everything on this device and on our server, with your account. It cannot be undone. What is left are the technical logs, for about a day, and the alert address, until Google has removed it.
+- **Settings is not always there.** After some days away FeFu first asks how they were. After a lung’s death, Settings comes back once you start a new lung.
+- **Other devices** keep their own copy. Delete it on each one.
+- **If this device is signed out of Google** while your lung is saved there, sign in first. Otherwise only the copy on this device is deleted.
+- **If you removed the app** without deleting first, your data is still on our server. Google also keeps the alert address, because only the app can delete it: switch the alerts off before you remove FeFu. If you had signed in with Google, install FeFu again, sign in, and delete your data there. Otherwise write to us. We need the number of your hidden account, which is in the exported file. Without it we cannot tell which data is yours.
+- Backups of an iPhone or a computer, such as iCloud or OneDrive, can hold a copy of FeFu’s data. You delete it there.
+
+## Your rights
+
+You can ask what we have about you, have it corrected or deleted, and take it with you. You can change your mind at any time about location and notifications. FeFu has no way to sign out of Google again without deleting everything. Depending on where you live, you can also complain to the data protection authority of your country.
+
+## Changes
+
+If FeFu starts to use data in another way, this page changes first, and the date at the top with it.
+
+## Who is responsible, and how to reach us
+
+FeFu is made by [name to be added]. Write to [address to be added] with any question about your data.

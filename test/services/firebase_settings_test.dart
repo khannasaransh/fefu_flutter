@@ -44,6 +44,26 @@ void main() {
     expect(xcode, contains('GoogleService-Info.plist in Resources'));
   });
 
+  test('Firebase does not get to know a phone by itself', () {
+    final manifest = read('android/app/src/main/AndroidManifest.xml');
+    final plist = read('ios/Runner/Info.plist');
+    for (final name in [
+      'firebase_messaging_auto_init_enabled',
+      'firebase_analytics_collection_enabled',
+    ]) {
+      expect(
+        manifest,
+        contains(RegExp('android:name="$name"\\s+android:value="false"')),
+      );
+    }
+    for (final name in [
+      'FirebaseMessagingAutoInitEnabled',
+      'FIREBASE_ANALYTICS_COLLECTION_ENABLED',
+    ]) {
+      expect(plist, contains(RegExp('<key>$name</key>\\s*<false/>')));
+    }
+  });
+
   test('the app reads no advertising ID and offers nothing for ads', () {
     final manifest = read('android/app/src/main/AndroidManifest.xml');
     for (final permission in [

@@ -7,6 +7,7 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'city_picker.dart';
 import 'lung_character.dart';
+import 'privacy_screen.dart';
 import 'sign_in.dart';
 import 'theme.dart';
 import 'words.dart';
@@ -55,9 +56,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (here != null && !moot) await _placed(here);
   }
 
+  bool get _hasAirAlerts {
+    final services = ref.read(servicesProvider);
+    return services.airAlerts.available && services.cloud != null;
+  }
+
   Future<void> _placed(Place place) async {
     _place = place;
-    if (_smokes! && ref.read(servicesProvider).reminders.available) {
+    if (ref.read(servicesProvider).reminders.available &&
+        (_smokes! || _hasAirAlerts)) {
       _go(_Step.reminders);
     } else {
       await _finish();
@@ -138,6 +145,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               // A lung may be on its way back.
               onPressed: _busy ? null : () => _go(_Step.age),
               child: const Text('I understand'),
+            ),
+            TextButton(
+              onPressed: () => showPrivacyPolicy(context),
+              child: const Text('Privacy policy'),
             ),
             if (ref.watch(accountProvider).value case (
               :final google,
@@ -255,20 +266,40 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Text(locationUse, style: text.bodySmall),
           ],
           _Step.reminders => [
-            Text('Reminders and good news', style: text.headlineSmall),
-            const SizedBox(height: 12),
-            const Text(
-              'On days you log nothing, the app can ask in the evening whether '
-              'you were smoke-free. Without an answer it assumes your usual '
-              'amount.',
+            Text(
+              _smokes! ? 'Reminders and good news' : 'Air alerts and good news',
+              style: text.headlineSmall,
             ),
+            if (_smokes!) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'On days you log nothing, the app can ask in the evening '
+                'whether you were smoke-free. Without an answer it assumes your '
+                'usual amount.',
+              ),
+            ],
+            if (_hasAirAlerts) ...[
+              const SizedBox(height: 12),
+              Text(
+                '${_smokes! ? 'It' : 'The app'} can tell you in the morning '
+                'when the air is much worse than in the last week.',
+              ),
+            ],
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'It can also tell you when your digital lung needs help, when a '
-              'weekly step is over, and about milestones, such as 7 smoke-free '
-              'days. You never get more than $noticesPerDay notifications a '
-              'day.',
+              'weekly step is over, and about milestones, such as '
+              '${_smokes! ? '7 smoke-free days' : 'fewer years lost'}. You '
+              'never get more than $noticesPerDay notifications a day.',
             ),
+            if (_hasAirAlerts) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Air alerts are sent through Google’s Firebase, which gives '
+                'this phone an address for them.',
+                style: text.bodySmall,
+              ),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy
@@ -277,7 +308,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       await ref.read(appProvider.notifier).askForReminders();
                       await _finish();
                     },
-              child: const Text('Turn on reminders'),
+              child: Text(_smokes! ? 'Turn on reminders' : 'Turn on alerts'),
             ),
             const SizedBox(height: 12),
             OutlinedButton(

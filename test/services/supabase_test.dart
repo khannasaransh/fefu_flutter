@@ -224,6 +224,23 @@ void main() {
     ]);
   });
 
+  test('alerts are asked for by address, and give the last one', () async {
+    final cloud = cloudOf(supabase);
+    await cloud.connect();
+    answer = (_) => json(20513);
+    expect(await cloud.keepAlerts('my phone', [20514]), 20513);
+    expect(requests.last.url.path, '/rest/v1/rpc/keep_alerts');
+    expect(jsonDecode(requests.last.body), {
+      'phone': 'my phone',
+      'busy_days': [20514],
+    });
+    answer = (_) => http.Response('', 204);
+    expect(await cloud.keepAlerts('my phone', []), isNull);
+    await cloud.stopAlerts('my phone');
+    expect(requests.last.url.path, '/rest/v1/rpc/stop_alerts');
+    expect(jsonDecode(requests.last.body), {'phone': 'my phone'});
+  });
+
   group('deleting the account', () {
     test('asks for nobody in particular, then forgets the account', () async {
       final cloud = cloudOf(supabase);

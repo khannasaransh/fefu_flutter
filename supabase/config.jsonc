@@ -13,6 +13,8 @@
     "rate_limit": { "anonymous_users": 30 }
   },
   "functions": {
-    "air": { "verify_jwt": true }
+    "air": { "verify_jwt": true },
+    // The database starts it, and has a key of its own for that (ADR-0045).
+    "alerts": { "verify_jwt": false }
   }
 }

@@ -9,7 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'data/app_store.dart';
 import 'data/database.dart';
+import 'services/air_alerts.dart';
 import 'services/air_api.dart';
+import 'services/device_air_alerts.dart';
 import 'services/device_file_saver.dart';
 import 'services/device_google_accounts.dart';
 import 'services/device_home_widget.dart';
@@ -69,6 +71,9 @@ Future<void> main() async {
         reminders: DeviceReminders.supported
             ? DeviceReminders()
             : const NoReminders(),
+        airAlerts: DeviceAirAlerts.supported
+            ? DeviceAirAlerts()
+            : const NoAirAlerts(),
         homeWidget: DeviceHomeWidget.supported
             ? DeviceHomeWidget()
             : const NoHomeWidget(),

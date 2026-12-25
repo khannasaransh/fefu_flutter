@@ -279,6 +279,98 @@ class AppStore {
     ];
   }
 
+  /// What the server was last told about alerts, to not repeat it.
+  String? _alertsTold;
+
+  /// Asks the server for bad-air alerts to the phone with this [address], but
+  /// not on days that are full (ADR-0045). True if one came today that this
+  /// phone had not counted yet, so that the day has to be planned again.
+  /// Unless [anew], it only speaks to the server when there is something to say.
+  Future<bool> keepAirAlerts(
+    RecordCloud cloud,
+    String address, {
+    bool anew = true,
+  }) => _inTurn(() async {
+    if (!await _hasBegun()) return false;
+    await _setMeta('alerts', address);
+    if (cloud.accountId == null || await _isSignedOut(cloud)) return false;
+    final perDay = <int, int>{};
+    for (final n in jsonDecode(await _meta('notices') ?? '[]') as List) {
+      final at = DateTime.fromMillisecondsSinceEpoch((n as Map)['at'] as int);
+      // An alert fills its day, because one a day is enough. The server cannot
+      // know that of a phone that got a new address in between.
+      final room = n['type'] == NoticeType.air.name ? noticesPerDay : 1;
+      perDay[dayOf(at)] = (perDay[dayOf(at)] ?? 0) + room;
+    }
+    final today = dayOf(_clock());
+    final fullDays = [
+      for (final MapEntry(key: day, value: count) in perDay.entries)
+        if (day >= today && count >= noticesPerDay) day,
+    ]..sort();
+    final news = '$address ${cloud.accountId} $fullDays';
+    if (!anew && news == _alertsTold) return false;
+    try {
+      final told = await cloud.keepAlerts(address, fullDays);
+      _alertsTold = news;
+      final arrived = await _arrivedToday();
+      if (told != today || arrived.any((n) => n.$1 == NoticeType.air)) {
+        return false;
+      }
+    } on Exception {
+      return false;
+    }
+    await _unlessDeleted(() async {
+      final notices = jsonDecode(await _meta('notices') ?? '[]') as List;
+      await _setMeta(
+        'notices',
+        jsonEncode([
+          ...notices,
+          {'type': NoticeType.air.name, 'at': _clock().millisecondsSinceEpoch},
+        ]),
+      );
+    });
+    return true;
+  });
+
+  /// To be called before Firebase is asked for an address. False when there is
+  /// no lung to warn. The answer can take long or get lost, but Firebase knows
+  /// the phone from then on.
+  Future<bool> wantAirAlerts() => _inTurn(() async {
+    if (!await _hasBegun()) return false;
+    if (await _meta('alerts') == null) await noteAirAlerts();
+    return true;
+  });
+
+  /// Notes that Firebase knows this phone, and the server does not.
+  Future<void> noteAirAlerts() => _setMeta('alerts', '');
+
+  /// Firebase does not know this phone any more.
+  Future<void> forgetAirAlerts() async {
+    // Otherwise the server still has to hear of it.
+    if (await _meta('alerts') == '') await _dropMeta('alerts');
+  }
+
+  /// Whether Firebase or the server may know this phone.
+  Future<bool> hasAirAlerts() async => await _meta('alerts') != null;
+
+  /// Makes the server forget this phone. When it cannot be reached, it is
+  /// still to be done. Firebase is told after this ([forgetAirAlerts]).
+  Future<void> dropAirAlerts(RecordCloud cloud) => _inTurn(() async {
+    final address = await _meta('alerts');
+    if (address == null || address.isEmpty) return;
+    // Of an account that is signed out, the server drops the phone as soon as
+    // Firebase says that the address is gone.
+    if (cloud.accountId != null && !await _isSignedOut(cloud)) {
+      try {
+        await cloud.stopAlerts(address);
+      } on Exception {
+        return;
+      }
+    }
+    _alertsTold = null;
+    await noteAirAlerts();
+  });
+
   Future<void> setPlace(Place place) => _unlessDeleted(() async {
     // Whoever follows the location of this phone means this phone.
     if (!place.manual && (await _recorded()).primary != null) {

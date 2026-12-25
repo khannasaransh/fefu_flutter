@@ -12,7 +12,11 @@ enum NoticeType {
   eveningCheck('eveningCheck'),
   infection('infectionNotices'),
   milestone('milestoneNotices'),
-  step('stepNotices');
+  step('stepNotices'),
+
+  /// Comes from the server and not from the phone, which only counts it. Last,
+  /// because the server leaves alone the days that are full (ADR-0045).
+  air('airNotices');
 
   const NoticeType(this.prefKey);
 

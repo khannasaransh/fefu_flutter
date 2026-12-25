@@ -276,6 +276,7 @@ void main() {
             store: store,
             places: FakePlaces()..here = life.place,
             reminders: FakeReminders(),
+            airAlerts: FakeAirAlerts(),
             homeWidget: FakeHomeWidget(),
             files: FakeFileSaver(),
             googleAccounts: FakeGoogle()..available = false,

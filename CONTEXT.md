@@ -47,6 +47,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Smoke-free day** | A finished day without a cigarette, as the user answered. A day without an answer is not one, unless the usual amount is none. |
 | **Stop day** | A day picked up to 14 days ahead to stop smoking. |
 | **Bad-air day** | A day with a mean PM2.5 above 35.4 µg/m³. Only these count for the N95 step. |
+| **Bad-air alert** | A morning message from the server on a bad-air day that is also at least half worse than the 7 days before. It names the place. ([ADR-0045](docs/adr/0045-bad-air-alerts.md)) |
 | **Slow breathing** | An extra habit beside the weekly step: 5 minutes on 5 of 7 days. It never changes the lung’s health. ([ADR-0034](docs/adr/0034-weekly-steps.md)) |
 | **Daily limit** | The most cigarettes for a day under the smoking goal. |
 | **Usual day** | How the lung lives now: the mean of its last 7 finished days, with the current hours outside and purifier. Plan and the comparison look ahead with it. |
@@ -69,7 +70,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 
 - **Avatar:** a cute but honest cartoon lung with a face. Damage shows on the body, mood in the face. ([ADR-0013](docs/adr/0013-avatar-style.md))
 - **Mitigations:** an N95 log reduces the outdoor dose; an air-purifier setting reduces the indoor dose; a "hours outside" setting splits each day between the two. ([ADR-0014](docs/adr/0014-mitigation-actions.md))
-- **Notifications:** check-in, bad-air alerts, milestones, lung-health warnings. At most 2 a day. All but the bad-air alerts work, and one for the weekly step, each with a switch. ([ADR-0015](docs/adr/0015-notifications.md), [ADR-0038](docs/adr/0038-reached-milestones.md), [ADR-0039](docs/adr/0039-lung-and-step-notifications.md))
+- **Notifications:** check-in, bad-air alerts, milestones, lung-health warnings, and one for the weekly step, each with a switch. At most 2 a day. ([ADR-0015](docs/adr/0015-notifications.md), [ADR-0038](docs/adr/0038-reached-milestones.md), [ADR-0039](docs/adr/0039-lung-and-step-notifications.md), [ADR-0045](docs/adr/0045-bad-air-alerts.md))
 - **Display:** cigarette-equivalents as today's headline; local AQI (US / European / India scale) shown smaller. ([ADR-0016](docs/adr/0016-aqi-display.md)) How the lung is doing is one number, the years lost. ([ADR-0033](docs/adr/0033-years-lost.md))
 - **Onboarding:** disclaimer → age (18+) → smoking baseline → location → notifications → the lung is born. ([ADR-0017](docs/adr/0017-onboarding.md))
 - **Absence and death:** after 3+ days away, one catch-up question. Dead lungs go on the **memorial wall**; the new lung starts fresh. ([ADR-0018](docs/adr/0018-absence-and-rebirth.md))

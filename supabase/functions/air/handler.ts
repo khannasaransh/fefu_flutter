@@ -14,15 +14,21 @@ export interface Provider {
   search(query: string): Promise<FoundPlace[]>;
 }
 
-export type Deps = {
+/** What it takes to get air. */
+export type AirDeps = {
   cache: AirCache;
   provider: Provider;
   now: () => number;
-  /** The id of the signed-in user, or null for any token that is not a user's. */
-  userOf(token: string): Promise<string | null>;
   /** Counts calls to the provider. False when a daily limit is reached (ADR-0041). */
   spend(user: string, calls: number): Promise<boolean>;
 };
+
+export type Deps = AirDeps & {
+  /** The id of the signed-in user, or null for any token that is not a user's. */
+  userOf(token: string): Promise<string | null>;
+};
+
+export type Cell = { id: string; lat: number; lon: number };
 
 const MAX_AGE = 3 * 3_600_000;
 const HOUR = 3_600_000;
@@ -74,12 +80,8 @@ async function search(
 
 type HourlyBody = { cell?: unknown; fromDay?: unknown; toDay?: unknown };
 
-async function hourly(
-  body: HourlyBody,
-  user: string,
-  { cache, provider, now, spend }: Deps,
-): Promise<Response> {
-  const today = Math.floor(now() / (24 * HOUR));
+async function hourly(body: HourlyBody, user: string, deps: Deps): Promise<Response> {
+  const today = Math.floor(deps.now() / (24 * HOUR));
   const cell = parseCell(body.cell);
   const { fromDay, toDay } = body as { fromDay: number; toDay: number };
   if (
@@ -88,12 +90,27 @@ async function hourly(
   ) {
     return reply(400, { error: "Bad cell or days" });
   }
+  const hours = await airOf(cell, fromDay, toDay, user, deps);
+  if (hours === "over limit") return overLimit();
+  if (hours === "unavailable") return reply(502, { error: "Air quality is unavailable" });
+  return reply(200, { hours });
+}
 
+/** The air of whole days, from the cache where it can be, and counted for
+ * [user] where it cannot. */
+export async function airOf(
+  cell: Cell,
+  fromDay: number,
+  toDay: number,
+  user: string,
+  { cache, provider, now, spend }: AirDeps,
+): Promise<Hours | "over limit" | "unavailable"> {
+  const today = Math.floor(now() / (24 * HOUR));
   const from = fromDay * 24, to = toDay * 24 + 23;
   const cached = await cache.read(cell.id, from, to);
   // The provider has no more of days this old. For a lung that comes back on
   // another phone, what was saved is all there is (ADR-0044).
-  if (fromDay < today - MAX_BACK) return reply(200, { hours: cached });
+  if (fromDay < today - MAX_BACK) return cached;
   const covered = await cache.coverage(cell.id);
   const covers = covered !== null && covered.fromDay <= fromDay && covered.toDay >= toDay;
   const fresh = covered !== null && now() - covered.fetchedAt < MAX_AGE;
@@ -101,10 +118,10 @@ async function hourly(
   // Fetched late enough, so none of it was still a forecast.
   const settled = covers && complete &&
     covered.fetchedAt >= (toDay + 1 + SETTLED_DAYS) * 24 * HOUR;
-  if ((covers && fresh) || settled) return reply(200, { hours: cached });
+  if ((covers && fresh) || settled) return cached;
 
   const calls = Math.ceil((toDay - fromDay + 1) / DAYS_PER_CALL);
-  if (!await spend(user, calls)) return complete ? reply(200, { hours: cached }) : overLimit();
+  if (!await spend(user, calls)) return complete ? cached : "over limit";
 
   try {
     const hours = await provider.hourly(cell.lat, cell.lon, fromDay, toDay);
@@ -115,16 +132,14 @@ async function hourly(
       fromDay: joins ? Math.min(covered.fromDay, fromDay) : fromDay,
       toDay: joins ? Math.max(covered.toDay, toDay) : toDay,
     });
-    return reply(200, { hours });
+    return hours;
   } catch {
-    return complete
-      ? reply(200, { hours: cached })
-      : reply(502, { error: "Air quality is unavailable" });
+    return complete ? cached : "unavailable";
   }
 }
 
 /** Only whole grid cells, so that callers share cached rows. */
-function parseCell(value: unknown) {
+function parseCell(value: unknown): Cell | null {
   if (typeof value !== "string" || !/^-?\d{1,2}\.\d,-?\d{1,3}\.\d$/.test(value)) return null;
   const [lat, lon] = value.split(",").map(Number);
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { id: value, lat, lon } : null;

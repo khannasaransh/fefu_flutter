@@ -161,6 +161,7 @@ String noticeTypeName(NoticeType type) => switch (type) {
   NoticeType.infection => 'Lung infections',
   NoticeType.milestone => 'Milestones',
   NoticeType.step => 'Weekly step',
+  NoticeType.air => 'Bad-air alerts',
 };
 
 /// The title and the text of a notification. Others can read it on a locked
@@ -190,6 +191,7 @@ String noticeTypeName(NoticeType type) => switch (type) {
         ? 'And: ${notice.milestones.skip(1).map(milestoneTitle).join('. ')}.'
         : 'See how ${notice.lungName} is doing.',
   ),
+  NoticeType.air => throw StateError('The server words these'),
 };
 
 const _months = [

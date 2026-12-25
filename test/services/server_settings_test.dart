@@ -15,8 +15,14 @@ void main() {
   test('server.json holds only what the app may know', () {
     expect(
       settings.keys,
-      unorderedEquals(['SUPABASE_URL', 'SUPABASE_KEY', 'GOOGLE_CLIENT_ID']),
+      unorderedEquals([
+        'SUPABASE_URL',
+        'SUPABASE_KEY',
+        'GOOGLE_CLIENT_ID',
+        'IPHONE_ALERTS',
+      ]),
     );
+    expect(settings['IPHONE_ALERTS'], isA<bool>());
   });
 
   test('the key is the publishable one, or not filled in yet', () {

@@ -71,6 +71,19 @@ class SupabaseCloud implements RecordCloud {
   }
 
   @override
+  Future<int?> keepAlerts(String address, List<int> fullDays) => _supabase
+      .rpc<int?>(
+        'keep_alerts',
+        params: {'phone': address, 'busy_days': fullDays},
+      )
+      .timeout(serverPatience);
+
+  @override
+  Future<void> stopAlerts(String address) => _supabase
+      .rpc<void>('stop_alerts', params: {'phone': address})
+      .timeout(serverPatience);
+
+  @override
   String? get accountId => _supabase.auth.currentUser?.id;
 
   @override
