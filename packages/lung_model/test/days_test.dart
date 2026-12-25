@@ -86,6 +86,7 @@ void main() {
       CatchUp(at(3), d(3), from: d(0), to: d(1), perDay: 12),
     ]);
     expect(days.take(3).map((x) => x.cigarettes), [12, 1, 5]);
+    expect(days.take(3).map((x) => x.answered), [true, true, false]);
   });
 
   test('new habits apply from their own day onward', () {

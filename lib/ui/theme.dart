@@ -104,6 +104,29 @@ class PageBody extends StatelessWidget {
   );
 }
 
+/// What is in a sheet with something to type, kept clear of the keyboard.
+class SheetBody extends StatelessWidget {
+  const SheetBody({super.key, required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
 /// For a button that deletes something for good.
 ButtonStyle deleteButton(BuildContext context) {
   final colors = Theme.of(context).colorScheme;

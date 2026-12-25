@@ -4,12 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Decided:** [ADR-0049](../adr/0049-money-saved.md)
 
-- [ ] Price per pack, cigarettes per pack and currency can be set in Settings, and are optional
-- [ ] The currency is suggested from the user's country and can be changed
-- [ ] Savings compare what was smoked with the smoking baseline from the start, not with one lowered later
-- [ ] Smoking more than before shows no savings, without blame
-- [ ] Days without an answer do not count as savings
-- [ ] A new price counts from that day on and does not change the past
-- [ ] Tests cover fewer, more and missing days, and a price change
+**Status:** done (2026-12-25)
+
+- [x] Price per pack, cigarettes per pack and currency can be set in Settings, and are optional
+- [x] The currency is suggested from the user's country and can be changed
+- [x] Savings compare what was smoked with the smoking baseline from the start, not with one lowered later
+- [x] Smoking more than before shows no savings, without blame
+- [x] Days without an answer do not count as savings
+- [x] A new price counts from that day on and does not change the past
+- [x] Tests cover fewer, more and missing days, and a price change

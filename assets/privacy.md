@@ -13,7 +13,7 @@ FeFu is for people aged 18 and over.
 You enter most of this yourself:
 
 - **Your age,** which is the age your lung starts at.
-- **Your smoking:** how many cigarettes on a usual day, each one you log and when, and your answers about smoke-free days.
+- **Your smoking:** how many cigarettes on a usual day, each one you log and when, and your answers about smoke-free days. If you enter it, also what a pack costs you.
 - **Your cravings:** when you ask for help with one, which help you see, and how you say it ended.
 - **Your habits:** hours outside, an air purifier, days with an N95, breathing sessions.
 - **Your plan,** steps, goals and milestones.
@@ -21,7 +21,7 @@ You enter most of this yourself:
 - **Your settings,** and the names of your lungs.
 - **A random number for each device,** so that only one of them sets the place.
 
-What you say about smoking and cravings is information about your health. It is used only to work out how your lung is doing, to help you with a craving, to plan with you, and to remind you.
+What you say about smoking and cravings is information about your health. It is used only to work out how your lung is doing, to help you with a craving, to show what you have saved, to plan with you, and to remind you.
 
 Everything FeFu shows is an estimate and not medical advice.
 
@@ -29,7 +29,7 @@ Everything FeFu shows is an estimate and not medical advice.
 
 - FeFu uses only your rough area, a square about 11 km across, and looks it up only while the app is open. On Android it cannot see more than a rough position. Other devices can give it a finer one, which it rounds at once. Only the rough area is stored or sent to our server.
 - It asks first. You can say no and pick a city by hand.
-- Your device or browser finds its position with its own location service, for example Google’s, Apple’s or Microsoft’s. Phones and Macs also ask Google or Apple which country the rough area is in, for the right AQI scale and quitline.
+- Your device or browser finds its position with its own location service, for example Google’s, Apple’s or Microsoft’s. Phones and Macs also ask Google or Apple which country the rough area is in, for the right AQI scale, quitline and currency.
 
 ## Where your data is
 

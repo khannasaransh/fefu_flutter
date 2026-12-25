@@ -25,7 +25,7 @@ Everything below is **collected**, **not shared**, and **stored** (so not “pro
 | Google's data type | What it is here | Required? | Purpose |
 |---|---|---|---|
 | “Approximate location” | The square of about 11 km, or the city picked by hand | Required | “App functionality” |
-| “Health info” | Cigarettes, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals | Required | “App functionality” |
+| “Health info” | Cigarettes, what a pack costs, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals | Required | “App functionality” |
 | “Other info” | Age. With Google sign-in, also the web address of the profile picture | Required | “App functionality”, “Account management” |
 | “User IDs” | The number of the hidden account. With Google sign-in, also that of the Google account | Required | “App functionality”, “Account management” |
 | “Device or other IDs” | A random number for each device. With alerts on, also Firebase's address for the phone | Required | “App functionality” |
@@ -55,7 +55,7 @@ To decide yourself:
 
 | Apple's data type | What it is here |
 |---|---|
-| “Health” | Cigarettes, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals |
+| “Health” | Cigarettes, what a pack costs, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals |
 | “Coarse Location” | The square of about 11 km, or the city picked by hand |
 | “User ID” | The number of the hidden account |
 | “Device ID” | A random number for each device, and the address for alerts once they work on iPhone |

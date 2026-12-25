@@ -79,6 +79,7 @@ class ResolvedDay {
   const ResolvedDay({
     required this.day,
     required this.logged,
+    required this.answered,
     required this.smokedAt,
     required this.cigarettes,
     required this.wholeDay,
@@ -94,6 +95,10 @@ class ResolvedDay {
 
   /// What the user reported, or null when they reported nothing.
   final int? logged;
+
+  /// Whether the user said how much they smoked, on the day itself or later,
+  /// when asked about days away.
+  final bool answered;
 
   /// When each of them was smoked, or null when nothing is logged or the time
   /// of any of them is not known.
@@ -212,6 +217,7 @@ List<ResolvedDay> resolveDays({
       ResolvedDay(
         day: day,
         logged: logged,
+        answered: logged != null || caughtUp != null,
         smokedAt: logged == null ? null : smokedAt,
         cigarettes: cigarettes,
         wholeDay: isPart ? max(cigarettes, caughtUp ?? baseline) : cigarettes,

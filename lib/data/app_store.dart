@@ -12,6 +12,7 @@ import 'craving.dart';
 import 'database.dart';
 import 'land.dart';
 import 'milestones.dart';
+import 'money.dart';
 import 'notice_plan.dart';
 import 'notices.dart';
 import 'plan.dart';
@@ -25,6 +26,7 @@ export 'app_state.dart';
 export 'breathing.dart';
 export 'craving.dart';
 export 'milestones.dart';
+export 'money.dart';
 export 'notices.dart';
 export 'plan.dart';
 export 'record_cloud.dart';
@@ -157,6 +159,11 @@ class AppStore {
     'hoursOutside': ?hoursOutside,
     'purifier': ?purifier,
   });
+
+  /// Counts from today on. Null forgets all prices so far, and then the next
+  /// one also counts for the past (ADR-0049).
+  Future<void> setPackPrice(PackPrice? price) =>
+      _add('packPrice', price?.toJson() ?? {'price': null});
 
   /// Starts [PlanAction.quit] or [PlanAction.cutDown] from today, or from the
   /// day [on], or drops the smoking goal with null.
@@ -1142,6 +1149,7 @@ class AppStore {
       cravings: recorded.cravings,
       askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
       lung: lung,
+      money: _moneySaved(recorded, today: today),
       breathing: recorded.breathingSince == null
           ? null
           : BreathingWeek.of(
@@ -1162,17 +1170,37 @@ class AppStore {
   }) {
     final since = recorded.smokedSince;
     if (since == null) return const [];
-    final firstBirth = recorded.births.values.first;
     return [
-      for (final d in resolveDays(
-        bornAt: DateTime.fromMillisecondsSinceEpoch(firstBirth.at),
-        now: until,
-        events: recorded.events,
-        pm25ByDay: const {},
-      ))
-        if (d.day >= since && d.day < dayOf(until) && d.cigarettes == 0) d.day,
+      for (final d in _daysOver(recorded, until: until))
+        if (d.day >= since && d.cigarettes == 0) d.day,
     ];
   }
+
+  /// Null for someone who never smoked, and without a price.
+  static MoneySaved? _moneySaved(_RecordState recorded, {required int today}) {
+    final _RecordState(:smokedSince, :packPrices) = recorded;
+    if (smokedSince == null || packPrices.isEmpty) return null;
+    return MoneySaved.of(
+      _daysOver(recorded, until: dayStart(today)),
+      usual: recorded.usualAtStart,
+      start: smokedSince,
+      prices: packPrices,
+    );
+  }
+
+  /// Every day of the user, through all their lungs, that is over by the
+  /// midnight [until]. Without the air.
+  static Iterable<ResolvedDay> _daysOver(
+    _RecordState recorded, {
+    required DateTime until,
+  }) => resolveDays(
+    bornAt: DateTime.fromMillisecondsSinceEpoch(
+      recorded.births.values.first.at,
+    ),
+    now: until,
+    events: recorded.events,
+    pm25ByDay: const {},
+  ).where((d) => d.day < dayOf(until));
 
   Lung _lungAt(
     DateTime now, {
@@ -1278,12 +1306,25 @@ class _RecordState {
             purifier: p['purifier'] as bool?,
           );
           recorded.events.add(h);
-          if ((h.baseline ?? 0) > 0) recorded.smokedSince ??= r.day;
+          if (h.baseline case final usual? when usual > 0) {
+            recorded.smokedSince ??= r.day;
+            // Another number on the same day corrects the first one.
+            if (recorded.smokedSince == r.day) recorded.usualAtStart = usual;
+          }
           recorded.habits = Habits(
             baseline: h.baseline ?? recorded.habits.baseline,
             hoursOutside: h.hoursOutside ?? recorded.habits.hoursOutside,
             purifier: h.purifier ?? recorded.habits.purifier,
           );
+        case 'packPrice':
+          // Taken out first, to keep the order when a day comes again after a
+          // flight west.
+          recorded.packPrices.remove(r.day);
+          if (PackPrice.fromJson(p) case final price?) {
+            recorded.packPrices[r.day] = price;
+          } else {
+            recorded.packPrices.clear();
+          }
         case 'prefs':
           if (p.containsKey('aqiScale')) {
             final name = p['aqiScale'] as String?;
@@ -1427,6 +1468,12 @@ class _RecordState {
 
   /// The first day with a number of cigarettes on a typical day.
   int? smokedSince;
+
+  /// Cigarettes on a typical day, as the user said on that day.
+  var usualAtStart = 0.0;
+
+  /// The last one of each day that has any, in the order they were entered.
+  final packPrices = <int, PackPrice>{};
   final dead = <String>{};
   AqiScale? pickedScale;
   final switchedOff = <NoticeType>{};

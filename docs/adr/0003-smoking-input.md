@@ -1,6 +1,6 @@
 # ADR-0003: Smoking input = onboarding baseline + logging
 
-**Status:** Accepted · 2026-12-21 · The home-screen widget got no logging, in ADR-0040
+**Status:** Accepted · 2026-12-21 · The home-screen widget got no logging, in ADR-0040 · What smoking less saves: [ADR-0049](0049-money-saved.md)
 
 ## Context
 The lung needs cigarettes/day. Asking only once ignores changes in behaviour. Relying only on logging breaks when users forget to log.

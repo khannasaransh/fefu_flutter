@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'city_picker.dart';
+import 'theme.dart';
 import 'words.dart';
 
 /// Lets the user follow the device's position or pick a city by hand.
@@ -48,7 +49,7 @@ class _PlaceSheetState extends ConsumerState<_PlaceSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => PlaceSheetBody(
+  Widget build(BuildContext context) => SheetBody(
     title: 'Where do you breathe?',
     children: [
       CityPicker(onPicked: _use),

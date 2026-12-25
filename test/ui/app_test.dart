@@ -2207,6 +2207,210 @@ void main() {
       expect(find.textContaining('AQI 75'), findsOneWidget); // US at 22 µg/m³
     });
 
+    group('money saved', () {
+      Finder field(String label) => find.widgetWithText(TextField, label);
+
+      Future<void> enter(
+        WidgetTester tester,
+        String price,
+        String cigarettes,
+      ) async {
+        await tester.enterText(field('Price'), price);
+        await tester.enterText(field('Cigarettes in a pack'), cigarettes);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('starts with a price from Settings', (tester) async {
+        await live(baseline: 10);
+        for (var day = 2; day <= 4; day++) {
+          now = DateTime(2026, 3, day, 22);
+          await store.setTodayTotal(4);
+        }
+        now = DateTime(2026, 3, 5, 9);
+        await open(tester);
+        await go(tester, 'Trends');
+        expect(find.text('Add the price of a pack to see it'), findsOneWidget);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        // From Delhi.
+        expect(find.text('Indian Rupee (₹)'), findsOneWidget);
+        expect(
+          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+        await enter(tester, '190', '20');
+        expect(find.textContaining('₹9.50 a cigarette'), findsOneWidget);
+        await tap(tester, 'Save');
+        expect(find.text('₹190 for 20 cigarettes'), findsOneWidget);
+        await go(tester, 'Trends');
+        expect(find.text('₹171 saved'), findsOneWidget);
+        expect(
+          find.text(
+            'Since 2 Mar 2026, against the 10 cigarettes a day you used to '
+            'smoke. Days without an answer are left out',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('is said without blame when there is none', (tester) async {
+        await live(baseline: 10);
+        await store.setPackPrice(
+          const PackPrice(price: 200, cigarettes: 20, currency: 'INR'),
+        );
+        now = DateTime(2026, 3, 2, 22);
+        await store.setTodayTotal(15);
+        now = DateTime(2026, 3, 3, 9);
+        await open(tester);
+        await go(tester, 'Trends');
+        expect(find.text('Money saved'), findsOneWidget);
+        expect(
+          find.text('Each cigarette fewer than 10 a day saves ₹10'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('can be in another currency', (tester) async {
+        await live();
+        await open(tester);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        await enter(tester, '9,50', '20');
+        await tap(tester, 'Indian Rupee (₹)');
+        await tester.enterText(field('Search for a currency'), 'eur');
+        await tester.pumpAndSettle();
+        await tap(tester, 'Euro');
+        // What was typed before is still there.
+        await tap(tester, 'Save');
+        expect(find.text('€9.50 for 20 cigarettes'), findsOneWidget);
+        expect((await store.load()).money!.price.toJson(), {
+          'price': 9.5,
+          'cigarettes': 20,
+          'currency': 'EUR',
+        });
+      });
+
+      testWidgets('can be typed through with the keyboard alone', (
+        tester,
+      ) async {
+        await live();
+        await open(tester);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        tester.testTextInput.enterText('135');
+        await tester.testTextInput.receiveAction(TextInputAction.next);
+        await tester.pumpAndSettle();
+        tester.testTextInput.enterText('10');
+        await done(tester);
+        expect(find.text('₹135 for 10 cigarettes'), findsOneWidget);
+      });
+
+      testWidgets('keeps a typed price when the currency changes', (
+        tester,
+      ) async {
+        await live();
+        await store.setPackPrice(
+          const PackPrice(price: 1.25, cigarettes: 20, currency: 'KWD'),
+        );
+        await open(tester);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        expect(find.text('1.250'), findsOneWidget);
+        await tap(tester, 'Kuwaiti Dinar (KWD)');
+        await tester.enterText(field('Search for a currency'), 'EUR');
+        await tester.pumpAndSettle();
+        await tap(tester, 'Euro');
+        // And not a thousand.
+        expect(find.text('1.25'), findsOneWidget);
+      });
+
+      testWidgets('says nothing of answers to someone who has stopped', (
+        tester,
+      ) async {
+        await live(baseline: 10);
+        await store.setPackPrice(
+          const PackPrice(price: 200, cigarettes: 20, currency: 'INR'),
+        );
+        await store.updateHabits(baseline: 0);
+        now = DateTime(2026, 3, 4, 9);
+        await open(tester);
+        await go(tester, 'Trends');
+        expect(find.text('₹200 saved'), findsOneWidget);
+        expect(find.textContaining('used to smoke'), findsOneWidget);
+        expect(find.textContaining('without an answer'), findsNothing);
+      });
+
+      testWidgets('has no currency where the country is not known', (
+        tester,
+      ) async {
+        await live();
+        await store.setPlace(
+          const Place(lat: 1, lon: 1, label: 'Sea').asManual(),
+        );
+        await open(tester);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        await enter(tester, '9', '20');
+        expect(find.text('Pick a currency'), findsOneWidget);
+        expect(
+          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+      });
+
+      testWidgets('says what is wrong with a price', (tester) async {
+        await live();
+        await open(tester);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        await enter(tester, '9.5.5', '0');
+        expect(find.text('Enter a price, such as 9.50'), findsOneWidget);
+        expect(find.text('From 1 to 200'), findsOneWidget);
+        await done(tester);
+        expect((await store.load()).money, isNull);
+      });
+
+      testWidgets('ends when the price is removed', (tester) async {
+        await live();
+        await store.setPackPrice(
+          const PackPrice(price: 9.5, cigarettes: 20, currency: 'EUR'),
+        );
+        await open(tester);
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        expect(find.text('9.50'), findsOneWidget);
+        await tap(tester, 'Remove');
+        expect((await store.load()).money, isNull);
+        expect(
+          find.text('Optional. Shows what smoking less saves you'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('fits a small phone with large text', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await live();
+        await open(tester);
+        tester.view.physicalSize = const Size(320, 568);
+        await tester.pumpAndSettle();
+        await go(tester, 'Settings');
+        await tap(tester, 'Price of a pack');
+        await enter(tester, '9.5.5', '0');
+        await tap(tester, 'Indian Rupee (₹)');
+        expect(find.text('Afghan Afghani'), findsOneWidget);
+      });
+
+      testWidgets('is not offered to someone who never smoked', (tester) async {
+        await live(baseline: 0);
+        await open(tester);
+        await go(tester, 'Settings');
+        expect(find.text('Price of a pack'), findsNothing);
+        await go(tester, 'Trends');
+        expect(find.text('Money saved'), findsNothing);
+      });
+    });
+
     testWidgets('moving to another city by hand', (tester) async {
       await live();
       await open(tester);

@@ -236,6 +236,12 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
       return ('Milestones', 'Closed on the home screen');
     case 'weekSeen':
       return ('Weekly summary', 'Week ${p['week']}, seen or closed');
+    case 'packPrice':
+      final price = PackPrice.fromJson(p);
+      return (
+        'Price of a pack',
+        price == null ? 'Removed' : packPriceText(price),
+      );
     default:
       return (r.kind, '');
   }

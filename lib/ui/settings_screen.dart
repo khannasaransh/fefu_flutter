@@ -9,6 +9,7 @@ import 'looks_screen.dart';
 import 'motion.dart';
 import 'my_data_tiles.dart';
 import 'number_dialog.dart';
+import 'pack_price_sheet.dart';
 import 'place_sheet.dart';
 import 'privacy_screen.dart';
 import 'sign_in.dart';
@@ -160,6 +161,17 @@ class SettingsScreen extends ConsumerWidget {
                   (s, n) => s.updateHabits(baseline: n),
                 ),
               ),
+              if (app.smokeFreeDays != null)
+                ListTile(
+                  leading: const Icon(Icons.savings_outlined),
+                  title: const Text('Price of a pack'),
+                  subtitle: Text(switch (app.money) {
+                    null => 'Optional. Shows what smoking less saves you',
+                    final saved => packPriceText(saved.price),
+                  }),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => askPackPrice(context),
+                ),
               ListTile(
                 leading: const Icon(Icons.park_outlined),
                 title: const Text('Hours outside a day'),

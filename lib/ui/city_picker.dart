@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
 import '../data/app_state.dart';
+import 'theme.dart';
 
 /// Asks for a city, without following it. Null when the sheet is closed.
 Future<Place?> askCity(BuildContext context, {required String title}) =>
@@ -12,7 +13,7 @@ Future<Place?> askCity(BuildContext context, {required String title}) =>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => PlaceSheetBody(
+      builder: (context) => SheetBody(
         title: title,
         children: [
           CityPicker(
@@ -22,33 +23,6 @@ Future<Place?> askCity(BuildContext context, {required String title}) =>
         ],
       ),
     );
-
-/// What is in a sheet with a [CityPicker], kept clear of the keyboard.
-class PlaceSheetBody extends StatelessWidget {
-  const PlaceSheetBody({
-    super.key,
-    required this.title,
-    required this.children,
-  });
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          ...children,
-        ],
-      ),
-    ),
-  );
-}
 
 /// Says that the device could not be found, and what to do about it.
 class PlaceNotFound extends ConsumerWidget {

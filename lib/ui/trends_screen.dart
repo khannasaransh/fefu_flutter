@@ -11,6 +11,7 @@ import '../data/week_summary.dart';
 import 'craving_screen.dart';
 import 'memorial_screen.dart';
 import 'motion.dart';
+import 'pack_price_sheet.dart';
 import 'share_card.dart';
 import 'share_screen.dart';
 import 'theme.dart';
@@ -105,6 +106,10 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          if (app.smokeFreeDays != null) ...[
+            const _MoneyTile(),
+            const SizedBox(height: 12),
+          ],
           if (progressCards(app).isNotEmpty) ...[
             Card(
               child: Builder(
@@ -210,6 +215,39 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
                 isThreeLine: true,
               ),
         ],
+      ),
+    );
+  }
+}
+
+/// What smoking less has saved, or how to see it (ADR-0049).
+class _MoneyTile extends ConsumerWidget {
+  const _MoneyTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final app = ref.watch(appProvider).requireValue;
+    final (title, detail) = switch (app.money) {
+      null => ('Money saved', 'Add the price of a pack to see it'),
+      // Whoever smokes more than before does not have to read that here.
+      MoneySaved(amounts: [], :final usual, :final price) => (
+        'Money saved',
+        'Each cigarette fewer than ${count(usual)} a day saves '
+            '${moneyText(price.perCigarette, price.currency)}',
+      ),
+      MoneySaved(:final amounts, :final usual, :final since) => (
+        '${savings(amounts)} saved',
+        'Since ${longDate(since)}, against the ${cigaretteCount(usual)} a '
+            'day you used to smoke${app.habits.smokes ? '. Days without an answer are left out' : ''}',
+      ),
+    };
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.savings_outlined),
+        title: Text(title),
+        subtitle: Text(detail),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => askPackPrice(context),
       ),
     );
   }

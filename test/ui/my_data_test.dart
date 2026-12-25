@@ -145,6 +145,10 @@ void main() {
     await store.setPlace(goa.asManual());
     await store.closeNews();
     await store.closeWeek(3);
+    await store.setPackPrice(
+      const PackPrice(price: 9.5, cigarettes: 20, currency: 'EUR'),
+    );
+    await store.setPackPrice(null);
     now = DateTime(2026, 3, 5, 10);
     await store.answerCatchUp(2);
 
@@ -182,6 +186,8 @@ void main() {
       'Location: Goa (15.3, 74.1), picked by hand',
       'Milestones: Closed on the home screen',
       'Weekly summary: Week 3, seen or closed',
+      'Price of a pack: €9.50 for 20 cigarettes',
+      'Price of a pack: Removed',
       'Days away: 2 Mar 2026 to 4 Mar 2026, 2 cigarettes a day',
     ]);
   });

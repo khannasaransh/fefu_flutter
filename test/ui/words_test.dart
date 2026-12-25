@@ -31,6 +31,46 @@ void main() {
     }
   });
 
+  test('money reads as people write it', () {
+    expect(
+      [
+        for (final (amount, currency) in const [
+          (190.0, 'INR'),
+          (120000.0, 'INR'),
+          (1234567.0, 'USD'),
+          (9.5, 'EUR'),
+          (0.05, 'KWD'),
+          (40000.0, 'IDR'),
+          (199.5, 'JPY'),
+          (12.0, 'CAD'),
+          (12.4, 'CHF'),
+        ])
+          moneyText(amount, currency),
+      ],
+      [
+        '₹190',
+        '₹1,20,000',
+        '\$1,234,567',
+        '€9.50',
+        'KWD\u00a00.050',
+        'IDR\u00a040,000',
+        '¥200',
+        'CA\$12',
+        'CHF\u00a012.40',
+      ],
+    );
+  });
+
+  test('savings show no cents from a hundred on', () {
+    expect(
+      savings([
+        (currency: 'EUR', amount: 99.25),
+        (currency: 'INR', amount: 2400.75),
+      ]),
+      '€99.25 and ₹2,401',
+    );
+  });
+
   test('a span of days says the month and the year only once', () {
     String span(DateTime from, DateTime to) => dateSpan(dayOf(from), dayOf(to));
     expect(span(DateTime(2026, 3), DateTime(2026, 3, 7)), '1 to 7 Mar 2026');

@@ -3,6 +3,7 @@ import 'package:lung_model/lung_model.dart';
 import 'breathing.dart';
 import 'craving.dart';
 import 'milestones.dart';
+import 'money.dart';
 import 'notices.dart';
 import 'plan.dart';
 import 'week_summary.dart';
@@ -177,6 +178,7 @@ class AppSnapshot {
     this.news = const [],
     this.newWeek,
     this.smokeFreeDays,
+    this.money,
     this.oldAirAt,
     this.isPrimary = true,
   });
@@ -229,6 +231,10 @@ class AppSnapshot {
 
   /// Null for someone who has never said that they smoke.
   final SmokeFreeDays? smokeFreeDays;
+
+  /// What smoking less has saved. Null until the user enters the price of a
+  /// pack, and for someone who has never said that they smoke.
+  final MoneySaved? money;
 
   /// Show the evening "Smoke-free today?" question.
   final bool askSmokeFree;
