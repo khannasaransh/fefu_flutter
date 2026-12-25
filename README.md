@@ -133,6 +133,14 @@ cd packages/lung_model && dart test
 node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts supabase/functions/alerts/handler_test.ts supabase/functions/alerts/firebase_test.ts
 ```
 
+How smoothly the lung moves on a phone, for all looks and backdrops and the 3D lung. Connect a phone with USB debugging on, then run this. It takes about two minutes, uses a made-up lung, and shows the slowest ones first:
+
+```
+flutter run --profile -t tool/phone/smoothness.dart
+```
+
+It has the app ID of the real app. If a signed FeFu is on that phone, Android refuses to put this one over it. Removing the signed one deletes its lung, so measure before you install it.
+
 The app icon and start-up pictures are generated too, from the option chosen in `tool/build_icons.py`. After changing it, or its drawing in `tool/store/icons.py`, run this (it needs Chrome and Pillow):
 
 ```

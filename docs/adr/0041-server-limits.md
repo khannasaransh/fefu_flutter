@@ -1,6 +1,6 @@
 # ADR-0041: Limits that protect the server
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0011 and ADR-0012 · Extended by ADR-0045 · Ticket [14](../tickets/14-connect-supabase.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0011 and ADR-0012 · Extended by ADR-0045 · The limit on new accounts raised on 2026-12-25 · Tickets [14](../tickets/14-connect-supabase.md) and [28](../tickets/28-store-listing.md)
 
 ## Context
 The project address and the publishable key are inside the app, so anyone can take them out and use them. Checked on 2026-12-24:
@@ -19,7 +19,8 @@ The project address and the publishable key are inside the app, so anyone can ta
 - The count holds only user ids and numbers. The first call of a new day deletes those of the day before, and a deleted user’s count goes with them.
 
 **Anonymous sign-ins**
-- The limit stays at 30 an hour during testing. Many phones on one mobile network can share an address, so it has to go up before the release (ticket [28](../tickets/28-store-listing.md)).
+- **300 an hour from one internet address, from the release on.** Many phones on one mobile network can share an address. Supabase's own 30 never protected the air limit much: 45 accounts are enough to use up the day's calls, and they can be made in under two hours.
+- The live project still has 30, which is enough for testing. The 300 is in `supabase/config.jsonc` and starts to count with the next `npx supabase config push`. Sending it before the release does no harm. If people are still refused after the release, raise it again.
 - Someone who is refused still has a working lung. It has no new air and no city search until the next try, and the records wait on the phone.
 - No CAPTCHA. It would put a test in front of a login the user never sees. Think again if someone really makes accounts in bulk.
 - Questions asked at the same time share one sign-in. Before this, a first start could make two accounts.

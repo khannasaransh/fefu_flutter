@@ -29,8 +29,11 @@ SHOTS = [
     ("smog", "Air as bad as 6 cigarettes",
      "Fine-particle pollution as a rough cigarette count.",
      ("#c39d62", "#eedfc2"), "#38260c"),
-    ("smoking", "Smoke one, and it feels it",
-     "Hold the button to log a cigarette. No lectures.",
+    ("city", "What if you lived elsewhere?",
+     "Your own days, in the air of another city.",
+     ("#b9c4f2", "#eceffd"), "#1d2550"),
+    ("week", "One small step a week",
+     "Made for your habits, and easy to change.",
      ("#cdd8d0", "#86a3a0"), "#142c2b"),
     ("plan", "See what would help most",
      "Quit, cut down or filter the air: compared for you.",
@@ -161,13 +164,6 @@ def portrait(i, w, h, kind, units):
     if shot == "trends":
         top += w * (.13 if phone else .115)
     back = front = ""
-    if shot == "smoking":
-        # The other way up: the button is what matters here.
-        _, height = device(shot, kind, units, left, 0, wide)
-        room = h * (.79 if tall else .755 if phone else .795)
-        frame, _ = device(shot, kind, units, left, room - height, wide)
-        text = words(headline, line, ink, w * .07, room + h * .028, w * .86, size)
-        return frame + text
     text = words(headline, line, ink, w * .07, h * (.052 if tall else .045), w * .86, size)
     if shot == "healing":
         back = clouds(w, h, .66, 9, .5) + clouds(w, h, .8, 5)

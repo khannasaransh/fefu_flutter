@@ -8,7 +8,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-25, not committed)
+**Status:** done (2026-12-25)
 
 - [x] The app ID is confirmed or changed for every platform, and ADR-0027 says so
 - [x] A trademark search for "FeFu" is done in the countries where the app will launch. They are not chosen yet ([41](41-set-up-selling.md)), so it covers 75 offices

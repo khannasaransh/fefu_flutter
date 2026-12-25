@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-23, not committed)
+**Status:** done (2026-12-23)
 
 - [x] The design study code is gone, and nothing in the app, tests or tools refers to it
 - [x] The study's README keeps the pictures and the outcome, without instructions to run it

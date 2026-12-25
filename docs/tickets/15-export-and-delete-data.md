@@ -6,7 +6,7 @@
 
 **Blocked by:** [14: Connect Supabase](14-connect-supabase.md)
 
-**Status:** done (2026-12-24, not committed). Decisions: [ADR-0042](../adr/0042-export-and-delete.md)
+**Status:** done (2026-12-24). Decisions: [ADR-0042](../adr/0042-export-and-delete.md)
 
 - [x] "Export my data" gives one readable file with all of the user's records
 - [x] Weekly steps, days away and breathing sessions (ADR-0034) are included in both

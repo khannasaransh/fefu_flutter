@@ -11,8 +11,8 @@
 - [ ] India, the US, Great Britain and Australia show opening hours, each checked at its official source
 - [ ] "Open now" is shown only when the hours are known, and uses the time where the line is
 - [ ] When the line is closed, the app says when it opens next
-- [ ] Scotland's number is confirmed on an official page, or replaced
+- [x] Scotland's number is confirmed on an official page, or replaced (2026-12-25, [NHS inform](https://www.nhsinform.scot/care-support-and-rights/nhs-services/helplines/quit-your-way-scotland): Monday to Friday, 9:00 to 17:00)
 - [ ] Northern Ireland is added
 - [ ] India's missed-call service (011-22901701) is added only after a test call
-- [ ] The numbers in the store texts match the app
+- [ ] The countries named in the store texts match the app
 - [ ] Tests cover a closed day, before opening, after closing, and a country without known hours

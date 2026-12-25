@@ -87,4 +87,4 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 ## Open questions
 
 - Before earning money: air-quality provider's commercial terms. Lungs are to be sold from the first public release ([ADR-0035](docs/adr/0035-paying-for-a-lung.md))
-- Before launch: how smoothly the 3D lung runs on slow phones
+- Before launch: how smoothly the 3D lung runs on slow phones. `tool/phone/smoothness.dart` measures it (README, Test)

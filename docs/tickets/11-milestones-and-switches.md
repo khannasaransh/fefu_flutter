@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 - [x] Settings has a switch for each type of notification that exists, and a switch only appears once its type works
 - [x] No more than 2 notifications arrive on one day, whatever the types; the more important ones win

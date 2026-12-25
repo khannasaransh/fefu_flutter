@@ -6,7 +6,7 @@
 
 **Blocked by:** [06: One clear step a week](06-weekly-step.md)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 - [x] At the end of the week the user sees whether the step was met, and the next one
 - [x] After a missed step the next is never harder; after two in a row it is easier, and a new stop day is offered beside it

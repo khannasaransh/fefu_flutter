@@ -18,7 +18,7 @@
 
 **Blocked by:** [11: Milestones and notification switches](11-milestones-and-switches.md), [14: Connect Supabase](14-connect-supabase.md), [19: Create the Firebase project](19-create-firebase-project.md)
 
-**Status:** ready-for-human (built 2026-12-25, not committed; sent to the live server 2026-12-25)
+**Status:** ready-for-human (built 2026-12-25; sent to the live server 2026-12-25)
 
 - [ ] An alert arrives on an Android phone with the app closed, when the air in its grid cell is bad
 - [x] It has its own switch in Settings, and off means the server stops sending

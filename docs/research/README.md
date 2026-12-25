@@ -29,7 +29,7 @@ The tickets and ADR-0026 were updated to match on 2026-12-23. Nothing is built y
 | [Ticket 11](../tickets/11-milestones-and-switches.md) | Smoke-free days in a row | Also count all smoke-free days, so a slip does not wipe out everything |
 | [ADR-0022](../adr/0022-crisis-death.md) | The lung can die from a crisis | Test this with smokers, or offer a mode without it. **Decided: kept as it is** |
 | [ADR-0026](../adr/0026-personal-plan.md) | Stop at once or cut down, as equals | Keep both, name stopping at once first, and give each a stop day. Built in tickets 39 and [40](../tickets/40-first-two-weeks.md) |
-| Quitline text (`lib/ui/words.dart`) | Numbers only | New [ticket 38](../tickets/38-quitline-hours.md). Opening hours: India's line is closed on Mondays and at night. Check Scotland's number, add Northern Ireland |
+| Quitline text (`lib/ui/words.dart`) | Numbers only | New [ticket 38](../tickets/38-quitline-hours.md). Opening hours: India's line is closed on Mondays and at night. Add Northern Ireland. Scotland's number was confirmed on 2026-12-25 |
 
 A sensible order: the craving screen with help after a slip, then the questions and if-then plans, then the stop day and the first two weeks. The quitline hours are small and can be done at any time.
 

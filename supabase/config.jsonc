@@ -9,8 +9,9 @@
     // Lets a Google account open the hidden account (ADR-0044). Google itself is
     // turned on in the dashboard.
     "enable_manual_linking": true,
-    // New users an hour from one internet address (ADR-0041).
-    "rate_limit": { "anonymous_users": 30 }
+    // New users an hour from one internet address, for the release. The live
+    // project keeps Supabase's 30 until this is sent (ADR-0041).
+    "rate_limit": { "anonymous_users": 300 }
   },
   "functions": {
     "air": { "verify_jwt": true },

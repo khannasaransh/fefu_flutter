@@ -13,7 +13,7 @@ First kinds of step: a lower daily limit on most days, one smoke-free day, and n
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 - [x] A smoker sees one step for the week, why it was chosen, and progress such as "3 of 5 days"
 - [x] The step depends on their last days of smoking and on lung health; the same history always gives the same step

@@ -24,6 +24,9 @@ typedef _Day = ({
   int day,
   double air,
   double smoked,
+
+  // Nothing was logged, so [smoked] is the usual amount.
+  bool guessed,
   double yearsLost,
   double health,
 });
@@ -102,7 +105,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ChartCard(
               title: 'Cigarettes a day',
               note:
-                  '$_todaySoFar: ${count(days.last.smoked)} smoked and '
+                  '$_todaySoFar: ${_smoked(days.last)} and '
                   '${count(days.last.air)} from the air',
               legend: [('From air', colours.air), ('Smoked', colours.smoked)],
               chart: _DoseChart(days: days),
@@ -173,6 +176,11 @@ IconData milestoneIcon(Milestone m) => switch (m.kind) {
 
 const _todaySoFar = 'Today so far';
 
+/// Home shows only what was logged, so an estimate must not pass for that.
+String _smoked(_Day d) => d.guessed
+    ? 'about ${count(d.smoked)} smoked (your usual amount)'
+    : '${count(d.smoked)} smoked';
+
 /// The date, except for today: the last day, and the only unfinished one.
 String _dayName(List<_Day> days, int i) =>
     i == days.length - 1 ? _todaySoFar : shortDate(days[i].day);
@@ -183,6 +191,7 @@ List<_Day> _daysOf(Lung lung) => [
       day: lung.days[i].day,
       air: lung.days[i].airDose,
       smoked: lung.days[i].cigarettes,
+      guessed: lung.days[i].logged == null && lung.days[i].cigarettes > 0,
       yearsLost: s.projectedYearsLost,
       health: s.health,
     ),
@@ -382,7 +391,7 @@ class _DoseChart extends StatelessWidget {
                 getTooltipItem: (_, i, _, _) => BarTooltipItem(
                   '${_dayName(days, i)}\n'
                   '${count(days[i].air)} from air\n'
-                  '${count(days[i].smoked)} smoked',
+                  '${_smoked(days[i])}',
                   TextStyle(color: scheme.onInverseSurface),
                 ),
               ),
@@ -544,7 +553,9 @@ class _DayTable extends StatelessWidget {
             cells: [
               DataCell(Text(_dayName(days, i))),
               DataCell(Text(d.air.toStringAsFixed(1))),
-              DataCell(Text(d.smoked.toStringAsFixed(1))),
+              DataCell(
+                Text('${d.guessed ? '≈ ' : ''}${d.smoked.toStringAsFixed(1)}'),
+              ),
               DataCell(Text(d.yearsLost.toStringAsFixed(1))),
               DataCell(Text('${d.health.round()}')),
             ],

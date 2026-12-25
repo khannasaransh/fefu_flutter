@@ -141,10 +141,11 @@ No study we found has tested a sick or dying avatar with smokers. What comes clo
 | Country | Number in the app | What to add |
 |---|---|---|
 | India | 1800-11-2356, correct ([ministry][in-quit] [C]) | **Tuesday to Sunday, 8:00 to 20:00, closed on Mondays** ([service page][ntqls] [C]). In Mumbai in 2021-22 only 28.3% of calls were answered ([2024][mumbai] [C]). Also mCessation: a missed call to 011-22901701 ([ministry][in-mcess] [C]; not tested) |
-| US | 1-800-QUIT-NOW, correct [R] | Text **CRAVE** to 47848, for people signed up to SmokefreeTXT ([smokefree.gov][sf-text] [C]) |
-| Great Britain | England and Wales correct [R]. **Scotland could not be confirmed** on the NHS's own page | Opening hours. Northern Ireland is missing |
-| Australia | 13 7848, correct [R] | Chat, in some states |
+| US | 1-800-QUIT-NOW, correct ([CDC](https://www.cdc.gov/tobacco/hcp/patient-care/quitlines-and-other-resources.html) [C]) | Text **CRAVE** to 47848, for people signed up to SmokefreeTXT ([smokefree.gov][sf-text] [C]) |
+| Great Britain | England correct ([NHS](https://www.nhs.uk/live-well/quit-smoking/nhs-stop-smoking-services-help-you-quit/) [C]). Scotland correct ([NHS inform](https://www.nhsinform.scot/care-support-and-rights/nhs-services/helplines/quit-your-way-scotland) [C]). Wales correct ([Help Me Quit](https://www.helpmequit.wales/contact-us/) [C]) | Opening hours: Scotland Monday to Friday, 9:00 to 17:00. Northern Ireland is missing, and its own site lists only local clinics, no number |
+| Australia | 13 7848, correct ([health department](https://www.health.gov.au/contacts/quit) [C]) | Chat, in some states |
 
+- All these numbers were compared with the official pages again on 2026-12-25.
 - Show a number as "open now" only if its hours are known. On a Monday or at night in India the app is the only help there is.
 - **If someone feels very low:** quitting can bring low mood for a few weeks. Show a clear way to a person: in India Tele-MANAS, 14416, free, day and night [L, check before use]. For thoughts of self-harm, local emergency help. This belongs on the "Still there" path and in the plan, not on the first screen.
 - **Emergency help** for sudden chest pain or severe trouble breathing. That is not a craving. ([NHS][nhs-chest] [R])

@@ -4,7 +4,7 @@
 
 **Blocked by:** [13: Create the Supabase project](13-create-supabase-project.md)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 **Steps for the owner,** after ticket 13. In a terminal in the project folder. Steps 3 to 5 ask before they change anything: answer `y`, because Enter alone means no.
 1. `npx supabase login` opens the browser to sign in.

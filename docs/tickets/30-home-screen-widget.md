@@ -6,7 +6,7 @@
 
 **Decisions:** [ADR-0040](../adr/0040-home-screen-widget.md). Tried on Android 14 and 11 emulators, not on a real phone.
 
-**Status:** Android done (2026-12-24, not committed). iPhone: with ticket [27](27-iphone-build.md)
+**Status:** Android done (2026-12-24). iPhone: with ticket [27](27-iphone-build.md)
 
 - [x] The widget shows the lung in the user's look and mood, with today's dose in cigarettes
 - [x] It shows when it was last updated, and never shows old air as if it were new

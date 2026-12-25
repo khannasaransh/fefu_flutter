@@ -8,7 +8,7 @@
 
 **Blocked by:** [18: Confirm the app ID, name and icon](18-confirm-id-name-icon.md)
 
-**Status:** ready-for-human (built 2026-12-25, not committed)
+**Status:** ready-for-human (built 2026-12-25)
 
 - [ ] The release build is signed with the owner's key and produces a file Google Play accepts
 - [x] The key and its passwords are not in the repository

@@ -181,9 +181,14 @@ class _FromLeft extends CustomClipper<Rect> {
   final double shown;
 
   @override
-  // Marks at the very end of a line may stick out a little.
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(-8, -8, (size.width + 16) * shown - 8, size.height + 8);
+  // Marks at the very end of a line may stick out a little, and labels in large
+  // text by more, above and below.
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -8,
+    -size.height,
+    (size.width + 16) * shown - 8,
+    size.height * 2,
+  );
 
   @override
   bool shouldReclip(_FromLeft old) => old.shown != shown;

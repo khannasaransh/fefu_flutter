@@ -9,7 +9,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 - [x] "Auto" is the first choice for backgrounds, and shows which one it picks now
 - [x] New users start on Auto; people who already use the app keep the backdrop they have

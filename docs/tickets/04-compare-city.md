@@ -6,7 +6,7 @@
 
 **Blocked by:** [03: What if I smoked a different amount?](03-compare-smoking.md)
 
-**Status:** done (2026-12-23, not committed)
+**Status:** done (2026-12-23)
 
 - [x] The city is picked with the same city search as elsewhere in the app
 - [x] The result names both places and shows their average PM2.5 beside the two lungs

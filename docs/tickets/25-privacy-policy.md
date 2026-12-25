@@ -10,7 +10,7 @@ A person who knows the law should read it before launch.
 
 **Blocked by:** [15: Export and delete my data](15-export-and-delete-data.md), [21: Usage analytics](21-usage-analytics.md), [22: Bad-air alerts](22-bad-air-alerts.md), [43: A new lung after a death](43-buy-next-lung.md)
 
-**Status:** ready-for-human (written 2026-12-25, not committed)
+**Status:** ready-for-human (written 2026-12-25)
 
 - [ ] It covers smoking records, rough location (only while the app is open, [ADR-0043](../adr/0043-no-background-location.md)), the hidden account, what Google passes on when signing in (name, email address, picture address, [ADR-0044](../adr/0044-google-sign-in.md)), crash reports, analytics, alerts and purchases, including what the server keeps about a purchase after deleting
 - [ ] It names the services that receive data: Supabase, Firebase, the air data provider, Google for signing in, and Google and Apple for payments

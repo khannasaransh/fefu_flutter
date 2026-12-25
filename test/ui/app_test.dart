@@ -9,6 +9,7 @@ import 'package:airapp_flutter/data/land.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
 import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
+import 'package:airapp_flutter/ui/motion.dart';
 import 'package:airapp_flutter/ui/open_sky.dart';
 import 'package:airapp_flutter/ui/plan_screen.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -431,6 +432,30 @@ void main() {
       expect(find.textContaining('Keep holding'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
       expect(find.text('≈ 1 cigarette'), findsOneWidget);
+    });
+
+    testWidgets('scrolling from the button logs nothing, a wobble does', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      Future<void> holdAndMove(double up) async {
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byIcon(Icons.smoking_rooms)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await finger.moveBy(Offset(0, -up));
+        await tester.pump(const Duration(milliseconds: 600));
+        await finger.up();
+        await tester.pumpAndSettle();
+      }
+
+      await holdAndMove(25);
+      expect(find.text('0 smoked'), findsOneWidget);
+      expect(find.textContaining('Keep holding'), findsNothing);
+      await holdAndMove(12);
+      expect(find.text('1 smoked'), findsOneWidget);
     });
 
     testWidgets('a full hold is not told to hold longer', (tester) async {
@@ -1760,6 +1785,43 @@ void main() {
         find.text('Today so far: 0 smoked and 1 from the air'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('an estimated amount is not shown as smoked', (tester) async {
+      await live(baseline: 8);
+      now = DateTime(2026, 3, 1, 21);
+      await open(tester);
+      expect(find.text('0 smoked'), findsOneWidget);
+      await go(tester, 'Trends');
+      expect(
+        find.textContaining(' smoked (your usual amount) and '),
+        findsOneWidget,
+      );
+      await tap(tester, 'Show as table');
+      expect(find.textContaining('≈ '), findsOneWidget);
+    });
+
+    testWidgets('large text does not cut off the top of a chart', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await live();
+      await open(tester);
+      await go(tester, 'Trends');
+      final chart = find.byType(DrawnIn).first;
+      final clip = find.descendant(of: chart, matching: find.byType(ClipRect));
+      final seen = tester
+          .widget<ClipRect>(clip.first)
+          .clipper!
+          .getClip(tester.getSize(clip.first))
+          .shift(tester.getTopLeft(clip.first));
+      final labels = find.descendant(of: chart, matching: find.byType(Text));
+      for (final label in labels.evaluate()) {
+        final box = label.renderObject! as RenderBox;
+        final top = box.localToGlobal(Offset.zero).dy;
+        expect(top, greaterThanOrEqualTo(seen.top));
+      }
     });
 
     testWidgets('trends say that today is not over yet', (tester) async {

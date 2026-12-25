@@ -89,6 +89,8 @@ class _Life {
     required this.pm,
     this.smoked,
     this.today,
+    this.step,
+    this.elsewhere = const {},
   });
   final Place place;
   final int days;
@@ -97,6 +99,12 @@ class _Life {
 
   /// Cigarettes already logged on the day of the picture.
   final int? today;
+
+  /// A weekly step, and how many days before the picture it began.
+  final ({int left, WeekStep step})? step;
+
+  /// The air of other places, as a share of that of [place].
+  final Map<Place, double> elsewhere;
 }
 
 const _delhi = delhi, _goa = goa;
@@ -118,12 +126,21 @@ final _smog = _Life(
   days: 30,
   pm: (left) => left > 4 ? 48 + _wobble(left, 12) : 142 - left * 11,
 );
-final _smoking = _Life(
+
+/// In dirty air without smoking, to compare with a cleaner city.
+final _moving = _Life(
+  place: _delhi,
+  days: 34,
+  pm: (left) => 118 + _wobble(left, 20),
+  elsewhere: {_goa: 0.13},
+);
+final _stepping = _Life(
   place: _mumbai,
-  days: 30,
-  pm: (left) => 42 + _wobble(left, 9),
-  smoked: (left) => 11 + _wobble(left, 2).round(),
-  today: 4,
+  days: 32,
+  pm: (left) => 38 + _wobble(left, 9),
+  smoked: (left) => left > 4 ? 10 + _wobble(left, 2).round() : 8 - left % 2,
+  today: 2,
+  step: (left: 4, step: const WeekStep(StepKind.limit, days: 5, target: 8)),
 );
 
 /// No plan yet, so the screen compares what could help. A mask is not among it:
@@ -229,7 +246,11 @@ void main() {
     var now = DateTime(end.year, end.month, end.day - life.days, 9);
     final lastDay = dayOf(end);
     final air = FakeAir()
-      ..levels = {life.place.cell: 1}
+      ..levels = {
+        life.place.cell: 1,
+        for (final MapEntry(key: place, value: share) in life.elsewhere.entries)
+          place.cell: share,
+      }
       ..shape = (hour) {
         // Hours count from the epoch; a little cleaner in the afternoon.
         final left = lastDay - hour ~/ 24;
@@ -247,6 +268,9 @@ void main() {
       now = DateTime(end.year, end.month, end.day - left, 9, 5);
       await store.refreshAir();
       await store.load();
+      if (life.step case (left: final began, :final step) when began == left) {
+        await store.acceptStep(step);
+      }
       now = DateTime(end.year, end.month, end.day - left, 21);
       if (life.smoked case final smoked?) {
         await store.setTodayTotal(smoked(left));
@@ -315,14 +339,25 @@ void main() {
 
     picture('healing', _healing);
     picture('smog', _smog);
-    picture('smoking', _smoking, (tester) async {
-      final finger = await tester.startGesture(
-        tester.getCenter(find.byIcon(Icons.smoking_rooms)),
-      );
-      addTearDown(finger.cancel);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+    picture('city', _moving, (tester) async {
+      await go(tester, '/compare');
+      await tester.tap(find.byTooltip('Pick another city'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Goa');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Goa'));
+      await tester.pumpAndSettle();
+      // The picture shows only the upper part of a phone.
+      if (tester.view.physicalSize.width / tester.view.devicePixelRatio < 600) {
+        await Scrollable.ensureVisible(
+          tester.element(find.textContaining('In Goa, Puff would')),
+          alignment: 0.74,
+        );
+        await tester.pumpAndSettle();
+      }
     });
+    picture('week', _stepping, (tester) => go(tester, '/plan'));
     picture('plan', _undecided, (tester) => go(tester, '/plan'));
     picture('trends', _recovery, (tester) => go(tester, '/trends'));
     picture('inside', _healing, (tester) async {

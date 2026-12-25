@@ -4,7 +4,7 @@
 
 **Blocked by:** [03: What if I smoked a different amount?](03-compare-smoking.md)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 - [x] N95 and purifier can be switched on or off in the comparison, alone or together with a different cigarette amount
 - [x] A choice that matches what the user already does is shown as making no difference

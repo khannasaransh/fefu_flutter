@@ -224,7 +224,7 @@ const locationUse =
     'the right AQI scale and quitline.';
 
 /// Who to call for help with stopping smoking, by two-letter country code.
-/// Checked against the health services' own pages on 2026-12-22.
+/// Checked against the health services' own pages on 2026-12-25.
 String quitline(String? country) => switch (country) {
   'IN' => 'India’s free National Tobacco Quit Line: 1800-11-2356',
   'US' => 'Free quitline in every US state: 1-800-QUIT-NOW (1-800-784-8669)',

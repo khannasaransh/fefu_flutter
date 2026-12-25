@@ -9,7 +9,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-23, not committed)
+**Status:** done (2026-12-23)
 
 - [x] With only air and no cigarettes logged, the headline and the air line on Home show the same amount
 - [x] Trends either leaves today out of the lines or clearly marks it as unfinished

@@ -6,7 +6,7 @@ Never put a password or a key file into this folder or a chat. The publishable k
 
 ## Now
 
-- [ ] **Commit the work.** Tickets 18, 19, 22, 23 and 25 are not in Git yet.
+- [ ] **Commit the work.** Tickets 26 and 28 are not in Git yet.
 - [ ] **Turn on bad-air alerts:** make a Firebase key and put it into Supabase as `FIREBASE_SERVICE_ACCOUNT`. Until then nobody gets an alert. Steps: [README, Bad-air alerts](../README.md#bad-air-alerts) · Ticket [22](tickets/22-bad-air-alerts.md)
 - [ ] After that, run `dart run tool/check_server.dart`. Every line should say “ok”.
 - [ ] **Turn on Google sign-in:** make two clients at Google, put the web client ID into `server.json`, and turn Google on in Supabase. Step 4 there is done. Steps: [README, Google sign-in](../README.md#google-sign-in) · Ticket [17](tickets/17-phone-sign-in.md)
@@ -33,7 +33,9 @@ Steps 1 to 4: [README, Firebase](../README.md#firebase) · Ticket [19](tickets/1
 
 Ticket [26](tickets/26-android-phone-test.md) has the whole list. It needs the signing key.
 
-- [ ] Use the app for some days on a slow and a newer Android phone. How smoothly the 3D lung moves on a slow one is still unknown.
+- [ ] **Measure first,** before the signed app is on the phone: `flutter run --profile -t tool/phone/smoothness.dart`. It takes about two minutes. Write the phone and the numbers into ticket 26.
+- [ ] Use the app for some days on a slow and a newer Android phone. How smoothly the 3D lung moves on a slow one is still unknown. An emulator worked well, but says little about that.
+- [ ] Try TalkBack, the screen reader, and note the battery use over a day.
 - [ ] Google sign-in with a real account: sign in, reinstall and come back, choose between two lungs, delete.
 - [ ] A real bad-air alert with the app closed. It needs a morning with much worse air than the week before.
 
@@ -57,7 +59,9 @@ Ticket [27](tickets/27-iphone-build.md) has the whole list. The paid Apple devel
 ## Before the release
 
 - [ ] Upload the first signed build to Google Play and let Google make the app signing key. Then add an Android client at Google for that key as well.
-- [ ] Submit the data safety, privacy and health app forms. The draft answers come with ticket [28](tickets/28-store-listing.md).
+- [ ] Check and submit the data safety, privacy and health app forms. The draft answers are in [store/listing/forms.md](../store/listing/forms.md). They need the privacy policy on the web, and what they say about buying needs tickets 42 and 43.
+- [ ] Upload the pictures and texts from [store/](../store/README.md), once buying is built (tickets [42](tickets/42-buy-first-lung.md) and [43](tickets/43-buy-next-lung.md)). The App Store pictures have to be taken again on an iPhone build.
+- [ ] Raise the limit on new hidden accounts on the live server: `npx supabase config push`. [ADR-0041](adr/0041-server-limits.md)
 - [ ] Have a doctor or a quit-smoking counsellor read the breathing step (ticket [08](tickets/08-air-steps.md)), and later the craving timer and quit plan ([31](tickets/31-craving-timer.md), [39](tickets/39-quit-plan-questions.md)).
 - [ ] Have a native speaker read the Hindi, once it is there. Tickets [36](tickets/36-hindi-home.md) and [37](tickets/37-hindi-everywhere.md)
 

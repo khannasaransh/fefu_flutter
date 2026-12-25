@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 **Steps for the owner**
 1. Create an account and a project at [supabase.com/dashboard](https://supabase.com/dashboard). Choose the exact region: **South Asia (Mumbai)** if the users are mainly in India. The general “APAC” choice means Singapore. The users' records are stored there, and the region **cannot be changed** later. Keep the database password you choose here in a password manager: ticket 14 may need it.

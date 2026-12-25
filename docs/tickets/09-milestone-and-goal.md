@@ -6,7 +6,7 @@
 
 **Blocked by:** [07: Steps that follow your results](07-step-results.md)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 - [x] The user can choose and change a final goal
 - [x] A goal above zero is shown as a step, with one plain line saying that a few a day still harms the heart

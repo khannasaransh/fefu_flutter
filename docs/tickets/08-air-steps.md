@@ -4,7 +4,7 @@
 
 **Blocked by:** [06: One clear step a week](06-weekly-step.md)
 
-**Status:** done (2026-12-24, not committed)
+**Status:** done (2026-12-24)
 
 ## Air steps
 

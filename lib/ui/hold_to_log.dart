@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,6 +44,10 @@ class _HoldToLogState extends State<HoldToLog> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 1500),
   );
   var _focused = false;
+
+  /// Where the finger came down. Null once it has moved off, as in a scroll
+  /// that starts here.
+  Offset? _downAt;
 
   static final _keys = {
     LogicalKeyboardKey.enter,
@@ -96,8 +101,23 @@ class _HoldToLogState extends State<HoldToLog> with TickerProviderStateMixin {
         },
         child: Listener(
           behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) => _press(),
-          onPointerUp: (_) => _letGo(),
+          onPointerDown: (e) {
+            _downAt = e.position;
+            _press();
+          },
+          onPointerMove: (e) {
+            final start = _downAt;
+            // As far as a page waits before it scrolls. A thumb that holds
+            // still wobbles by less.
+            if (start == null || (e.position - start).distance < kTouchSlop) {
+              return;
+            }
+            _downAt = null;
+            _release();
+          },
+          onPointerUp: (_) {
+            if (_downAt != null) _letGo();
+          },
           onPointerCancel: (_) => _release(),
           child: AnimatedBuilder(
             animation: _fill,

@@ -11,7 +11,7 @@ This ticket sets up the comparison screen that tickets 04 and 05 add to. Record 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done (2026-12-23, not committed)
+**Status:** done (2026-12-23)
 
 - [x] The user can open the comparison, pick a number of cigarettes a day (0 included) and change it freely
 - [x] Both lungs are shown side by side in the user's own look, each with its health and projected lifespan
