@@ -13,10 +13,10 @@ FeFu is for people aged 18 and over.
 You enter most of this yourself:
 
 - **Your age,** which is the age your lung starts at.
-- **Your smoking:** how many cigarettes on a usual day, each one you log and when, and your answers about smoke-free days. If you enter it, also what a pack costs you.
+- **Your smoking:** how many cigarettes on a usual day, each one you log and when, and your answers about smoke-free days. If you enter it, also what set off a cigarette and what a pack costs you.
 - **Your cravings:** when you ask for help with one, which help you see, and how you say it ended.
 - **Your habits:** hours outside, an air purifier, days with an N95, breathing sessions.
-- **Your plan,** steps, goals and milestones.
+- **Your plan,** steps, goals and milestones, and what you want to do instead of smoking, in your own words if you like.
 - **Your places:** each city you pick and each rough area you were in with the app open, and when. The lung needs them to know the air it has breathed.
 - **Your settings,** and the names of your lungs.
 - **A random number for each device,** so that only one of them sets the place.

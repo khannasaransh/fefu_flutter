@@ -7,6 +7,8 @@
 - The app never picks a product or dose, and never comments on a prescription.
 - Whether to ask about pregnancy, heart disease and medicines is still open. Until decided, everyone sees "talk to a doctor or pharmacist first", and no health data is stored.
 
+**Already there** from [ticket 35](35-reasons-for-smoking.md) ([ADR-0050](../adr/0050-what-sets-it-off.md)): the list of triggers, and if-then plans that are stored, changed and removed on the Plan. Still to do for them: picking up to 3 triggers by hand, checking them against what really sets off the user's cigarettes, and showing the plan as the thought during a craving.
+
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent

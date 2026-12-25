@@ -13,6 +13,8 @@ import 'breathe_screen.dart';
 import 'lung_character.dart';
 import 'motion.dart';
 import 'theme.dart';
+import 'trigger_chips.dart';
+import 'trigger_words.dart';
 import 'words.dart';
 
 /// Something to do and something to think. Where both come from is in
@@ -215,6 +217,9 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
                 CravingEnd.smoked => _smoked(
                   context,
                   app,
+                  // Not the one before this craving, when this one only came
+                  // with a total.
+                  cigarette: app.triggers.firstSince(craving.startedAt),
                   canUndo: craving.canUndoAt(now),
                 ),
                 CravingEnd.passed => _passed(app),
@@ -360,6 +365,7 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
   List<Widget> _smoked(
     BuildContext context,
     AppSnapshot app, {
+    required Cigarette? cigarette,
     required bool canUndo,
   }) {
     final text = Theme.of(context).textTheme;
@@ -390,6 +396,17 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
           ),
         ),
       ),
+      if (cigarette != null) ...[
+        const SizedBox(height: 16),
+        Text(triggerQuestion, style: text.titleMedium),
+        const Text('You can skip this.'),
+        const SizedBox(height: 4),
+        TriggerChips(
+          picked: cigarette.trigger,
+          onPick: (trigger) =>
+              _change((s, _) => s.setTrigger(cigarette.id, trigger)),
+        ),
+      ],
       const SizedBox(height: 20),
       FilledButton(onPressed: _close, child: const Text('Done')),
       if (canUndo) ...[

@@ -25,12 +25,12 @@ Everything below is **collected**, **not shared**, and **stored** (so not “pro
 | Google's data type | What it is here | Required? | Purpose |
 |---|---|---|---|
 | “Approximate location” | The square of about 11 km, or the city picked by hand | Required | “App functionality” |
-| “Health info” | Cigarettes, what a pack costs, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals | Required | “App functionality” |
+| “Health info” | Cigarettes, what set them off, what a pack costs, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals | Required | “App functionality” |
 | “Other info” | Age. With Google sign-in, also the web address of the profile picture | Required | “App functionality”, “Account management” |
 | “User IDs” | The number of the hidden account. With Google sign-in, also that of the Google account | Required | “App functionality”, “Account management” |
 | “Device or other IDs” | A random number for each device. With alerts on, also Firebase's address for the phone | Required | “App functionality” |
 | “Name” and “Email address” | Only with Google sign-in | Optional | “Account management” |
-| “Other user-generated content” | The names of the lungs | Optional | “App functionality” |
+| “Other user-generated content” | The names of the lungs, and if-then plans in the user's own words | Optional | “App functionality” |
 
 To decide yourself:
 
@@ -55,11 +55,11 @@ To decide yourself:
 
 | Apple's data type | What it is here |
 |---|---|
-| “Health” | Cigarettes, what a pack costs, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals |
+| “Health” | Cigarettes, what set them off, what a pack costs, smoke-free answers, cravings, hours outside, air purifier, N95 days, breathing sessions, plan and goals |
 | “Coarse Location” | The square of about 11 km, or the city picked by hand |
 | “User ID” | The number of the hidden account |
 | “Device ID” | A random number for each device, and the address for alerts once they work on iPhone |
-| “Other User Content” | The names of the lungs |
+| “Other User Content” | The names of the lungs, and if-then plans in the user's own words |
 | “Other Data Types” | Age |
 | “Name”, “Email Address” | Only if signing in is offered on iPhone. Not decided (ticket [27](../../docs/tickets/27-iphone-build.md)) |
 

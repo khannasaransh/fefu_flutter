@@ -19,6 +19,8 @@ import 'open_sky.dart';
 import 'place_sheet.dart';
 import 'share_card.dart';
 import 'share_screen.dart';
+import 'trigger_chips.dart';
+import 'trigger_words.dart';
 import 'week_summary_screen.dart';
 import 'words.dart';
 
@@ -34,6 +36,10 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _sheet = DraggableScrollableController();
   var _coughs = 0;
+
+  /// The cigarette that was logged last here, until the user has said what set
+  /// it off or has put the question away.
+  String? _asksAbout;
 
   @override
   void dispose() {
@@ -55,9 +61,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (count != null) await _run((s) => s.setTodayTotal(count));
   }
 
-  void _log() {
+  Future<void> _log() async {
     setState(() => _coughs++);
-    _run((s) => s.logCigarette());
+    // Its "Change" is about the one before.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    // Logged first, and only then asked about.
+    late final String logged;
+    await _run((s) async => logged = await s.logCigarette());
+    if (mounted) setState(() => _asksAbout = logged);
+  }
+
+  Future<void> _pickTrigger(Cigarette cigarette, Trigger? trigger) async {
+    setState(() => _asksAbout = null);
+    await _run((s) => s.setTrigger(cigarette.id, trigger));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 4),
+          persist: false,
+          content: Text(
+            trigger == null
+                ? 'Reason removed'
+                : 'Noted: ${triggerName(trigger).toLowerCase()}',
+          ),
+          action: SnackBarAction(
+            label: 'Change',
+            onPressed: () {
+              if (mounted) setState(() => _asksAbout = cigarette.id);
+            },
+          ),
+        ),
+      );
   }
 
   void _heldTooShort() => ScaffoldMessenger.of(context)
@@ -188,7 +224,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // One at a time. Questions first: the lung goes by their answers, and what
     // happened with a craving can answer the one about the day.
     final unanswered = app.unansweredCraving, week = app.newWeek;
-    Widget? cardIn(double width) => unanswered != null
+    // Gone when it was undone, or is not the last one of today any more.
+    final last = app.triggers.lastToday;
+    final asksTrigger = last != null && last.id == _asksAbout;
+    Widget? cardIn(double width) => asksTrigger
+        ? _TriggerCard(
+            picked: last.trigger,
+            onPick: (trigger) => _pickTrigger(last, trigger),
+            onClose: () => setState(() => _asksAbout = null),
+          )
+        : unanswered != null
         ? _CravingCard(
             craving: unanswered,
             onClose: () =>
@@ -236,7 +281,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onShort: _heldTooShort,
       onN95: () => _run((s) => s.setN95(!lung.today.n95)),
     );
-    final craving = app.offersCravingHelp ? const CravingButton() : null;
+    // Gives its room to the question about the one just smoked, or little of the
+    // lung would be left.
+    final craving = app.offersCravingHelp && !asksTrigger
+        ? const CravingButton()
+        : null;
     return LayoutBuilder(
       builder: (context, box) {
         // Low and wide, such as a phone on its side: the lung goes beside the
@@ -891,6 +940,53 @@ class _EveningCard extends StatelessWidget {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Asks what set off the cigarette that was just logged. Nothing waits for it.
+class _TriggerCard extends StatelessWidget {
+  const _TriggerCard({
+    required this.picked,
+    required this.onPick,
+    required this.onClose,
+  });
+  final Trigger? picked;
+  final ValueChanged<Trigger?> onPick;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      triggerQuestion,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            TriggerChips(picked: picked, onPick: onPick),
           ],
         ),
       ),

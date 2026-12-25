@@ -24,6 +24,7 @@ import 'ui/share_screen.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/trends_screen.dart';
+import 'ui/triggers_screen.dart';
 import 'ui/week_summary_screen.dart';
 import 'ui/words.dart';
 
@@ -102,6 +103,10 @@ class _AppState extends ConsumerState<_App> {
       GoRoute(
         path: '/week',
         pageBuilder: (_, state) => circlePage(state, const WeekSummaryScreen()),
+      ),
+      GoRoute(
+        path: '/triggers',
+        pageBuilder: (_, state) => circlePage(state, const TriggersScreen()),
       ),
       GoRoute(
         path: '/breathe',

@@ -15,6 +15,7 @@ import 'pack_price_sheet.dart';
 import 'share_card.dart';
 import 'share_screen.dart';
 import 'theme.dart';
+import 'trigger_words.dart';
 import 'week_summary_screen.dart';
 import 'words.dart';
 
@@ -108,6 +109,21 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
           const SizedBox(height: 12),
           if (app.smokeFreeDays != null) ...[
             const _MoneyTile(),
+            const SizedBox(height: 12),
+          ],
+          if (app.smokeFreeDays != null || app.triggers.all.isNotEmpty) ...[
+            Card(
+              child: Builder(
+                builder: (context) => ListTile(
+                  leading: const Icon(Icons.psychology_alt_outlined),
+                  title: const Text('What sets it off'),
+                  subtitle: Text(triggerLine(app.triggers)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      context.push('/triggers', extra: openFrom(context)),
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
           ],
           if (progressCards(app).isNotEmpty) ...[

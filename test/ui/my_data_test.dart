@@ -149,6 +149,12 @@ void main() {
       const PackPrice(price: 9.5, cigarettes: 20, currency: 'EUR'),
     );
     await store.setPackPrice(null);
+    final cigarette = await store.logCigarette();
+    await store.setTrigger(cigarette, Trigger.meal);
+    await store.setTrigger(cigarette, null);
+    await store.setIfThen(Trigger.meal, 'brush my teeth');
+    await store.setIfThen(Trigger.meal, null);
+    await store.tickWithout(Trigger.meal, true);
     now = DateTime(2026, 3, 5, 10);
     await store.answerCatchUp(2);
 
@@ -188,6 +194,12 @@ void main() {
       'Weekly summary: Week 3, seen or closed',
       'Price of a pack: €9.50 for 20 cigarettes',
       'Price of a pack: Removed',
+      'Cigarette: 1 logged',
+      'What set it off: After a meal, for the cigarette of 1 Mar 2026, 9:08',
+      'What set it off: Removed, for the cigarette of 1 Mar 2026, 9:08',
+      'If-then plan: After a meal: then I brush my teeth',
+      'If-then plan: After a meal: removed',
+      'Once without a cigarette: After a meal: yes, that day',
       'Days away: 2 Mar 2026 to 4 Mar 2026, 2 cigarettes a day',
     ]);
   });

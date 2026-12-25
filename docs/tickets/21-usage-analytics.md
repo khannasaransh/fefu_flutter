@@ -24,7 +24,7 @@ Events for features that are not built yet are added when they are. A feature bu
 
 **Decisions**
 - It follows the same permission as crash reports.
-- Never sent: the lung's name, city, location, exact cigarette counts, health or age.
+- Never sent: the lung's name, city, location, exact cigarette counts, health or age, and nothing about cravings, what sets off a cigarette, or if-then plans.
 - All events are defined in one place in the code, so that details cannot be made up on the spot.
 
 **Blocked by:** [20: Crash reports, with permission](20-crash-reports.md)

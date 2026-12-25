@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide Trigger;
 import 'package:lung_model/lung_model.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,6 +19,7 @@ import 'plan.dart';
 import 'record_cloud.dart';
 import 'sign_in.dart';
 import 'steps.dart';
+import 'triggers.dart';
 import 'week_summary.dart';
 
 export 'air_source.dart';
@@ -32,6 +33,7 @@ export 'plan.dart';
 export 'record_cloud.dart';
 export 'sign_in.dart';
 export 'steps.dart';
+export 'triggers.dart';
 export 'usual_day.dart' show planDays;
 
 /// How long a milestone waits on the home screen for a user who was not there.
@@ -134,7 +136,34 @@ class AppStore {
     if (await usesGoogle()) await _becomePrimary();
   });
 
-  Future<void> logCigarette() => _add('smoke', {});
+  /// Gives its id, to say later what set it off.
+  Future<String> logCigarette() async {
+    final id = const Uuid().v4();
+    await _add('smoke', {}, id: id);
+    return id;
+  }
+
+  /// Says what set off this cigarette, or takes that back with null. Does
+  /// nothing for one that was undone.
+  Future<void> setTrigger(String cigarette, Trigger? trigger) =>
+      _db.transaction(() async {
+        final it = (await _recorded()).triggersOn(dayOf(now))[cigarette];
+        if (it == null || it.trigger == trigger) return;
+        await _add('trigger', {
+          'cigarette': cigarette,
+          'trigger': trigger?.name,
+        });
+      });
+
+  /// Keeps what to do instead, in the words after "then I", or drops it with
+  /// null.
+  Future<void> setIfThen(Trigger trigger, String? then) =>
+      _add('ifThen', {'trigger': trigger.name, 'then': then});
+
+  /// Whether the user did without a cigarette today, once, where this
+  /// [trigger] usually sets one off. For [StepKind.without].
+  Future<void> tickWithout(Trigger trigger, bool done) =>
+      _add('without', {'trigger': trigger.name, 'done': done});
 
   /// Adds a lower total instead of deleting the tap.
   Future<void> undoCigarette() async {
@@ -965,6 +994,7 @@ class AppStore {
       placeByHour: placeByHour,
     );
     final lung = lungAt(now, recorded);
+    final triggers = recorded.triggersOn(today);
     final Lung(:days, :states) = lung;
     // What is stored for good has to wait for it.
     final knowsOldAir = await _meta('oldAir') == null;
@@ -1062,6 +1092,7 @@ class AppStore {
         habits: past.habits,
         choices: past.choices,
         steps: past.steps,
+        triggers: past.triggersOn(day),
       ).withPlan?.yearsLost.last;
       return years == null ? null : (day: day, yearsLost: years);
     }
@@ -1075,6 +1106,7 @@ class AppStore {
       habits: habits,
       choices: choices,
       steps: steps,
+      triggers: triggers,
       before: before,
       airToCome: airToCome,
     );
@@ -1147,6 +1179,8 @@ class AppStore {
               smokedToday: smokedToday,
             ),
       cravings: recorded.cravings,
+      triggers: triggers,
+      ifThens: recorded.ifThens,
       askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
       lung: lung,
       money: _moneySaved(recorded, today: today),
@@ -1435,16 +1469,46 @@ class _RecordState {
           }
         case 'smoke':
           recorded.events.add(Smoked(at, r.day));
+          (recorded._cigarettes[r.day] ??= []).add((id: r.id, at: at));
           recorded._logged.update(r.day, (n) => n + 1, ifAbsent: () => 1);
         case 'total':
           recorded.events.add(SmokeTotal(at, r.day, p['count'] as int?));
-          recorded._logged[r.day] = p['count'] as int? ?? 0;
+          final count = p['count'] as int? ?? 0;
+          recorded._logged[r.day] = count;
+          final known = recorded._cigarettes[r.day] ?? const [];
+          recorded._cigarettes[r.day] = [
+            ...known.take(count),
+            // Nobody saw when these were smoked.
+            for (var i = known.length; i < count; i++) null,
+          ];
+        case 'trigger':
+          recorded._triggers[p['cigarette'] as String] = _trigger(p);
+        case 'ifThen':
+          if (Trigger.values.asNameMap()[p['trigger']] case final trigger?
+              when trigger != Trigger.other) {
+            if (p['then'] case final String then) {
+              recorded.ifThens[trigger] = then;
+            } else {
+              recorded.ifThens.remove(trigger);
+            }
+          }
+        case 'without':
+          if (_trigger(p) case final trigger?) {
+            recorded.steps.tick(trigger, r.day, done: p['done'] == true);
+          }
         case 'n95':
           recorded.events.add(N95Worn(at, r.day, p['worn'] as bool));
       }
     }
     return recorded;
   }
+
+  /// Null when there is none. One that only a newer version knows is
+  /// [Trigger.other] here.
+  static Trigger? _trigger(Map<String, dynamic> p) => switch (p['trigger']) {
+    null => null,
+    final name => Trigger.values.asNameMap()[name] ?? Trigger.other,
+  };
 
   Place? place;
 
@@ -1502,4 +1566,21 @@ class _RecordState {
   int _loggedFrom(int day) =>
       _logged.entries.fold(0, (sum, e) => e.key >= day ? sum + e.value : sum);
   final events = <LungEvent>[];
+
+  /// The cigarettes of each day in the order they were logged, with null for
+  /// those that only came with a total.
+  final _cigarettes = <int, List<({String id, DateTime at})?>>{};
+
+  /// By the ids of the cigarettes.
+  final _triggers = <String, Trigger?>{};
+  final ifThens = <Trigger, String>{};
+
+  TriggerLog triggersOn(int today) => TriggerLog(
+    today: today,
+    all: [
+      for (final MapEntry(key: day, value: cigarettes) in _cigarettes.entries)
+        for (final c in cigarettes.nonNulls)
+          Cigarette(id: c.id, at: c.at, day: day, trigger: _triggers[c.id]),
+    ],
+  );
 }

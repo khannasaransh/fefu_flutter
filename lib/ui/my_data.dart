@@ -9,6 +9,7 @@ import 'breathe_screen.dart';
 import 'goal_card.dart';
 import 'looks_screen.dart';
 import 'memorial_screen.dart';
+import 'trigger_words.dart';
 import 'week_card.dart';
 import 'words.dart';
 
@@ -22,7 +23,7 @@ import 'words.dart';
   GoogleAccount? google,
   required DateTime now,
 }) {
-  final names = <String, String>{};
+  final names = <String, String>{}, smoked = <String, String>{};
   final lines = [
     [
       'Date',
@@ -71,7 +72,10 @@ import 'words.dart';
     final at = DateTime.fromMillisecondsSinceEpoch(r.at);
     final data = jsonDecode(r.payload) as Map<String, dynamic>;
     if (r.kind == 'born') names[r.id] = data['name'] as String;
-    final (what, details) = _inWords(r, data, names);
+    if (r.kind == 'smoke') {
+      smoked[r.id] = '${longDate(r.day)}, ${clockTime(at, clock24: true)}';
+    }
+    final (what, details) = _inWords(r, data, names, smoked);
     lines.add([
       // The day it counts for, which can be another one after a flight.
       _isoDate(dayStart(r.day)),
@@ -106,11 +110,12 @@ String _onOff(Object? on) => on == true ? 'on' : 'off';
 String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
 
 /// What a record is about and what it says. [names] are those of the lungs so
-/// far, by the id of their first record.
+/// far, by the id of their first record, and [smoked] when each cigarette was.
 (String, String) _inWords(
   RecordRow r,
   Map<String, dynamic> p,
   Map<String, String> names,
+  Map<String, String> smoked,
 ) {
   String number(String key) => count((p[key] as num).toDouble());
   String date(String key) => longDate(p[key] as int);
@@ -159,6 +164,24 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
       );
     case 'smoke':
       return ('Cigarette', '1 logged');
+    case 'trigger':
+      final cigarette = smoked[p['cigarette']];
+      return (
+        'What set it off',
+        '${_triggerName(p) ?? 'Removed'}'
+            '${cigarette == null ? '' : ', for the cigarette of $cigarette'}',
+      );
+    case 'ifThen':
+      return (
+        'If-then plan',
+        '${_triggerName(p)}: '
+            '${p['then'] == null ? 'removed' : 'then I ${p['then']}'}',
+      );
+    case 'without':
+      return (
+        'Once without a cigarette',
+        '${_triggerName(p)}: ${_yesNo(p['done'])}, that day',
+      );
     case 'total':
       return (
         'Cigarettes that day',
@@ -246,6 +269,12 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
       return (r.kind, '');
   }
 }
+
+String? _triggerName(Map<String, dynamic> p) =>
+    switch (Trigger.values.asNameMap()[p['trigger']]) {
+      null => p['trigger'] as String?,
+      final trigger => triggerName(trigger),
+    };
 
 String _help(Map<String, dynamic> p) =>
     switch (CravingHelp.values.asNameMap()[p['help']]) {

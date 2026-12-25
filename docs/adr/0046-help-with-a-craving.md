@@ -1,6 +1,6 @@
 # ADR-0046: Help with a craving
 
-**Status:** Proposed · 2026-12-25 · Extends ADR-0021, ADR-0026 and ADR-0028 · Ticket [31](../tickets/31-craving-timer.md)
+**Status:** Proposed · 2026-12-25 · Extends ADR-0021, ADR-0026 and ADR-0028 · Ticket [31](../tickets/31-craving-timer.md) · Asks what set off a cigarette since ADR-0050
 
 ## Context
 Someone who opens the app because they want to smoke now needs help within minutes. What is known about that, with its sources, is in [the research](../research/craving-support.md). No study shows that a screen like this makes people quit, so the app does not claim it.
@@ -39,5 +39,5 @@ Someone who opens the app because they want to smoke now needs help within minut
 - An older version of the app ignores the new records, but counts the cigarette.
 - The numbers cannot prove that the help works, because easy cravings pass anyway.
 - Undoing the cigarette with the button on Home leaves the craving as "smoked". It never counts as passed.
-- Tickets [35](../tickets/35-reasons-for-smoking.md) (what set it off), [38](../tickets/38-quitline-hours.md) (opening hours), [39](../tickets/39-quit-plan-questions.md) (the user's own reason and if-then plan as the thought) and [40](../tickets/40-first-two-weeks.md) build on it.
+- Ticket [35](../tickets/35-reasons-for-smoking.md) added what set it off. Tickets [38](../tickets/38-quitline-hours.md) (opening hours), [39](../tickets/39-quit-plan-questions.md) (the user's own reason and if-then plan as the thought) and [40](../tickets/40-first-two-weeks.md) build on it.
 - A quit-smoking counsellor or doctor has to read the words before release.

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:lung_model/lung_model.dart';
 
 import 'app_state.dart';
+import 'triggers.dart';
 import 'usual_day.dart';
 
 const _week = 7;
@@ -22,6 +23,9 @@ const _morning = 4 * 60;
 /// How many bad-air days the first mask step asks for.
 const _firstMaskDays = 3;
 
+/// On how many of the last 7 days a trigger has to come up for a step about it.
+const _fewestDays = 3;
+
 /// The latest hour a first cigarette is asked to wait for.
 const _latestStart = 21 * 60;
 
@@ -35,6 +39,10 @@ enum StepKind {
   /// No cigarette at all.
   smokeFree,
 
+  /// Once a day without one where [WeekStep.trigger] usually sets it off. Only
+  /// the user can see that, so they tick it.
+  without,
+
   /// An N95 outside, on days with bad air.
   mask,
 
@@ -42,6 +50,10 @@ enum StepKind {
   purifier;
 
   bool get isSmoking => this != mask && this != purifier;
+
+  /// Whether a day is kept as soon as it is done. The others can still go wrong
+  /// until midnight.
+  bool get countsAtOnce => !isSmoking || this == without;
 }
 
 /// Above this daily mean, in µg/m³, a mask is asked for. The same for everyone,
@@ -55,26 +67,39 @@ bool hadBadAir(ResolvedDay day) => !day.airEstimated && isBadAir(day.pm25);
 
 /// Something small to do on [days] days of one week (ADR-0034).
 class WeekStep {
-  const WeekStep(this.kind, {required this.days, this.target = 0});
+  const WeekStep(this.kind, {required this.days, this.target = 0, this.trigger})
+    : assert((kind == StepKind.without) == (trigger != null));
 
-  static WeekStep? fromJson(Map<String, dynamic> j) =>
-      switch (StepKind.values.asNameMap()[j['step']]) {
-        null => null,
-        final kind => WeekStep(
-          kind,
-          days: j['days'] as int,
-          target: j['target'] as int,
-        ),
-      };
+  /// Null for none, and for one that only a newer version knows.
+  static WeekStep? fromJson(Map<String, dynamic> j) {
+    final kind = StepKind.values.asNameMap()[j['step']];
+    final trigger = Trigger.values.asNameMap()[j['trigger']];
+    final canBe = kind == StepKind.without
+        ? trigger?.canDoWithout ?? false
+        : trigger == null;
+    if (kind == null || !canBe) {
+      return null;
+    }
+    return WeekStep(
+      kind,
+      days: j['days'] as int,
+      target: j['target'] as int,
+      trigger: trigger,
+    );
+  }
 
   final StepKind kind;
   final int days;
   final int target;
 
+  /// For [StepKind.without] only.
+  final Trigger? trigger;
+
   Map<String, dynamic> toJson() => {
     'step': kind.name,
     'days': days,
     'target': target,
+    'trigger': ?trigger?.name,
   };
 
   @override
@@ -82,13 +107,14 @@ class WeekStep {
       other is WeekStep &&
       other.kind == kind &&
       other.days == days &&
-      other.target == target;
+      other.target == target &&
+      other.trigger == trigger;
 
   @override
-  int get hashCode => Object.hash(kind, days, target);
+  int get hashCode => Object.hash(kind, days, target, trigger);
 
   @override
-  String toString() => '${kind.name} $target on $days days';
+  String toString() => '${kind.name} ${trigger?.name ?? target} on $days days';
 }
 
 enum StepMark {
@@ -120,6 +146,10 @@ class StepRun {
 
   /// One for each day of the week.
   final List<StepMark> marks;
+
+  /// Null for a day outside its week, as after a flight west.
+  StepMark? markOn(int day) =>
+      day < startDay || day >= endDay ? null : marks[day - startDay];
 
   int get kept => marks.where((m) => m == StepMark.kept).length;
 
@@ -223,18 +253,31 @@ typedef _Saving = ({WeekStep step, double saves});
 WeekStep _smokeFree(int days) =>
     WeekStep(StepKind.smokeFree, days: min(_week, days));
 
+/// A tenth below what they smoke on most days.
+WeekStep _fewer(RecentSmoking recent) => WeekStep(
+  StepKind.limit,
+  days: _mostDays,
+  target: max(1, recent.upTo - _cut(recent.upTo)),
+);
+
+/// After doing without at one moment it is about all of them.
+WeekStep _beyondOneMoment(RecentSmoking recent) =>
+    recent.upTo > 1 ? _fewer(recent) : _smokeFree(recent.freeDays + 1);
+
 /// One notch more, or null when there is nothing beyond it.
 WeekStep? _harder(WeekStep step, RecentSmoking recent) {
   final WeekStep(:kind, :days, :target) = step;
-  final more = WeekStep(kind, days: days + 1, target: target);
+  WeekStep on(int days) =>
+      WeekStep(kind, days: days, target: target, trigger: step.trigger);
   WeekStep? tighter(int target, {required bool possible}) => possible
       ? WeekStep(kind, days: days, target: target)
       // Beyond the last limit and the latest hour there are whole days.
       : _smokeFree(recent.freeDays + 1);
   return switch (kind) {
-    StepKind.smokeFree || StepKind.mask => days < _week ? more : null,
+    StepKind.smokeFree || StepKind.mask => days < _week ? on(days + 1) : null,
+    StepKind.without => days < _week ? on(days + 1) : _beyondOneMoment(recent),
     StepKind.purifier => null,
-    _ when days < _mostDays => more,
+    _ when days < _mostDays => on(days + 1),
     StepKind.limit => tighter(target - _cut(target), possible: target > 1),
     StepKind.laterStart => tighter(
       target + 30,
@@ -247,7 +290,7 @@ WeekStep? _harder(WeekStep step, RecentSmoking recent) {
 WeekStep? _easier(WeekStep step, RecentSmoking recent) {
   final WeekStep(:kind, :days, :target) = step;
   final fewer = days > 1
-      ? WeekStep(kind, days: days - 1, target: target)
+      ? WeekStep(kind, days: days - 1, target: target, trigger: step.trigger)
       : null;
   // What they do anyway asks for nothing, so then it takes fewer days.
   WeekStep? looser(int target, {required bool asksMore}) =>
@@ -261,12 +304,11 @@ WeekStep? _easier(WeekStep step, RecentSmoking recent) {
       target - 30,
       asksMore: target - 30 > (recent.firstAt ?? target),
     ),
-    StepKind.smokeFree when fewer == null && recent.upTo > 0 => WeekStep(
-      StepKind.limit,
-      days: _mostDays,
-      target: max(1, recent.upTo - _cut(recent.upTo)),
-    ),
-    StepKind.smokeFree || StepKind.mask || StepKind.purifier => fewer,
+    StepKind.smokeFree when fewer == null && recent.upTo > 0 => _fewer(recent),
+    StepKind.smokeFree ||
+    StepKind.without ||
+    StepKind.mask ||
+    StepKind.purifier => fewer,
   };
 }
 
@@ -290,25 +332,50 @@ WeekStep _grow(WeekStep met, RecentSmoking recent, List<WeekStep> suggested) {
 
 /// The steps that suit [recent], the first one first. The same days always give
 /// the same steps.
-List<_Saving> _smokingSteps(RecentSmoking recent) {
+List<_Saving> _smokingSteps(RecentSmoking recent, TriggerLog triggers) {
   if (recent.isSmokeFree) return [(step: _smokeFree(_week), saves: 0)];
   final most = recent.upTo - _cut(recent.upTo);
   final wait = switch (recent.firstAt) {
     null => null,
     final first => ((first + 15) / 30).ceil() * 30,
   };
-  // The easiest first, each with how many cigarettes it saves in the week.
+  final _Saving? later = wait == null || wait > _latestStart
+      ? null
+      : (
+          step: WeekStep(StepKind.laterStart, days: _mostDays, target: wait),
+          saves: 0,
+        );
+  // For the most common trigger that a step can be made for.
+  final fitting = [
+    for (final trigger in triggers.common)
+      ?switch (trigger) {
+        // A later first one is just that, and needs no tick.
+        Trigger.waking => later,
+        _ when !trigger.canDoWithout => null,
+        _ => switch (min(_mostDays, triggers.daysWith(trigger))) {
+          < _fewestDays => null,
+          final days => (
+            step: WeekStep(
+              StepKind.without,
+              days: days,
+              target: 1,
+              trigger: trigger,
+            ),
+            saves: days.toDouble(),
+          ),
+        },
+      },
+  ].firstOrNull;
+  // What fits comes first, and then the easiest, each with how many cigarettes
+  // it saves in the week.
   return [
+    ?fitting,
     if (most > 0)
       (
         step: WeekStep(StepKind.limit, days: _mostDays, target: most),
         saves: _mostDays * _cut(recent.upTo).toDouble(),
       ),
-    if (wait != null && wait <= _latestStart)
-      (
-        step: WeekStep(StepKind.laterStart, days: _mostDays, target: wait),
-        saves: 0.0,
-      ),
+    if (later != fitting) ?later,
     (step: _smokeFree(recent.freeDays + 1), saves: recent.onSmokingDays),
   ];
 }
@@ -318,6 +385,9 @@ class StepLog {
   final _chosen = <({WeekStep? step, int day})>[];
 
   final _absences = <({int from, int to})>[];
+
+  /// What was ticked for [StepKind.without], by day.
+  final _ticked = <int, Set<Trigger>>{};
 
   /// When the user last had a say about stopping.
   int? _askedOn;
@@ -332,6 +402,20 @@ class StepLog {
 
   /// "Not yet", to the question about a stop day.
   void postpone(int day) => _askedOn = _postponedOn = day;
+
+  /// Whether they did without a cigarette once on this [day].
+  void tick(Trigger trigger, int day, {required bool done}) {
+    final ticked = _ticked[day] ??= {};
+    done ? ticked.add(trigger) : ticked.remove(trigger);
+  }
+
+  /// On how many of the last 7 finished days there was such a moment, with a
+  /// cigarette or without one.
+  int _daysCameUp(Trigger trigger, TriggerLog triggers, int today) => {
+    ...triggers.lastDaysWith(trigger),
+    for (var day = today - _week; day < today; day++)
+      if (_ticked[day]?.contains(trigger) ?? false) day,
+  }.length;
 
   /// Days on which the app was not opened.
   void away(int from, int to) => _absences.add((from: from, to: to));
@@ -353,19 +437,23 @@ class StepLog {
     for (final (i, c) in _chosen.indexed) {
       final step = c.step;
       if (step == null) continue;
-      var run = _follow(step, c.day, lung);
+      var run = _follow(step, c.day, lung, _ticked);
       for (final a in _absences) {
         // Days away are not failures: the week starts again (ADR-0018). A log
-        // on one of them means that another phone was in use.
+        // or a tick on one of them means that another phone was in use.
         final wasUsed = lung.days.any(
           (d) =>
-              d.day >= a.from && d.day <= a.to && (d.logged != null || d.n95),
+              d.day >= a.from &&
+              d.day <= a.to &&
+              (d.logged != null ||
+                  d.n95 ||
+                  (_ticked[d.day]?.isNotEmpty ?? false)),
         );
         if (a.from >= run.startDay &&
             a.from < run.endDay &&
             !run.isMet &&
             !wasUsed) {
-          run = _follow(step, a.to + 1, lung);
+          run = _follow(step, a.to + 1, lung, _ticked);
         }
       }
       final ends = i + 1 < _chosen.length
@@ -375,7 +463,7 @@ class StepLog {
           : null;
       if (ends != null && ends < run.endDay) {
         // Only one that was met by then has a result.
-        run = _follow(step, run.startDay, lung, endedOn: ends);
+        run = _follow(step, run.startDay, lung, _ticked, endedOn: ends);
         if (!run.isMet) continue;
       }
       runs.add(run);
@@ -395,6 +483,7 @@ class WeekPlan {
     this.askStopDay = false,
     this.poorHealth = false,
     required this.recent,
+    this.triggers = const TriggerLog(),
   });
 
   final StepRun? running;
@@ -415,6 +504,7 @@ class WeekPlan {
   final bool askStopDay;
   final bool poorHealth;
   final RecentSmoking recent;
+  final TriggerLog triggers;
 
   WeekStep? harder(WeekStep step) => _harder(step, recent);
   WeekStep? easier(WeekStep step) => _easier(step, recent);
@@ -440,6 +530,7 @@ WeekPlan planWeek({
   required StepLog log,
   required int? stoppedOn,
   required bool hasGoal,
+  TriggerLog triggers = const TriggerLog(),
   List<({StepKind kind, double saves})> air = const [],
 }) {
   final today = lung.today.day;
@@ -452,7 +543,7 @@ WeekPlan planWeek({
   final worn = before.where((d) => d.n95).length;
   final firstMask = min(_week, max(_firstMaskDays, worn + 1));
   final candidates = <_Saving>[
-    if (smokes) ..._smokingSteps(recent),
+    if (smokes) ..._smokingSteps(recent, triggers),
     for (final (:kind, :saves) in air)
       if (kind == StepKind.purifier)
         (step: WeekStep(kind, days: 1), saves: _week * saves)
@@ -483,14 +574,24 @@ WeekPlan planWeek({
   WeekStep? followUp() {
     if (lately == null) return null;
     final StepRun(:step, :result) = lately;
+    final trigger = step.trigger;
     final fits = step.kind.isSmoking
         ? smokes &&
               !recent.isSmokeFree &&
               // It needs the times, and some people stop logging them.
-              (step.kind != StepKind.laterStart || recent.firstAt != null)
+              (step.kind != StepKind.laterStart || recent.firstAt != null) &&
+              // Another one may set most of them off by now.
+              (trigger == null || triggers.common.contains(trigger))
         : suggested.any((s) => s.kind == step.kind);
     if (!fits) return null;
-    if (result == StepResult.met) return _grow(step, recent, suggested);
+    if (result == StepResult.met) {
+      // It can't ask for more days than there are such moments.
+      if (trigger != null &&
+          step.days >= log._daysCameUp(trigger, triggers, today)) {
+        return _beyondOneMoment(recent);
+      }
+      return _grow(step, recent, suggested);
+    }
     if (result == StepResult.notNeeded || missed < 2) return step;
     if (step.kind == StepKind.purifier) {
       return suggested.where((s) => s.kind == StepKind.mask).firstOrNull ??
@@ -523,7 +624,7 @@ WeekPlan planWeek({
     next: next,
     others: [
       for (final s in suggested)
-        if (s.kind != next?.kind) s,
+        if (s.kind != next?.kind || s.trigger != next?.trigger) s,
     ],
     askStopDay:
         smokes &&
@@ -532,17 +633,24 @@ WeekPlan planWeek({
         (askedLongAgo || missedAgain),
     poorHealth: poorHealth,
     recent: recent,
+    triggers: triggers,
   );
 }
 
 /// [endedOn] is the day it was swapped or stopped in the middle of its week.
-StepRun _follow(WeekStep step, int startDay, Lung lung, {int? endedOn}) {
+StepRun _follow(
+  WeekStep step,
+  int startDay,
+  Lung lung,
+  Map<int, Set<Trigger>> ticked, {
+  int? endedOn,
+}) {
   final today = lung.today.day, birth = lung.days.first.day;
   StepMark mark(int day) {
     if (day > today) return StepMark.toCome;
-    // A mask or a purifier counts at once, a smoking day only once it is over.
+    // What counts at once still counts on the day it ended.
     if (endedOn != null &&
-        (step.kind.isSmoking ? day >= endedOn : day > endedOn)) {
+        (step.kind.countsAtOnce ? day > endedOn : day >= endedOn)) {
       return StepMark.notNeeded;
     }
     // Someone who flies east can be born a day later than their step.
@@ -551,10 +659,9 @@ StepRun _follow(WeekStep step, int startDay, Lung lung, {int? endedOn}) {
     if (step.kind == StepKind.mask && !hadBadAir(d)) {
       return day < today ? StepMark.notNeeded : StepMark.today;
     }
-    final kept = _keeps(step, d);
-    // What protects from the air counts at once.
-    if (!step.kind.isSmoking && day == today) {
-      return kept! ? StepMark.kept : StepMark.today;
+    final kept = _keeps(step, d, ticked[day] ?? const {}, isOver: day < today);
+    if (step.kind.countsAtOnce && day == today) {
+      return kept ?? false ? StepMark.kept : StepMark.today;
     }
     if (day < today) {
       return switch (kept) {
@@ -579,9 +686,18 @@ StepRun _follow(WeekStep step, int startDay, Lung lung, {int? endedOn}) {
 }
 
 /// Null when the day does not tell.
-bool? _keeps(WeekStep step, ResolvedDay day) => switch (step.kind) {
+bool? _keeps(
+  WeekStep step,
+  ResolvedDay day,
+  Set<Trigger> ticked, {
+  required bool isOver,
+}) => switch (step.kind) {
   StepKind.mask => day.n95,
   StepKind.purifier => day.purifier,
+  // A whole day without any is one without this one, too. Otherwise a day
+  // without a tick is not known, and no failure.
+  StepKind.without =>
+    ticked.contains(step.trigger) || isOver && day.logged == 0 ? true : null,
   _ when day.logged == null => null,
   StepKind.limit => day.logged! <= step.target,
   StepKind.smokeFree => day.logged == 0,

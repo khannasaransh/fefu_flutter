@@ -1,6 +1,6 @@
 # ADR-0034: One small step a week
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0026 · Order on the Plan changed in ADR-0036 · Tickets [06](../tickets/06-weekly-step.md), [07](../tickets/07-step-results.md) and [08](../tickets/08-air-steps.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0026 · Order on the Plan changed in ADR-0036 · A step for what sets off a cigarette in ADR-0050 · Tickets [06](../tickets/06-weekly-step.md), [07](../tickets/07-step-results.md) and [08](../tickets/08-air-steps.md)
 
 ## Context
 Stopping, or cutting down to zero, is a big decision. Someone who was not ready for it had nothing to do on the Plan. The [research](../research/quit-plan.md#the-rules) suggests small steps for them, and asking about a stop day again from time to time. People who do not smoke had no weekly goal at all.

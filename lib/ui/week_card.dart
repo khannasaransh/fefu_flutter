@@ -3,6 +3,7 @@ import 'package:lung_model/lung_model.dart';
 
 import '../data/app_state.dart';
 import '../data/steps.dart';
+import 'trigger_words.dart';
 import 'words.dart';
 
 String _days(int n) => '$n of 7 days';
@@ -16,6 +17,8 @@ String stepTitle(WeekStep step) => switch (step.kind) {
   StepKind.smokeFree when step.days == 1 => '1 day without a cigarette',
   StepKind.smokeFree when step.days == 7 => 'No cigarettes all week',
   StepKind.smokeFree => 'No cigarettes on ${_days(step.days)}',
+  StepKind.without =>
+    '${withoutWords(step.trigger!).step}, on ${_days(step.days)}',
   StepKind.mask when step.days == 7 =>
     'Wear an N95 outside on every bad-air day',
   StepKind.mask =>
@@ -34,6 +37,13 @@ String _why(WeekStep step, WeekPlan week, String name) {
     StepKind.purifier =>
       'Much of the dust outside gets into your home. A purifier takes out '
           'about half of that.',
+    StepKind.without => switch (week.triggers.daysWith(step.trigger!)) {
+      // It has become rare since the step was taken.
+      0 => 'It is only one, but at a moment you know.',
+      final days =>
+        'You smoked ${smokedWhen(step.trigger!)} on $days of your last 7 days. '
+            'It is only one, but at a moment you know.',
+    },
     _ when recent.days == 0 => 'You said you smoke about ${recent.upTo} a day.',
     StepKind.limit =>
       '${recent.days == 1 ? 'Yesterday' : 'On most of your last '
@@ -242,6 +252,7 @@ class StepProgress extends StatefulWidget {
     required this.onStart,
     required this.onDrop,
     required this.onMask,
+    required this.onWithout,
     required this.onPurifier,
   });
   final Lung lung;
@@ -251,6 +262,9 @@ class StepProgress extends StatefulWidget {
 
   /// Whether an N95 was worn today.
   final ValueChanged<bool> onMask;
+
+  /// Whether they did without a cigarette today, for [StepKind.without].
+  final ValueChanged<bool> onWithout;
 
   /// There is a purifier at home now.
   final VoidCallback onPurifier;
@@ -324,6 +338,14 @@ class _StepProgressState extends State<StepProgress> {
                 value: today.n95,
                 onChanged: (on) => widget.onMask(on ?? false),
                 title: const Text('I wore an N95 outside today'),
+              )
+            else if (run.step.trigger case final trigger?)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: run.markOn(today.day) == StepMark.kept,
+                onChanged: (on) => widget.onWithout(on ?? false),
+                title: Text(withoutWords(trigger).done),
               ),
             Text(
               run.isMet
@@ -334,6 +356,8 @@ class _StepProgressState extends State<StepProgress> {
                         : isBadAir(today.pm25)
                         ? 'The air is bad today, so today counts.'
                         : 'The air is not bad today, so today does not count.'
+                  : run.step.kind == StepKind.without
+                  ? 'Once a day is enough. A day counts as soon as you tick it.'
                   : logged == null
                   ? 'Nothing logged yet today. A day counts once it is over, '
                         'and only if you logged it.'

@@ -4,6 +4,7 @@ import 'package:lung_model/lung_model.dart';
 
 import 'app_state.dart';
 import 'steps.dart';
+import 'triggers.dart';
 import 'usual_day.dart';
 
 /// Smaller changes than this many health points are not worth suggesting.
@@ -248,6 +249,7 @@ LungPlan makePlan({
   required Habits habits,
   PlanChoices choices = const PlanChoices(),
   StepLog? steps,
+  TriggerLog triggers = const TriggerLog(),
   Map<int, double> airToCome = const {},
   ({int day, double yearsLost})? before,
 }) {
@@ -372,6 +374,7 @@ LungPlan makePlan({
     lung: lung,
     habits: habits,
     log: steps ?? StepLog(),
+    triggers: triggers,
     stoppedOn: limit != null ? choices.startDay : null,
     hasGoal: choices.goal != null,
     air: protection,
@@ -387,6 +390,7 @@ LungPlan makePlan({
   double smokedWith(WeekStep step) => switch (step.kind) {
     StepKind.limit => smoked - step.days / 7 * max(0, smoked - step.target),
     StepKind.smokeFree => (1 - step.days / 7) * recent.onSmokingDays,
+    StepKind.without => max(0, smoked - step.days / 7),
     // Later is not fewer, as far as anyone knows.
     StepKind.laterStart || StepKind.mask || StepKind.purifier => smoked,
   };

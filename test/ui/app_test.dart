@@ -2964,6 +2964,269 @@ void main() {
     });
   });
 
+  group('what set it off', () {
+    Future<List<Trigger?>> triggers() async => [
+      for (final c in (await store.load()).triggers.all) c.trigger,
+    ];
+
+    /// Cigarettes with these on each March day from the 2nd to the 7th.
+    Future<void> lived(List<Trigger?> triggers) async {
+      for (var day = 2; day <= 7; day++) {
+        for (final (i, trigger) in triggers.indexed) {
+          now = DateTime(2026, 3, day, 10 + 3 * i, 20);
+          final id = await store.logCigarette();
+          if (trigger != null) await store.setTrigger(id, trigger);
+        }
+      }
+      now = DateTime(2026, 3, 8, 9);
+    }
+
+    Finder chip(String name) => find.widgetWithText(ChoiceChip, name);
+
+    testWidgets('is asked after a log, and takes one tap', (tester) async {
+      await live();
+      await open(tester);
+      expect(find.text('What set it off?'), findsNothing);
+      await hold(tester);
+      // Logged already.
+      expect((await store.load()).lung!.today.logged, 1);
+      expect(find.text('What set it off?'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNWidgets(9));
+      // Makes room for it, and comes back.
+      expect(find.text('I want to smoke'), findsNothing);
+      await tap(tester, 'Tea or coffee');
+      expect(await triggers(), [Trigger.teaOrCoffee]);
+      expect(find.text('What set it off?'), findsNothing);
+      expect(find.text('Noted: tea or coffee'), findsOneWidget);
+      expect(find.text('I want to smoke'), findsOneWidget);
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(chip('Tea or coffee')).selected, isTrue);
+      await tap(tester, 'Stress');
+      expect(await triggers(), [Trigger.stress]);
+    });
+
+    testWidgets('can be left out, and does not come back', (tester) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('What set it off?'), findsNothing);
+      await open(tester);
+      expect(find.text('What set it off?'), findsNothing);
+      expect(await triggers(), [null]);
+    });
+
+    testWidgets('does not hold up the next one', (tester) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      await hold(tester);
+      expect((await store.load()).lung!.today.logged, 2);
+      await tap(tester, 'Stress');
+      expect(await triggers(), [null, Trigger.stress]);
+    });
+
+    testWidgets('is about the latest one, whatever came before', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      await tap(tester, 'Stress');
+      expect(find.text('Change'), findsOneWidget);
+      await hold(tester);
+      expect(find.text('Change'), findsNothing);
+      expect(find.text('What set it off?'), findsOneWidget);
+    });
+
+    testWidgets('leaves the one before a craving alone', (tester) async {
+      await live();
+      await store.setTrigger(await store.logCigarette(), Trigger.meal);
+      now = now.add(const Duration(hours: 2));
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+      // Added without a time, as with the number on the home screen.
+      await store.setTodayTotal(2);
+      await tap(tester, 'I smoked');
+      expect(find.textContaining('Logged.'), findsOneWidget);
+      expect(find.text('What set it off?'), findsNothing);
+    });
+
+    testWidgets('is not asked about a cigarette that was undone', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await hold(tester);
+      await tester.tap(find.byTooltip('Undo the last one'));
+      await tester.pumpAndSettle();
+      expect(find.text('What set it off?'), findsNothing);
+    });
+
+    testWidgets('can be said after a craving, too', (tester) async {
+      await live();
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+      await tap(tester, 'I smoked');
+      expect(find.text('You can skip this.'), findsOneWidget);
+      await tap(tester, 'Friends');
+      expect(await triggers(), [Trigger.friends]);
+      expect(tester.widget<ChoiceChip>(chip('Friends')).selected, isTrue);
+      // A second tap takes it back.
+      await tap(tester, 'Friends');
+      expect(await triggers(), [null]);
+    });
+
+    testWidgets('is seen in Trends, with the times, and can be put right', (
+      tester,
+    ) async {
+      await live();
+      await lived([Trigger.meal, Trigger.stress, Trigger.meal, null]);
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.text('Most often after a meal, then stress'), findsOne);
+      await tap(tester, 'What sets it off');
+      expect(find.bySemanticsLabel(RegExp(r'^After a meal\n12$')), findsOne);
+      expect(find.bySemanticsLabel(RegExp(r'^Stress\n6$')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^9 AM to 12 PM\n6$')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'^12 AM to 3 AM\n0$')),
+        findsOneWidget,
+      );
+      // The latest first.
+      expect(find.text('7 Mar, 7:20 PM'), findsOneWidget);
+      expect(find.text('2 Mar, 10:20 AM'), findsNothing);
+      await tap(tester, 'Show earlier ones');
+      await tap(tester, '2 Mar, 10:20 AM');
+      expect(find.text('The cigarette of 2 Mar, 10:20 AM.'), findsOneWidget);
+      await tap(tester, 'Remove');
+      expect((await triggers()).first, isNull);
+      await tap(tester, '2 Mar, 10:20 AM');
+      await tester.tap(chip('Travel'));
+      await tester.pumpAndSettle();
+      expect((await triggers()).first, Trigger.travel);
+    });
+
+    testWidgets('is explained before the first one', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.text('Add a reason after you log a cigarette'), findsOne);
+      await tap(tester, 'What sets it off');
+      expect(find.textContaining('with one tap'), findsOneWidget);
+    });
+
+    testWidgets('is nothing for someone who does not smoke', (tester) async {
+      await live(baseline: 0);
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.text('What sets it off'), findsNothing);
+    });
+
+    testWidgets('gives a step on the Plan, to tick once a day', (tester) async {
+      await live();
+      await lived([Trigger.teaOrCoffee, Trigger.teaOrCoffee]);
+      await open(tester);
+      await go(tester, 'Plan');
+      const step = 'One tea or coffee without a cigarette, on 5 of 7 days';
+      expect(find.text(step), findsOneWidget);
+      expect(
+        find.textContaining('with tea or coffee on 6 of your last 7 days'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Start this step');
+      expect(find.text('0 of 5 days'), findsOneWidget);
+      await tap(tester, 'I had a tea or coffee without a cigarette today');
+      expect(find.text('1 of 5 days'), findsOneWidget);
+      expect((await store.load()).plan!.week.running!.kept, 1);
+      await tap(tester, 'I had a tea or coffee without a cigarette today');
+      expect(find.text('0 of 5 days'), findsOneWidget);
+    });
+
+    testWidgets('leads to an if-then plan, ready-made or own', (tester) async {
+      await live();
+      await lived([Trigger.teaOrCoffee, Trigger.stress]);
+      await open(tester);
+      await go(tester, 'Plan');
+      await tap(tester, 'Make a plan for tea or coffee');
+      await tap(tester, '… drink it in a different place, standing up');
+      expect(find.text('If I have my tea or coffee,'), findsOneWidget);
+      expect(
+        find.text('then I drink it in a different place, standing up'),
+        findsOneWidget,
+      );
+      // One at a time.
+      await tap(tester, 'Make a plan for stress');
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      await type(tester, 'I  call my sister ');
+      await tap(tester, 'Save');
+      expect(find.text('then I call my sister'), findsOneWidget);
+      expect(find.textContaining('Make a plan for'), findsNothing);
+      await tap(tester, 'If I get stressed,');
+      await tap(tester, 'Remove');
+      expect((await store.load()).ifThens.keys, [Trigger.teaOrCoffee]);
+    });
+
+    testWidgets('offers no plan while too little is known', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Plan');
+      expect(find.text('If it gets hard'), findsNothing);
+    });
+
+    for (final (size, text) in const [
+      (Size(320, 568), 1.0),
+      (Size(360, 640), 1.0),
+      (Size(360, 640), 2.0),
+      (Size(851, 393), 1.0),
+      (Size(851, 393), 2.0),
+      (Size(1200, 900), 1.0),
+    ]) {
+      testWidgets('fits ${size.width.round()} by ${size.height.round()} at '
+          'text size $text', (tester) async {
+        await live();
+        await lived([Trigger.meal, Trigger.stress]);
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        await open(tester);
+        await hold(tester);
+        // Anything that does not fit throws, and fails the test.
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(chip('Other'));
+        await tester.pumpAndSettle();
+        await tap(tester, 'Other');
+        expect((await triggers()).last, Trigger.other);
+        // The way there is another one on a wide screen.
+        tester.view.physicalSize = const Size(400, 900);
+        await tester.pumpAndSettle();
+        await go(tester, 'Plan');
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tap(tester, 'Make a plan for after a meal');
+        await tap(tester, '… wash the dishes straight away');
+        tester.view.physicalSize = const Size(400, 900);
+        await tester.pumpAndSettle();
+        await go(tester, 'Trends');
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tap(tester, 'What sets it off');
+        await tap(tester, '8 Mar, 9:00 AM');
+        await tap(tester, 'Remove');
+        expect((await triggers()).last, isNull);
+      });
+    }
+  });
+
   group('milestones', () {
     /// Enters these totals from 1 March on. It is the morning after them.
     Future<void> lived(List<int> totals) async {

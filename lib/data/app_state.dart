@@ -6,6 +6,7 @@ import 'milestones.dart';
 import 'money.dart';
 import 'notices.dart';
 import 'plan.dart';
+import 'triggers.dart';
 import 'week_summary.dart';
 
 /// Days without the app after which it asks about them (ADR-0018).
@@ -163,6 +164,8 @@ class AppSnapshot {
     this.plan,
     this.breathing,
     this.cravings = const CravingLog(),
+    this.triggers = const TriggerLog(),
+    this.ifThens = const {},
     this.place,
     this.habits = const Habits(),
     this.askSmokeFree = false,
@@ -247,6 +250,15 @@ class AppSnapshot {
   final BreathingWeek? breathing;
 
   final CravingLog cravings;
+
+  final TriggerLog triggers;
+
+  /// What the user wants to do instead of smoking, in the words after "then I".
+  final Map<Trigger, String> ifThens;
+
+  /// The most common trigger that has no if-then plan yet.
+  Trigger? get missingIfThen =>
+      triggers.common.where((t) => !ifThens.containsKey(t)).firstOrNull;
 
   /// Whether this is someone who may want help with a craving. They go on after
   /// stopping, so also for whoever once said that they smoke.

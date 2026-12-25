@@ -8,6 +8,7 @@ import 'breathe_screen.dart';
 import 'craving_screen.dart';
 import 'goal_card.dart';
 import 'health_chart.dart';
+import 'if_then_sheet.dart';
 import 'theme.dart';
 import 'trends_screen.dart' show ChartCard, seriesColours;
 import 'week_card.dart';
@@ -144,6 +145,8 @@ class PlanScreen extends ConsumerWidget {
               onStart: start,
               onDrop: () => run((s) => s.dropStep()),
               onMask: (on) => run((s) => s.setN95(on)),
+              onWithout: (done) =>
+                  run((s) => s.tickWithout(week.running!.step.trigger!, done)),
               onPurifier: () => run((s) => s.updateHabits(purifier: true)),
             ),
           ],
@@ -169,6 +172,10 @@ class PlanScreen extends ConsumerWidget {
           if (week.past.isNotEmpty) ...[
             const SizedBox(height: 12),
             EarlierSteps(week.past),
+          ],
+          if (app.ifThens.isNotEmpty || app.missingIfThen != null) ...[
+            const SectionTitle('If it gets hard'),
+            IfThenCard(plans: app.ifThens, missing: app.missingIfThen),
           ],
           if (asksStopDay) ...[
             const SectionTitle('Is it time to pick a day to stop?'),
