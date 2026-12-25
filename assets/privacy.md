@@ -4,7 +4,7 @@ Last changed on 25 December 2026.
 
 FeFu shows a digital lung that breathes your air and shares your smoking habits. For that it needs some data about you. This page says which data, why, where it goes and how you delete it.
 
-In short: FeFu has no ads and sells nothing about you. It does not measure how you use the app, and sends no crash reports. There is nothing to buy in it. You can take a copy of your data or delete all of it in Settings.
+In short: FeFu has no ads and sells nothing about you. It does not measure how you use the app, and sends no crash reports. If you buy a lung, the store of your phone takes the payment, and we never see your name or your card. You can take a copy of your data or delete all of it in Settings.
 
 FeFu is for people aged 18 and over.
 
@@ -19,6 +19,7 @@ You enter most of this yourself:
 - **Your plan,** steps, goals and milestones, and what you want to do instead of smoking, in your own words if you like.
 - **Your places:** each city you pick and each rough area you were in with the app open, and when. The lung needs them to know the air it has breathed.
 - **Your settings,** and the names of your lungs.
+- **What you paid for a lung,** if you did: which item, when, and whether its lung has died.
 - **A random number for each device,** so that only one of them sets the place.
 
 What you say about smoking and cravings is information about your health. It is used only to work out how your lung is doing, to help you with a craving, to show what you have saved, to plan with you, and to remind you.
@@ -53,6 +54,14 @@ Google delivers the message, on an iPhone together with Apple, and so sees its w
 
 If you switch the alerts off, the address is deleted, here and at Google. All other notifications are made on your phone, and nobody else sees them.
 
+## Buying a lung
+
+Where FeFu sells lungs, Google Play or Apple’s App Store takes the payment, by their own rules. They know who you are and what you bought. We do not get your name, your address or your card from them.
+
+Our server asks the store whether a payment is real and whether it was given back. For each payment it keeps the store’s number for it, the item, when it was made, a random number that ties together what one store account has bought, and whether its lung has died or was replaced for free. The store does not learn anything about your lung or your smoking, except that a later lung is only for sale after an earlier one died.
+
+**This is kept when you delete your data,** but no longer says whose it was. Without it “Restore purchase” could not bring back what you paid for, and a lung that died could come back for free. The purchase itself also stays with the store.
+
 ## Pictures you share
 
 You can share a picture of your progress, a milestone, your week or a comparison. It is made on your device. You see it first, and your city, your cigarettes and your lung’s name are on it only if you turn them on. A comparison also says what it is about, for example “What if I smoked less?”. It goes only to the app or person you pick, and what they do with it is up to them. Where the share menu does not open, as in some browsers, it is saved as a file instead. FeFu does not send it anywhere, and does not note that you shared it. The last picture stays in FeFu’s temporary files until you share another one or delete your data.
@@ -63,6 +72,7 @@ You can share a picture of your progress, a milestone, your week or a comparison
 - **Open-Meteo** gives us the air quality and finds cities. Our server sends it the square of about 11 km, or the city name you typed, but nothing about who asked. It deletes its logs after 90 days.
 - **Google Firebase** delivers the air alerts, on phones where they are on.
 - **Google,** if you sign in with it.
+- **Google Play or Apple,** if you buy a lung: our server names the payment it asks about.
 - **The location service of your device or browser,** for your position and country, as said above.
 - **Google,** if you use FeFu in a web browser: the browser loads parts of the app and its letters from Google’s servers, which see your internet address.
 
@@ -73,14 +83,16 @@ Nobody else gets your data. It is never sold and never used for ads.
 - Your data stays until you delete it. FeFu needs all of it, because your lung is worked out from its whole life.
 - How many times you asked for new air is counted each day, to protect the server. The count is deleted on a later day, as soon as anyone asks for air.
 - Supabase keeps technical logs, which can hold your internet address, for about a day.
+- What is kept about a payment stays, because a lung is yours for as long as it lives. So does the store’s own list of what you bought.
+- How many payments were checked for you is counted each day, to protect the server, and deleted on a later day.
 - The phone’s address for alerts is deleted when you switch them off. Our server also deletes it after 270 days without opening FeFu. Google can take up to 180 days to remove it from its systems.
 - The air of each square stays on our server. It does not say who asked for it.
 
 ## Take a copy, or delete everything
 
 - **Copy:** Settings, Your data, Export my data. You get one file that any spreadsheet opens. FeFu keeps no copy of it, so the file stays wherever you put it, until you delete it yourself.
-- **Delete:** Settings, Your data, Delete my data. This deletes everything on this device and on our server, with your account. It cannot be undone. What is left are the technical logs, for about a day, and the alert address, until Google has removed it.
-- **Settings is not always there.** After some days away FeFu first asks how they were. After a lung’s death, Settings comes back once you start a new lung.
+- **Delete:** Settings, Your data, Delete my data. This deletes everything on this device and on our server, with your account. It cannot be undone. What is left are the technical logs, for about a day, the alert address, until Google has removed it, and payments without your account, as said under “Buying a lung”.
+- **Settings is not always there.** After some days away FeFu first asks how they were. After a lung’s death, Settings comes back once you start a new lung or choose “Not now”.
 - **Other devices** keep their own copy. Delete it on each one.
 - **If this device is signed out of Google** while your lung is saved there, sign in first. Otherwise only the copy on this device is deleted.
 - **If you removed the app** without deleting first, your data is still on our server. Google also keeps the alert address, because only the app can delete it: switch the alerts off before you remove FeFu. If you had signed in with Google, install FeFu again, sign in, and delete your data there. Otherwise write to us. We need the number of your hidden account, which is in the exported file. Without it we cannot tell which data is yours.

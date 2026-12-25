@@ -11,6 +11,7 @@ import 'data/app_store.dart';
 import 'data/database.dart';
 import 'services/air_alerts.dart';
 import 'services/air_api.dart';
+import 'services/app_store_shop.dart';
 import 'services/device_air_alerts.dart';
 import 'services/device_file_saver.dart';
 import 'services/device_google_accounts.dart';
@@ -19,8 +20,10 @@ import 'services/device_picture_sharer.dart';
 import 'services/device_places.dart';
 import 'services/device_reminders.dart';
 import 'services/google_accounts.dart';
+import 'services/google_play_shop.dart';
 import 'services/home_widget.dart';
 import 'services/land_file.dart';
+import 'services/lung_shop.dart';
 import 'services/reminders.dart';
 import 'services/supabase_cloud.dart';
 
@@ -30,6 +33,19 @@ const _key = String.fromEnvironment('SUPABASE_KEY');
 
 /// Empty until the owner has set up Google sign-in, which is not offered then.
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+
+/// Off until the owner has set up both stores (README.md, Selling). While it is
+/// off, every new lung is free for life.
+const _sellLungs = bool.fromEnvironment('SELL_LUNGS');
+
+/// Lungs are sold on phones only (ADR-0035), and only where our server can
+/// check what was paid.
+LungShop _shop({required bool hasServer}) => switch (defaultTargetPlatform) {
+  _ when kIsWeb || !_sellLungs || !hasServer => const NoLungShop(),
+  TargetPlatform.android => GooglePlayShop(),
+  TargetPlatform.iOS => AppStoreShop(),
+  _ => const NoLungShop(),
+};
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +66,7 @@ Future<void> main() async {
   final AirApi air = supabase == null
       ? const DevelopmentAirApi()
       : ServerAirApi(supabase);
+  final shop = _shop(hasServer: configured);
 
   runApp(
     LungApp(
@@ -67,7 +84,9 @@ Future<void> main() async {
           clock: DateTime.now,
           air: air,
           loadLand: loadLand,
+          sells: shop.available,
         ),
+        shop: shop,
         places: DevicePlaces(air),
         reminders: DeviceReminders.supported
             ? DeviceReminders()

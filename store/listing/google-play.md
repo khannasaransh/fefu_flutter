@@ -1,6 +1,6 @@
 # Google Play listing
 
-These texts are for the first release that sells lungs. **Upload them only once buying is built** (tickets [42](../../docs/tickets/42-buy-first-lung.md) and [43](../../docs/tickets/43-buy-next-lung.md)). For a test version before that, leave out the part “WHAT IT COSTS”: the store text has to match the app. For the same reason, leave out the sentence about much worse air until bad-air alerts are turned on (ticket [22](../../docs/tickets/22-bad-air-alerts.md)).
+These texts are for the first release that sells lungs. **Upload them only once buying is switched on** ([README, Selling](../../README.md#selling)). For a test version before that, leave out the part “WHAT IT COSTS”: the store text has to match the app. For the same reason, leave out the sentence about much worse air until bad-air alerts are turned on (ticket [22](../../docs/tickets/22-bad-air-alerts.md)).
 
 ## App name (30)
 

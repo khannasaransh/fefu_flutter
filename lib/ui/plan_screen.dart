@@ -21,8 +21,9 @@ class PlanScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final app = ref.watch(appProvider).value;
-    final lung = app?.lung, plan = app?.plan;
-    if (app == null || lung == null || plan == null) return const Scaffold();
+    if (app == null) return const Scaffold();
+    final lung = app.lung, plan = app.plan;
+    if (lung == null || plan == null) return _WithoutLung(app);
     final text = Theme.of(context).textTheme;
     Future<void> run(Future<void> Function(AppStore) change) =>
         ref.read(appProvider.notifier).run(change);
@@ -132,7 +133,13 @@ class PlanScreen extends ConsumerWidget {
               if (app.offersCravingHelp) const CravingButton(),
             ],
           ),
-          if (plan.withPlan == null) ...[
+          if (app.isPaused) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${lung.name} is paused, so nothing here changes it now. Your own '
+              'steps go on.',
+            ),
+          ] else if (plan.withPlan == null) ...[
             const SizedBox(height: 8),
             Text(_situation(lung.name, plan)),
           ],
@@ -198,7 +205,7 @@ class PlanScreen extends ConsumerWidget {
             const SectionTitle('Your final goal'),
             chooser(),
           ],
-          if (plan.withPlan case final then?) ...[
+          if (plan.withPlan case final then? when !app.isPaused) ...[
             SectionTitle('${lung.name} in $planDays days'),
             Text(_situation(lung.name, plan)),
             const SizedBox(height: 12),
@@ -218,7 +225,7 @@ class PlanScreen extends ConsumerWidget {
               ),
             ),
           ],
-          if (options.isNotEmpty) ...[
+          if (options.isNotEmpty && !app.isPaused) ...[
             SectionTitle(
               'What ${smokes ? 'else ' : ''}would help in $planDays days',
             ),
@@ -234,7 +241,7 @@ class PlanScreen extends ConsumerWidget {
               ),
             ],
           ],
-          if (plan.airIsFine) ...[
+          if (plan.airIsFine && !app.isPaused) ...[
             const SizedBox(height: 12),
             Card(
               child: ListTile(
@@ -247,27 +254,13 @@ class PlanScreen extends ConsumerWidget {
               ),
             ),
           ],
-          const SectionTitle('Slow breathing'),
-          BreathingCard(
-            week: app.breathing,
-            name: lung.name,
-            onAdd: () => run((s) => s.practiseBreathing(true)),
-            onRemove: () => run((s) => s.practiseBreathing(false)),
-          ),
+          _Breathing(app),
           const SectionTitle('Good to know'),
           Card(
             child: Column(
               children: [
                 if (smokes || plan.goal != null) ...[
-                  ListTile(
-                    leading: const Icon(Icons.support_agent),
-                    title: const Text('Help with stopping'),
-                    subtitle: Text(
-                      '${quitline(app.place?.country)}\n'
-                      'Support and medicine both raise your chances. Ask a '
-                      'doctor or pharmacist what suits you.',
-                    ),
-                  ),
+                  _HelpWithStopping(app.place?.country),
                   const Divider(height: 1),
                 ],
                 ExpansionTile(
@@ -312,6 +305,78 @@ class PlanScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// What of the plan is about the user alone, while there is no lung.
+class _WithoutLung extends ConsumerWidget {
+  const _WithoutLung(this.app);
+  final AppSnapshot app;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    body: PageBody(
+      children: [
+        const PageTitle('Plan'),
+        const SizedBox(height: 8),
+        const Text(
+          'Your weekly steps go by a lung, so they come back with a new one. '
+          'What helps you is still here.',
+        ),
+        if (app.offersCravingHelp) ...[
+          const SizedBox(height: 20),
+          const CravingButton(),
+        ],
+        if (app.ifThens.isNotEmpty || app.missingIfThen != null) ...[
+          const SectionTitle('If it gets hard'),
+          IfThenCard(plans: app.ifThens, missing: app.missingIfThen),
+        ],
+        _Breathing(app),
+        if (app.smokeFreeDays != null) ...[
+          const SectionTitle('Good to know'),
+          Card(child: _HelpWithStopping(app.place?.country)),
+        ],
+      ],
+    ),
+  );
+}
+
+class _Breathing extends ConsumerWidget {
+  const _Breathing(this.app);
+  final AppSnapshot app;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void practise(bool on) =>
+        ref.read(appProvider.notifier).run((s) => s.practiseBreathing(on));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Slow breathing'),
+        BreathingCard(
+          week: app.breathing,
+          name: app.lung?.name ?? appName,
+          onAdd: () => practise(true),
+          onRemove: () => practise(false),
+        ),
+      ],
+    );
+  }
+}
+
+class _HelpWithStopping extends StatelessWidget {
+  const _HelpWithStopping(this.country);
+  final String? country;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.support_agent),
+    title: const Text('Help with stopping'),
+    subtitle: Text(
+      '${quitline(country)}\n'
+      'Support and medicine both raise your chances. Ask a doctor or '
+      'pharmacist what suits you.',
+    ),
+  );
 }
 
 String _situation(String name, LungPlan plan) {

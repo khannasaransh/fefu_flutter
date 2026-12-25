@@ -18,6 +18,7 @@ class NoticePlan {
   const NoticePlan({
     required this.now,
     required this.lung,
+    required this.isPausedAt,
     required this.lungAhead,
     required this.lungAt,
     required this.week,
@@ -31,6 +32,10 @@ class NoticePlan {
 
   final DateTime now;
   final Lung lung;
+
+  /// Whether the lung stands still then. Nothing about it is told, and nobody is
+  /// asked anything for it (ADR-0052).
+  final bool Function(DateTime) isPausedAt;
 
   /// The lung [daysAhead] from now, if nothing more is logged. Null when the
   /// user was away and has not answered for those days yet.
@@ -67,6 +72,7 @@ class NoticePlan {
       List<Milestone> milestones = const [],
     }) {
       if (at == null || switchedOff.contains(type)) return;
+      if (type.isAboutLung && isPausedAt(at)) return;
       wanted.add(_notice(type, at, milestones: milestones));
     }
 

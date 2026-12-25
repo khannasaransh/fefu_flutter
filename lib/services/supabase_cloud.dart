@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/database.dart';
+import '../data/purchases.dart';
 import '../data/record_cloud.dart';
 import 'air_api.dart';
 
@@ -82,6 +83,45 @@ class SupabaseCloud implements RecordCloud {
   Future<void> stopAlerts(String address) => _supabase
       .rpc<void>('stop_alerts', params: {'phone': address})
       .timeout(serverPatience);
+
+  @override
+  Future<PurchaseAnswer> settlePurchases(
+    List<StoreClaim> claims,
+    List<HeldPurchase> held, {
+    required bool take,
+    String? payingAt,
+  }) async {
+    final response = await _supabase.functions
+        .invoke(
+          'purchases',
+          body: {
+            'claims': [for (final c in claims) c.toJson()],
+            'held': [
+              for (final h in held)
+                {
+                  'id': h.id,
+                  'rev': h.rev,
+                  'replaced': h.replaced,
+                  'spent': h.spent,
+                },
+            ],
+            'take': take,
+            'payingAt': ?payingAt,
+          },
+        )
+        .timeout(serverPatience);
+    final answer = response.data as Map<String, dynamic>;
+    return PurchaseAnswer(
+      purchases: [
+        for (final p in answer['purchases'] as List)
+          ?Purchase.fromJson(p as Map<String, dynamic>),
+      ],
+      elsewhere: answer['elsewhere'] == true,
+      waiting: answer['waiting'] == true,
+      unfinished: answer['unfinished'] == true,
+      known: {...(answer['known'] as List).cast<String>()},
+    );
+  }
 
   @override
   String? get accountId => _supabase.auth.currentUser?.id;

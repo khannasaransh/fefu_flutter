@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
+import 'lung_shop_parts.dart';
 import 'my_data.dart';
 import 'theme.dart';
 import 'words.dart';
@@ -119,6 +120,13 @@ class _WhatIsLost extends ConsumerWidget {
               'Your Google account itself stays. $appName may still be listed '
               'there under connected apps, where you can remove it. Another phone '
               'with this lung keeps its copy until you delete it there too.',
+            ),
+          if (ref.watch(appProvider).value?.owned.sells ?? false)
+            Text(
+              'What you have paid stays with $storeName, so “Restore purchase” '
+              'still works. For that, our server keeps the number of each '
+              'purchase, what it was for, when it was made and whether its '
+              'lung has died. It no longer knows that it was you.',
             ),
           if (account?.signedOut ?? false)
             const Text(

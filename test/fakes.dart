@@ -8,12 +8,109 @@ import 'package:airapp_flutter/services/air_alerts.dart';
 import 'package:airapp_flutter/services/file_saver.dart';
 import 'package:airapp_flutter/services/google_accounts.dart';
 import 'package:airapp_flutter/services/home_widget.dart';
+import 'package:airapp_flutter/services/lung_shop.dart';
 import 'package:airapp_flutter/services/picture_sharer.dart';
 import 'package:airapp_flutter/services/places.dart';
 import 'package:airapp_flutter/services/reminders.dart';
+import 'package:lung_model/lung_model.dart';
 
 const delhi = Place(lat: 28.65, lon: 77.23, label: 'Delhi', country: 'IN');
 const goa = Place(lat: 15.3, lon: 74.1, label: 'Goa', country: 'IN');
+
+/// As if the [lung] had died like this, [daysAgo].
+Future<void> letDie(
+  AppDatabase db,
+  Lung lung,
+  DeathCause cause, {
+  required DateTime at,
+  int daysAgo = 1,
+}) => db
+    .into(db.records)
+    .insert(
+      RecordsCompanion.insert(
+        id: 'died-${lung.id}',
+        kind: 'died',
+        at: at.millisecondsSinceEpoch,
+        day: dayOf(at),
+        payload:
+            '{"lungId":"${lung.id}","cause":"${cause.name}","age":40,'
+            '"day":${dayOf(at) - daysAgo},"averageDose":3}',
+      ),
+    );
+
+/// The store on one phone, with one store account.
+class FakeShop implements LungShop {
+  FakeShop(this.server, this.clock);
+  final FakeServer server;
+  final DateTime Function() clock;
+
+  /// How the next payment ends.
+  var next = Payment.paid;
+  bool offline = false;
+
+  /// What was asked to be paid, in order.
+  final asked = <LungItem>[];
+  final claims = <StoreClaim>[];
+  final finished = <String>{};
+  bool agrees = true;
+  var trials = 0;
+
+  final late = StreamController<void>.broadcast();
+
+  /// A payment that nobody waits for any more.
+  void payLate() {
+    claims.add(server.pay(asked.last, clock()));
+    late.add(null);
+  }
+
+  void _reach() {
+    if (offline) throw Exception('No store');
+  }
+
+  @override
+  String get store => 'google';
+  @override
+  bool get available => true;
+
+  @override
+  Future<Map<LungItem, String>> prices() async {
+    _reach();
+    return const {
+      LungItem.first: '₹200',
+      LungItem.second: '₹400',
+      LungItem.third: '₹700',
+      LungItem.fourth: '₹1,500',
+      LungItem.later: '₹1,500',
+    };
+  }
+
+  @override
+  Future<Payment> buy(LungItem item) async {
+    _reach();
+    asked.add(item);
+    if (next == Payment.paid) claims.add(server.pay(item, clock()));
+    return next;
+  }
+
+  @override
+  Future<bool> startTrial() async {
+    trials++;
+    return agrees;
+  }
+
+  @override
+  Future<List<StoreClaim>> payments() async {
+    _reach();
+    return [...claims];
+  }
+
+  @override
+  Stream<void> get paidLate => late.stream;
+
+  @override
+  Future<void> finish(List<StoreClaim> claims) async =>
+      finished.addAll([for (final c in claims) c.token]);
+}
 
 class FakeAir implements AirSource {
   /// PM2.5 per cell; cells not listed have no data.
@@ -53,6 +150,48 @@ class FakeServer {
   /// The phones that get bad-air alerts, by their address.
   final alerts =
       <String, ({String account, List<int> fullDays, AlertDay told})>{};
+
+  /// What the stores were paid, by their tokens, and for whom it counts. One
+  /// that is not in here is still waited for.
+  final payments = <String, ({Purchase purchase, String? account})>{};
+
+  /// A payment arrives at the store.
+  StoreClaim pay(LungItem item, DateTime at) {
+    final token = 'token${payments.length}';
+    payments[token] = (
+      purchase: Purchase(id: 'p${payments.length}', item: item, boughtAt: at),
+      account: null,
+    );
+    return StoreClaim(store: 'google', item: item, token: token);
+  }
+
+  void refund(StoreClaim claim) =>
+      _change(claim.token, (p) => _copy(p, state: PurchaseState.refunded));
+
+  /// Its lung died of a crisis for good.
+  void spend(StoreClaim claim) =>
+      _change(claim.token, (p) => _copy(p, spent: true));
+
+  void _change(String token, Purchase Function(Purchase) change) {
+    final (:purchase, :account) = payments[token]!;
+    payments[token] = (purchase: change(purchase), account: account);
+  }
+
+  static Purchase _copy(
+    Purchase p, {
+    PurchaseState? state,
+    bool replaced = false,
+    bool spent = false,
+    int? rev,
+  }) => Purchase(
+    id: p.id,
+    item: p.item,
+    boughtAt: p.boughtAt,
+    state: state ?? p.state,
+    replaced: p.replaced || replaced,
+    spent: p.spent || spent,
+    rev: rev ?? p.rev,
+  );
 
   /// The account that each Google account opens.
   final googles = <String, String>{};
@@ -170,6 +309,64 @@ class FakeCloud implements RecordCloud {
     }
   }
 
+  /// Like the real one (supabase/functions/purchases), with one store account.
+  @override
+  Future<PurchaseAnswer> settlePurchases(
+    List<StoreClaim> claims,
+    List<HeldPurchase> held, {
+    required bool take,
+    String? payingAt,
+  }) async {
+    await _reach('settlePurchases');
+    if (payingAt != null && server.broken.contains('store')) {
+      throw Exception('The server cannot ask $payingAt');
+    }
+    final me = accountId!;
+    final moved = <Purchase>[];
+    var elsewhere = false;
+    for (final token in server.payments.keys.toList()) {
+      final (:purchase, :account) = server.payments[token]!;
+      final mine = held.where((h) => h.id == purchase.id).firstOrNull;
+      final claimed = claims.any((c) => c.token == token);
+      if (account != me && (mine != null || claimed)) {
+        final free = account == null || mine?.rev == purchase.rev;
+        if (free || take && claimed) {
+          server.payments[token] = (
+            purchase: FakeServer._copy(
+              purchase,
+              rev: purchase.rev + (free ? 0 : 1),
+            ),
+            account: me,
+          );
+        } else if (mine != null) {
+          moved.add(FakeServer._copy(purchase, state: PurchaseState.moved));
+        } else {
+          elsewhere = true;
+        }
+      }
+      if (mine != null && server.payments[token]!.account == me) {
+        server._change(
+          token,
+          (p) =>
+              FakeServer._copy(p, replaced: mine.replaced, spent: mine.spent),
+        );
+      }
+    }
+    return PurchaseAnswer(
+      purchases: [
+        for (final p in server.payments.values)
+          if (p.account == me) p.purchase,
+        ...moved,
+      ],
+      elsewhere: elsewhere,
+      waiting: claims.any((c) => !server.payments.containsKey(c.token)),
+      known: {
+        for (final c in claims)
+          if (server.payments.containsKey(c.token)) c.token,
+      },
+    );
+  }
+
   @override
   Future<bool> linkGoogle(GoogleProof proof) async {
     final id = await connect();
@@ -206,6 +403,10 @@ class FakeCloud implements RecordCloud {
     server.accounts.remove(accountId);
     server.googles.removeWhere((_, account) => account == accountId);
     server.alerts.removeWhere((_, phone) => phone.account == accountId);
+    server.payments.updateAll(
+      (_, p) =>
+          p.account == accountId ? (purchase: p.purchase, account: null) : p,
+    );
     accountId = null;
   }
 }

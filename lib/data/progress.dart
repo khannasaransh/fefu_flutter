@@ -76,8 +76,10 @@ bool _beatsUsual(Lung lung, Standing now) =>
 List<Progress> progressOf(Lung lung) {
   final today = lung.days.length - 1;
   if (today < _week || lung.states.length <= today) return const [];
-  bool knowsAir(int i) =>
-      _weekUntil(lung, i).every((d) => !lung.days[d].airEstimated);
+  bool knowsAir(int i) => _weekUntil(
+    lung,
+    i,
+  ).every((d) => !lung.days[d].airEstimated && !lung.days[d].paused);
   final now = _standing(lung, today);
   return [
     for (final days in const [null, 30, _week])

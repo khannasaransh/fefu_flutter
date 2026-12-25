@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
@@ -11,24 +12,13 @@ String causeOf(DeathCause cause) => switch (cause) {
   DeathCause.lifespan => 'Reached the end of its lifespan',
 };
 
-/// Shown after a death, until a new lung is started.
-class MemorialScreen extends ConsumerStatefulWidget {
+/// Shown after a death. What a new lung costs is never on this page
+/// (ADR-0035).
+class MemorialScreen extends ConsumerWidget {
   const MemorialScreen({super.key});
-  @override
-  ConsumerState<MemorialScreen> createState() => _MemorialScreenState();
-}
-
-class _MemorialScreenState extends ConsumerState<MemorialScreen> {
-  var _name = '';
-
-  /// Enter can come before the last key is drawn, so this looks again.
-  void _start() {
-    if (_name.isEmpty) return;
-    ref.read(appProvider.notifier).run((s) => s.startNewLung(_name));
-  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(appProvider).value?.memorials.firstOrNull;
     if (m == null) return const Scaffold();
     final text = Theme.of(context).textTheme;
@@ -64,18 +54,9 @@ class _MemorialScreenState extends ConsumerState<MemorialScreen> {
           const SizedBox(height: 12),
           const Text('An estimate from averages, not a prediction about you.'),
           const SizedBox(height: 32),
-          Text('A new, healthy lung is ready', style: text.titleLarge),
-          const SizedBox(height: 16),
-          TextField(
-            maxLength: 20,
-            decoration: const InputDecoration(labelText: 'Name it'),
-            onChanged: (v) => setState(() => _name = v.trim()),
-            onSubmitted: (_) => _start(),
-          ),
-          const SizedBox(height: 12),
           FilledButton(
-            onPressed: _name.isEmpty ? null : _start,
-            child: const Text('Start again'),
+            onPressed: () => context.push('/new-lung'),
+            child: const Text('Continue'),
           ),
         ],
       ),

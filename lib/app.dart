@@ -17,6 +17,7 @@ import 'ui/home_screen.dart';
 import 'ui/looks_screen.dart';
 import 'ui/memorial_screen.dart';
 import 'ui/motion.dart';
+import 'ui/new_lung_screen.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/plan_screen.dart';
 import 'ui/settings_screen.dart';
@@ -58,21 +59,31 @@ class _AppState extends ConsumerState<_App> {
   String? _tapped;
   var _followed = false;
 
+  /// Screens that show nothing without a living lung.
+  static const _aboutTheLung = {
+    '/explore',
+    '/looks',
+    '/compare',
+    '/week',
+    '/share',
+  };
+
   late final _router = GoRouter(
     initialLocation: '/loading',
     refreshListenable: _phase,
     redirect: (context, state) {
       final path = state.uri.path;
-      final only = switch (_phase.value) {
-        null => '/loading',
-        AppPhase.onboarding => '/welcome',
-        AppPhase.catchUp => '/catch-up',
-        AppPhase.dead => '/memorial',
-        AppPhase.alive => null,
-      };
-      if (only != null) return path == only ? null : only;
       const gates = {'/loading', '/welcome', '/catch-up', '/memorial'};
-      return gates.contains(path) ? '/' : null;
+      return switch (_phase.value) {
+        null => path == '/loading' ? null : '/loading',
+        AppPhase.onboarding => path == '/welcome' ? null : '/welcome',
+        AppPhase.catchUp => path == '/catch-up' ? null : '/catch-up',
+        AppPhase.dead =>
+          path == '/memorial' || path == '/new-lung' ? null : '/memorial',
+        AppPhase.noLung =>
+          gates.contains(path) || _aboutTheLung.contains(path) ? '/' : null,
+        AppPhase.alive => gates.contains(path) ? '/' : null,
+      };
     },
     routes: [
       GoRoute(path: '/loading', builder: (_, _) => const _Loading()),
@@ -87,6 +98,10 @@ class _AppState extends ConsumerState<_App> {
       GoRoute(
         path: '/memorial',
         pageBuilder: (_, state) => fadePage(state, const MemorialScreen()),
+      ),
+      GoRoute(
+        path: '/new-lung',
+        pageBuilder: (_, state) => fadePage(state, const NewLungScreen()),
       ),
       GoRoute(
         path: '/explore',
@@ -187,10 +202,13 @@ class _AppState extends ConsumerState<_App> {
     _followTap();
   }
 
+  bool get _canFollow =>
+      _phase.value == AppPhase.alive || _phase.value == AppPhase.noLung;
+
   void _followTap() {
     final path = _tapped;
     if (path == null || _followed) return;
-    if (_phase.value == AppPhase.alive) {
+    if (_canFollow) {
       _followed = true;
       _router.go(path);
     }
@@ -212,7 +230,7 @@ class _AppState extends ConsumerState<_App> {
   Widget build(BuildContext context) {
     ref.listen(appProvider, (_, next) {
       _phase.value = next.value?.phase;
-      if (_phase.value != AppPhase.alive) {
+      if (!_canFollow) {
         _followed = false;
       } else if (_followed) {
         _tapped = null;

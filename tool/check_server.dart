@@ -171,6 +171,52 @@ Future<void> main(List<String> args) async {
               'npx supabase functions deploy alerts --use-api',
   );
 
+  // Purchases (ADR-0052). The settings in the app say whether they are on.
+  const nothing = {'claims': <int>[], 'held': <int>[], 'take': false};
+  final paid = await ask('POST', 'functions/v1/purchases', ann.token, nothing);
+  report(
+    'A user can ask what counts for them, and a stranger cannot',
+    paid.status == 200 &&
+        await refused('POST', 'functions/v1/purchases', null, nothing),
+    'It said: ${paid.status} ${paid.body}. Send it with: '
+        'npx supabase db push --remote, then '
+        'npx supabase functions deploy purchases --use-api',
+  );
+  report(
+    'Nobody sees the payments or says that they paid',
+    await refused('GET', 'rest/v1/purchases', ann.token) &&
+        await refused('PATCH', 'rest/v1/purchases?rev=eq.1', ann.token, {
+          'user_id': ann.id,
+        }) &&
+        await refused('GET', 'rest/v1/purchase_checks', ann.token) &&
+        await refused('POST', 'rest/v1/rpc/spend_purchase_checks', ann.token, {
+          'spender': bob.id,
+          'amount': 1,
+        }),
+    'DO NOT RELEASE, unless they are only missing. Send the database setup '
+        'with: npx supabase db push --remote',
+  );
+  // What the server can only find out by asking a store, with a made-up number.
+  for (final (store, item, secret) in [
+    ('google', 'Google Play', 'GOOGLE_PLAY_SERVICE_ACCOUNT'),
+    ('apple', 'the App Store', 'APPLE_PURCHASE_KEY and its two numbers'),
+  ]) {
+    final made = await ask('POST', 'functions/v1/purchases', ann.token, {
+      'claims': [
+        {'store': store, 'item': 'lung_1', 'token': '1', 'at': 1},
+      ],
+      'held': <int>[],
+      'take': false,
+    });
+    report(
+      'The server can ask $item, and believes no made-up payment',
+      made.status == 200 && jsonEncode(made.body).contains('"purchases":[]'),
+      made.status == 503
+          ? 'It has no $secret yet. README.md says how (Selling).'
+          : 'It said: ${made.status} ${made.body}',
+    );
+  }
+
   // Deleting (ADR-0042). Both have a record, to see whose goes.
   const delete = 'rest/v1/rpc/delete_my_account';
   await ask('POST', records, bob.token, record(bob.id, 'check'));

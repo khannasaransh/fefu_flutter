@@ -1,6 +1,6 @@
 # ADR-0042: Export and delete my data
 
-**Status:** Proposed · 2026-12-24 · Makes one exception to ADR-0010 · With a Google account: [ADR-0044](0044-google-sign-in.md) · Ticket [15](../tickets/15-export-and-delete-data.md)
+**Status:** Proposed · 2026-12-24 · Makes one exception to ADR-0010 · With a Google account: [ADR-0044](0044-google-sign-in.md) · What stays of a purchase: [ADR-0052](0052-how-buying-works.md) · Ticket [15](../tickets/15-export-and-delete-data.md)
 
 ## Context
 App stores and privacy laws expect that users can get a copy of their data and delete it. Records are append-only, and users have no right to delete them on the server (ADR-0010).

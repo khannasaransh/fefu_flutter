@@ -7,6 +7,7 @@ import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/data/land.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
+import 'package:airapp_flutter/services/lung_shop.dart';
 import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:airapp_flutter/ui/motion.dart';
@@ -35,6 +36,7 @@ void main() {
   late FakePictureSharer pictures;
   late FakeCloud cloud;
   late FakeGoogle google;
+  late LungShop shop;
   late AppStore store;
 
   // The map that comes with the app.
@@ -68,6 +70,7 @@ void main() {
     pictures = FakePictureSharer();
     cloud = FakeCloud();
     google = FakeGoogle();
+    shop = const NoLungShop();
     store = AppStore(
       db: db,
       clock: () => now,
@@ -100,6 +103,7 @@ void main() {
           files: files,
           pictures: pictures,
           googleAccounts: google,
+          shop: shop,
           cloud: cloud,
         ),
       ),
@@ -110,6 +114,7 @@ void main() {
   Future<void> tap(WidgetTester tester, String text) async {
     final target = find.text(text).last;
     await tester.ensureVisible(target);
+    await tester.pump();
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
@@ -1935,6 +1940,9 @@ void main() {
     expect(find.text('Puff has died'), findsOneWidget);
     expect(find.textContaining('crisis'), findsOneWidget);
     expect(find.textContaining('60'), findsWidgets);
+    // The memorial comes first, alone.
+    expect(find.byType(TextField), findsNothing);
+    await tap(tester, 'Continue');
     await type(tester, 'Second Wind');
     await tap(tester, 'Start again');
     expect(find.text('Today Second Wind has breathed'), findsOneWidget);
@@ -1950,6 +1958,7 @@ void main() {
     now = DateTime(2026, 5, 29, 9);
     await store.answerCatchUp(60);
     await open(tester);
+    await tap(tester, 'Continue');
     await tester.ensureVisible(find.byType(TextField));
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
@@ -1958,18 +1967,375 @@ void main() {
     expect(find.text('Today Second Wind has breathed'), findsOneWidget);
   });
 
+  group('selling lungs', () {
+    late FakeShop till;
+    setUp(() {
+      shop = till = FakeShop(cloud.server, () => now);
+      store = AppStore(
+        db: db,
+        clock: () => now,
+        air: air,
+        loadLand: () async => land,
+        sells: true,
+      );
+    });
+
+    Future<void> toTrial(WidgetTester tester) async {
+      await toAge(tester);
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Yes');
+      await type(tester, '5');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Use my location');
+    }
+
+    /// Seven days and a night after its birth.
+    Future<void> pause(WidgetTester tester) async {
+      await live(baseline: 0);
+      now = now.add(const Duration(days: 8));
+      await open(tester);
+    }
+
+    Future<void> die(DeathCause cause) async {
+      now = now.add(const Duration(days: 1));
+      await letDie(db, (await store.load()).lung!, cause, at: now);
+    }
+
+    testWidgets('the free days start after their terms', (tester) async {
+      await toTrial(tester);
+      expect(find.text('7 days free'), findsOneWidget);
+      expect(find.textContaining('pauses until you buy it'), findsOneWidget);
+      expect(find.textContaining('₹200, once'), findsOneWidget);
+      expect(find.textContaining('the next one costs ₹400'), findsOneWidget);
+      expect((await store.load()).phase, AppPhase.onboarding);
+      await tap(tester, 'Start 7 free days');
+      await tap(tester, 'Turn on reminders');
+      expect(find.text('Today FeFu has breathed'), findsOneWidget);
+      expect(till.trials, 1);
+      await go(tester, 'Settings');
+      expect(
+        find.text('Free until 8 Mar, 9:00 AM. Then it pauses until you buy it'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('free days that the store does not confirm do not start', (
+      tester,
+    ) async {
+      till.agrees = false;
+      await toTrial(tester);
+      await tap(tester, 'Start 7 free days');
+      expect(find.textContaining('have not started'), findsOneWidget);
+      expect((await store.load()).phase, AppPhase.onboarding);
+    });
+
+    testWidgets('without the store the free days still start', (tester) async {
+      till.offline = true;
+      await toTrial(tester);
+      expect(find.textContaining('cannot be reached now'), findsOneWidget);
+      till.offline = false;
+      await tap(tester, 'Try again');
+      expect(find.textContaining('₹200, once'), findsOneWidget);
+      till.offline = true;
+      await tap(tester, 'Start 7 free days');
+      await tap(tester, 'Not now');
+      expect((await store.load()).owned.trialEnd, DateTime(2026, 3, 8, 9));
+    });
+
+    testWidgets('after a new install, a purchase is brought back first', (
+      tester,
+    ) async {
+      final claim = cloud.server.pay(LungItem.first, now);
+      till.claims.add(claim);
+      await toTrial(tester);
+      await tap(tester, 'Restore purchase');
+      expect(find.text('Your purchase is back'), findsOneWidget);
+      expect(find.textContaining('sign in with Google'), findsOneWidget);
+      await tap(tester, 'Continue');
+      await tap(tester, 'Not now');
+      expect((await store.load()).owned.isBought, isTrue);
+      expect(till.trials, 0);
+    });
+
+    testWidgets('nothing on the home screen asks for money in the free days', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      expect(find.textContaining('₹'), findsNothing);
+      expect(find.textContaining('uy'), findsNothing);
+      expect(find.textContaining('free'), findsNothing);
+    });
+
+    testWidgets('a paused lung stands still, and buying lets it go on', (
+      tester,
+    ) async {
+      await pause(tester);
+      expect(find.text('Puff is paused'), findsOneWidget);
+      expect(find.textContaining('₹'), findsNothing);
+      await hold(tester);
+      expect(find.text('1 smoked'), findsOneWidget);
+      await tap(tester, 'Go on');
+      expect(find.text('₹200, once'), findsOneWidget);
+      expect(find.textContaining('the next one costs ₹400'), findsOneWidget);
+      await tap(tester, 'Buy for ₹200');
+      expect(till.asked, [LungItem.first]);
+      expect(find.textContaining('Puff is yours'), findsOneWidget);
+      expect(find.text('Puff is paused'), findsNothing);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
+      expect(till.finished, hasLength(1));
+      await go(tester, 'Settings');
+      expect(find.text('Yours, as long as it lives'), findsOneWidget);
+      expect(find.text('₹400'), findsOneWidget);
+    });
+
+    testWidgets('going back from the store costs nothing', (tester) async {
+      await pause(tester);
+      await tap(tester, 'Go on');
+      till.next = Payment.cancelled;
+      await tap(tester, 'Buy for ₹200');
+      expect(find.text('Nothing was paid.'), findsOneWidget);
+      till.next = Payment.failed;
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('did not go through'), findsOneWidget);
+      await tap(tester, 'Not now');
+      expect(find.text('Puff is paused'), findsOneWidget);
+    });
+
+    testWidgets('no money is taken while our server cannot be reached', (
+      tester,
+    ) async {
+      await pause(tester);
+      await tap(tester, 'Go on');
+      cloud.offline = true;
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('This needs a connection'), findsOneWidget);
+      expect(till.asked, isEmpty);
+      // Nor while the server could not check the payment.
+      cloud.offline = false;
+      cloud.server.broken.add('store');
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('This needs a connection'), findsOneWidget);
+      expect(till.asked, isEmpty);
+    });
+
+    testWidgets('nobody pays another price than the one they saw', (
+      tester,
+    ) async {
+      await pause(tester);
+      await tap(tester, 'Go on');
+      // From before, with a lung that has died since.
+      final claim = cloud.server.pay(LungItem.first, now);
+      cloud.server.spend(claim);
+      till.claims.add(claim);
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('the price is another one'), findsOneWidget);
+      expect(till.asked, isEmpty);
+      expect(find.text('₹400, once'), findsOneWidget);
+    });
+
+    testWidgets('a slow payment unlocks the lung when it arrives', (
+      tester,
+    ) async {
+      await pause(tester);
+      await tap(tester, 'Go on');
+      till.next = Payment.waiting;
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('do not pay again'), findsOneWidget);
+      await tap(tester, 'Not now');
+      till.payLate();
+      await tester.pumpAndSettle();
+      expect(find.text('Puff is paused'), findsNothing);
+    });
+
+    testWidgets('a payment from before the app was closed is found', (
+      tester,
+    ) async {
+      await pause(tester);
+      await tap(tester, 'Go on');
+      till.next = Payment.waiting;
+      await tap(tester, 'Buy for ₹200');
+      till.claims.add(cloud.server.pay(LungItem.first, now));
+      await open(tester);
+      expect(find.text('Puff is paused'), findsNothing);
+      // And it is not paid a second time.
+      expect(till.asked, hasLength(1));
+    });
+
+    testWidgets('a payment that our server does not find stays open', (
+      tester,
+    ) async {
+      await live();
+      till.claims.addAll([
+        cloud.server.pay(LungItem.first, now),
+        const StoreClaim(store: 'apple', item: LungItem.later, token: 'odd'),
+      ]);
+      await open(tester);
+      expect(till.finished, {'token0'});
+    });
+
+    testWidgets('closing the page while restoring is fine', (tester) async {
+      await pause(tester);
+      await tap(tester, 'Go on');
+      till.claims.add(cloud.server.pay(LungItem.first, now));
+      final answer = Completer<void>();
+      cloud.slow = answer.future;
+      await tester.ensureVisible(find.text('Restore purchase'));
+      await tester.pump();
+      await tester.tap(find.text('Restore purchase'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Your purchase is here.'), findsOneWidget);
+      expect(find.text('Puff is paused'), findsNothing);
+    });
+
+    testWidgets('a refund pauses the lung and says why', (tester) async {
+      await live(baseline: 0);
+      final claim = cloud.server.pay(LungItem.first, now);
+      till.claims.add(claim);
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.text('Yours, as long as it lives'), findsOneWidget);
+      cloud.server.refund(claim);
+      now = now.add(const Duration(days: 9));
+      await open(tester);
+      await tap(tester, 'Go on');
+      expect(find.textContaining('was given back'), findsOneWidget);
+      expect(find.text('₹200, once'), findsOneWidget);
+    });
+
+    testWidgets('after a crisis comes the memorial, and then the price', (
+      tester,
+    ) async {
+      await live(baseline: 0);
+      till.claims.add(cloud.server.pay(LungItem.first, now));
+      await open(tester);
+      now = now.add(const Duration(days: 40));
+      await die(DeathCause.crisis);
+      await open(tester);
+      expect(find.text('Puff has died'), findsOneWidget);
+      expect(find.textContaining('₹'), findsNothing);
+      await tap(tester, 'Continue');
+      expect(find.text('Puff has died'), findsNothing);
+      expect(find.text('₹400, once'), findsOneWidget);
+      await tap(tester, 'Buy for ₹400');
+      expect(till.asked, [LungItem.second]);
+      await type(tester, 'Second Wind');
+      await tap(tester, 'Start again');
+      expect(find.text('Today Second Wind has breathed'), findsOneWidget);
+      expect((await store.load()).owned.isBought, isTrue);
+    });
+
+    testWidgets('after "Not now" all that is free still works', (tester) async {
+      await live();
+      till.claims.add(cloud.server.pay(LungItem.first, now));
+      await open(tester);
+      now = now.add(const Duration(days: 40));
+      await die(DeathCause.crisis);
+      await open(tester);
+      await tap(tester, 'Continue');
+      await tap(tester, 'Not now');
+      expect(find.text('No lung for now'), findsOneWidget);
+      final card = find.ancestor(
+        of: find.text('No lung for now'),
+        matching: find.byType(Card),
+      );
+      expect(tester.getSize(card).height, lessThan(120));
+      expect(find.textContaining('AQI'), findsOneWidget);
+      await hold(tester);
+      expect(find.text('1 smoked'), findsOneWidget);
+      // The question about what set it off.
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'I want to smoke');
+      expect(find.text('Glad you’re here.'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      await go(tester, 'Plan');
+      expect(find.text('Help with stopping'), findsOneWidget);
+      await go(tester, 'Trends');
+      expect(find.textContaining('Puff, reached'), findsOneWidget);
+      await go(tester, 'Settings');
+      expect(find.text('Export my data'), findsOneWidget);
+      expect(find.text('Delete my data'), findsOneWidget);
+      // Later, for the same price.
+      now = now.add(const Duration(days: 60));
+      await open(tester);
+      await tap(tester, 'New lung');
+      expect(find.text('₹400, once'), findsOneWidget);
+    });
+
+    testWidgets('after old age a new lung starts without the store', (
+      tester,
+    ) async {
+      await live(baseline: 0);
+      till.claims.add(cloud.server.pay(LungItem.first, now));
+      await open(tester);
+      now = now.add(const Duration(days: 40));
+      await die(DeathCause.lifespan);
+      await open(tester);
+      await tap(tester, 'Continue');
+      expect(find.textContaining('nothing more to pay'), findsOneWidget);
+      await type(tester, 'Second Wind');
+      await tap(tester, 'Start again');
+      expect(find.text('Today Second Wind has breathed'), findsOneWidget);
+      expect(till.asked, isEmpty);
+    });
+
+    testWidgets('from the fourth on, the price no longer goes up', (
+      tester,
+    ) async {
+      await live(baseline: 0);
+      for (final item in [LungItem.first, LungItem.second, LungItem.third]) {
+        till.claims.add(cloud.server.pay(item, now));
+      }
+      await open(tester);
+      await go(tester, 'Settings');
+      expect(find.text('₹1,500'), findsOneWidget);
+      expect(find.textContaining('no longer goes up'), findsOneWidget);
+    });
+
+    testWidgets('deleting says what stays about a purchase', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Delete my data');
+      expect(
+        find.textContaining('What you have paid stays with Google Play'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      await pause(tester);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tap(tester, 'Go on');
+      expect(tester.takeException(), isNull);
+      await tap(tester, 'Not now');
+      await go(tester, 'Settings');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('the widget outside the app', () {
     testWidgets('changes with every cigarette logged and taken back', (
       tester,
     ) async {
       await live();
       await open(tester);
-      final before = homeWidget.shown!.lung!.breathedToday;
+      final before = homeWidget.shown!.breathedToday;
       await hold(tester);
-      expect(homeWidget.shown!.lung!.breathedToday, before + 1);
+      expect(homeWidget.shown!.breathedToday, before + 1);
       await tester.tap(find.byTooltip('Undo the last one'));
       await tester.pumpAndSettle();
-      expect(homeWidget.shown!.lung!.breathedToday, before);
+      expect(homeWidget.shown!.breathedToday, before);
     });
 
     testWidgets('hears that there is no lung, too', (tester) async {

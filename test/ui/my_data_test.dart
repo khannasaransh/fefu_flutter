@@ -204,6 +204,26 @@ void main() {
     ]);
   });
 
+  test('says what was paid, and never the store’s number for it', () async {
+    final server = FakeServer(), cloud = FakeCloud(server);
+    final claim = server.pay(LungItem.first, now);
+    await store.settlePurchases(cloud, [claim]);
+    server.refund(claim);
+    now = now.add(const Duration(days: 2));
+    await store.settlePurchases(cloud, [claim]);
+    await store.waitWithNewLung();
+    final lines = await exported();
+    expect(
+      [for (final l in lines) '${l[2]}: ${l[3]}'],
+      containsAllInOrder([
+        'Purchase: First lung. Paid on 1 Mar 2026',
+        'Purchase: First lung. Paid on 1 Mar 2026. Given back by the store',
+        'No new lung for now: ',
+      ]),
+    );
+    expect('$lines', isNot(contains(claim.token)));
+  });
+
   test('so do the things that happen to the lung', () async {
     final day = dayOf(DateTime(2026, 3, 2));
     RecordRow row(String id, String kind, Map<String, Object?> payload) =>

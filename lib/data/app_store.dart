@@ -16,6 +16,7 @@ import 'money.dart';
 import 'notice_plan.dart';
 import 'notices.dart';
 import 'plan.dart';
+import 'purchases.dart';
 import 'record_cloud.dart';
 import 'sign_in.dart';
 import 'steps.dart';
@@ -30,6 +31,7 @@ export 'milestones.dart';
 export 'money.dart';
 export 'notices.dart';
 export 'plan.dart';
+export 'purchases.dart';
 export 'record_cloud.dart';
 export 'sign_in.dart';
 export 'steps.dart';
@@ -46,22 +48,34 @@ const _weekNewsDays = 3;
 const _backfillDays = 90;
 const _airMaxAge = Duration(hours: 3);
 
+/// How often the server is asked whether a payment was given back.
+const _purchasesMaxAge = Duration(hours: 24);
+
 /// Hours of data a day needs before its mean counts as measured.
 const _minHours = 16;
 
 /// The only way the screens read or change anything. Every change adds a
 /// record; [load] works everything out from the records (ADR-0010).
+/// The lung is kept with a Google account that this phone is signed out of.
+class SignedOut implements Exception {
+  const SignedOut();
+}
+
 class AppStore {
   AppStore({
     required this._db,
     required this._clock,
     required this._air,
     this._loadLand,
+    this._sells = false,
   });
 
   final AppDatabase _db;
   final DateTime Function() _clock;
   final AirSource _air;
+
+  /// Whether this version sells lungs. Elsewhere a new one is free for life.
+  final bool _sells;
 
   /// Without a map, the automatic backdrop is the open sky.
   final Future<LandMap?> Function()? _loadLand;
@@ -131,10 +145,20 @@ class AppStore {
       'name': lungName,
       'startAge': age,
       'model': currentModelVersion,
+      ..._terms((await _recorded()).rights),
     });
     // Another phone may be signed in already, waiting for a lung.
     if (await usesGoogle()) await _becomePrimary();
   });
+
+  /// What a lung that is born now goes by (ADR-0052). Only someone who never
+  /// had a lung gets the free days, as far as anyone knows.
+  Map<String, dynamic> _terms(LungRights rights, {bool isFirst = true}) => {
+    if (_sells) ...{
+      'trial': isFirst && !rights.hasPaid,
+      'purchase': ?rights.right,
+    },
+  };
 
   /// Gives its id, to say later what set it off.
   Future<String> logCigarette() async {
@@ -167,7 +191,7 @@ class AppStore {
 
   /// Adds a lower total instead of deleting the tap.
   Future<void> undoCigarette() async {
-    final logged = (await load()).lung?.today.logged ?? 0;
+    final logged = (await load()).today?.logged ?? 0;
     if (logged > 0) {
       await _add('total', {'count': logged > 1 ? logged - 1 : null});
     }
@@ -297,7 +321,9 @@ class AppStore {
   Future<int> _lastUsed(List<RecordRow> rows, int today) async {
     final here = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
     // These are written without the user.
-    const byItself = {'place', 'phone', 'away', 'died', 'milestone'};
+    const byItself = {
+      'place', 'phone', 'away', 'died', 'milestone', 'purchase', //
+    };
     return [
       here,
       for (final r in rows)
@@ -305,8 +331,13 @@ class AppStore {
     ].reduce(max);
   }
 
-  Future<void> startNewLung(String name) async {
-    final profile = (await _rows()).lastWhere((r) => r.kind == 'profile');
+  /// Starts one after the last has died. False, and nothing happened, when it
+  /// has to be bought first.
+  Future<bool> startNewLung(String name) => _db.transaction(() async {
+    final rows = await _rows();
+    final rights = _RecordState.of(rows).rights;
+    if (_sells && rights.right == null) return false;
+    final profile = rows.lastWhere((r) => r.kind == 'profile');
     final age = (jsonDecode(profile.payload) as Map)['age'] as num;
     final years =
         (_clock().millisecondsSinceEpoch - profile.at) /
@@ -316,10 +347,69 @@ class AppStore {
       'name': name,
       'startAge': age + years,
       'model': currentModelVersion,
+      ..._terms(rights, isFirst: false),
     });
     // Time spent without a lung is not an absence.
     await _setMeta('lastOpen', '${dayOf(_clock())}');
-  }
+    return true;
+  });
+
+  /// "Not now", when asked about a new lung.
+  Future<void> waitWithNewLung() => _add('noLung', {});
+
+  /// What the server was last told about payments, and when.
+  (String, DateTime)? _purchasesTold;
+
+  /// Has the server check what the stores on this phone say was paid, and keeps
+  /// its answer, so that a paid lung also lives without a connection. Null when
+  /// there was nothing to ask.
+  ///
+  /// Unless [anew], it only speaks to the server when there is something to
+  /// say, or once a day. With [take], payments that count for another account
+  /// of ours come here. With [payingAt], the store with that name is about to
+  /// take money, so the server has to be able to ask it. Throws when the server
+  /// cannot be asked, and [SignedOut] when that is because of Google.
+  Future<PurchaseAnswer?> settlePurchases(
+    RecordCloud cloud,
+    List<StoreClaim> claims, {
+    bool take = false,
+    bool anew = true,
+    String? payingAt,
+  }) => _inTurn(() async {
+    // Asking would make a new account, right after everything was deleted.
+    if (!take && !await _hasBegun()) return null;
+    final held = (await _recorded()).rights.held;
+    if (claims.isEmpty && held.isEmpty && (take || !anew)) return null;
+    String news(List<HeldPurchase> held) =>
+        '${[for (final c in claims) c.token]..sort()} $held';
+    final now = _clock();
+    if (_purchasesTold case (final told, final at)
+        when !anew &&
+            told == news(held) &&
+            now.difference(at) < _purchasesMaxAge) {
+      return null;
+    }
+    await cloud.connect();
+    if (await _isSignedOut(cloud)) throw const SignedOut();
+    // If the answer gets lost, the server may know more than this phone.
+    _purchasesTold = null;
+    final answer = await cloud.settlePurchases(
+      claims,
+      held,
+      take: take,
+      payingAt: payingAt,
+    );
+    await _db.transaction(() async {
+      for (final p in answer.purchases) {
+        await _add('purchase', p.toJson(), id: p.recordId);
+      }
+    });
+    // One that the store still waits for has to be asked about again.
+    if (!answer.waiting && !answer.unfinished) {
+      _purchasesTold = (news((await _recorded()).rights.held), now);
+    }
+    return answer;
+  });
 
   Future<void> updatePrefs({
     AqiScale? aqiScale,
@@ -729,6 +819,18 @@ class AppStore {
         : outcome;
   });
 
+  /// Has the server remember which payments belong to dead lungs, before the
+  /// records that say so are gone. It must not keep anyone from deleting.
+  Future<void> _tellDeaths(RecordCloud cloud) async {
+    final held = (await _recorded()).rights.held;
+    if (held.isEmpty || cloud.accountId == null) return;
+    try {
+      await cloud.settlePurchases(const [], held, take: false);
+    } on Exception {
+      return;
+    }
+  }
+
   /// Lets go of a Google account that is open here but does not hold the
   /// records of this phone. It can hold the lung of another one.
   Future<void> _leaveOthers(RecordCloud cloud) async {
@@ -744,6 +846,7 @@ class AppStore {
       await _belongTo(cloud.accountId!, google: true);
       return await _hasBegun() ? SignInOutcome.kept : SignInOutcome.noLung;
     }
+    await _tellDeaths(cloud);
     final other = await cloud.open(proof);
     try {
       final account = other.accountId!;
@@ -808,6 +911,7 @@ class AppStore {
     try {
       if (cloud != null) {
         await _leaveOthers(cloud);
+        await _tellDeaths(cloud);
         await cloud.deleteAccount();
       }
     } catch (_) {
@@ -968,20 +1072,19 @@ class AppStore {
     final _RecordState(:place, :habits, :steps, :choices, :memorials) =
         recorded;
     final born = recorded.born;
-    if (born == null) return AppSnapshot(at: now, phase: AppPhase.onboarding);
-
-    if (recorded.dead.contains(born.id)) {
+    if (born == null) {
       return AppSnapshot(
         at: now,
-        phase: AppPhase.dead,
-        place: place,
-        isPrimary: await _isPrimary(recorded),
-        habits: habits,
-        memorials: memorials,
+        phase: AppPhase.onboarding,
+        owned: recorded.rights.at(now, sells: _sells),
       );
     }
 
     final today = dayOf(now);
+    if (recorded.dead.contains(born.id)) {
+      return _withoutLung(rows, recorded, now: now, today: today);
+    }
+
     final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(born.at));
     final placeByHour = _placeByHour(rows, birthDay, today);
     final pm25ByDay = await _pm25ByDay(placeByHour, birthDay, today);
@@ -990,17 +1093,27 @@ class AppStore {
       born: born,
       usualAtBirth: recorded.usualAtBirth,
       events: recorded.events,
+      pauses: recorded.rights.pausesUntil(now),
       pm25ByDay: pm25ByDay,
       placeByHour: placeByHour,
     );
     final lung = lungAt(now, recorded);
+    final owned = recorded.rights.at(now, sells: _sells);
+    final isPaused = owned.paused != null;
     final triggers = recorded.triggersOn(today);
     final Lung(:days, :states) = lung;
     // What is stored for good has to wait for it.
     final knowsOldAir = await _meta('oldAir') == null;
 
+    // Days on which the lung stood still need no answer.
+    final lastUsed = await _lastUsed(rows, today);
     final wasAway =
-        habits.smokes && today - await _lastUsed(rows, today) >= absenceDays;
+        habits.smokes &&
+        // Today makes one more.
+        lung.finishedDays
+                .where((d) => d.day > lastUsed && d.steps > 0)
+                .length >=
+            absenceDays - 1;
     if (!wasAway) {
       final lastOpen = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
       await _setMeta('lastOpen', '$today');
@@ -1144,6 +1257,7 @@ class AppStore {
       notices: NoticePlan(
         now: now,
         lung: lung,
+        isPausedAt: (at) => recorded.rights.at(at, sells: _sells).isPaused,
         lungAhead: lungAhead,
         lungAt: (at) => lungAt(at, recorded),
         week: plan.week,
@@ -1181,17 +1295,78 @@ class AppStore {
       cravings: recorded.cravings,
       triggers: triggers,
       ifThens: recorded.ifThens,
-      askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
+      // Without an answer the lung would count a usual day, but not while it
+      // stands still.
+      askSmokeFree: habits.smokes && now.hour >= 18 && !answered && !isPaused,
       lung: lung,
+      today: lung.today,
+      owned: owned,
       money: _moneySaved(recorded, today: today),
-      breathing: recorded.breathingSince == null
-          ? null
-          : BreathingWeek.of(
-              since: recorded.breathingSince!,
-              done: recorded.breathed,
-              today: today,
-            ),
+      breathing: _breathing(recorded, today),
       plan: plan,
+    );
+  }
+
+  static BreathingWeek? _breathing(_RecordState recorded, int today) =>
+      switch (recorded.breathingSince) {
+        null => null,
+        final since => BreathingWeek.of(
+          since: since,
+          done: recorded.breathed,
+          today: today,
+        ),
+      };
+
+  /// After a death there is no lung, but the user, the air and the help stay.
+  Future<AppSnapshot> _withoutLung(
+    List<RecordRow> rows,
+    _RecordState recorded, {
+    required DateTime now,
+    required int today,
+  }) async {
+    final _RecordState(:place, :habits) = recorded;
+    final day = resolveDays(
+      bornAt: dayStart(today),
+      now: now,
+      events: recorded.events,
+      pm25ByDay: await _pm25ByDay(
+        _placeByHour(rows, today - 1, today),
+        today - 1,
+        today,
+      ),
+    ).last;
+    final airAt = await _lastAirAt();
+    return AppSnapshot(
+      at: now,
+      phase: recorded.waits ? AppPhase.noLung : AppPhase.dead,
+      oldAirAt: airAt != null && now.difference(airAt) > _airMaxAge
+          ? airAt
+          : null,
+      today: day,
+      owned: recorded.rights.at(now, sells: _sells),
+      aqiScale: recorded.pickedScale ?? AqiScale.forCountry(place?.country),
+      aqiScaleIsAuto: recorded.pickedScale == null,
+      switchedOff: recorded.switchedOff,
+      look: recorded.look,
+      autoBackdrop: backdropFor(place, now, await _land),
+      pickedBackdrop: recorded.pickedBackdrop,
+      place: place,
+      isPrimary: await _isPrimary(recorded),
+      habits: habits,
+      memorials: recorded.memorials,
+      milestones: latestFirst(recorded.milestones),
+      smokeFreeDays: recorded.smokedSince == null
+          ? null
+          : SmokeFreeDays.of(
+              _smokeFree(recorded, until: dayStart(today)),
+              today: today,
+              smokedToday: (day.logged ?? 0) > 0,
+            ),
+      cravings: recorded.cravings,
+      triggers: recorded.triggersOn(today),
+      ifThens: recorded.ifThens,
+      money: _moneySaved(recorded, today: today),
+      breathing: _breathing(recorded, today),
     );
   }
 
@@ -1241,6 +1416,7 @@ class AppStore {
     required RecordRow born,
     required double usualAtBirth,
     required List<LungEvent> events,
+    required List<Pause> pauses,
     required Map<int, double> pm25ByDay,
     required Map<int, Place> placeByHour,
   }) {
@@ -1252,6 +1428,7 @@ class AppStore {
       now: now,
       events: events,
       pm25ByDay: pm25ByDay,
+      pauses: pauses,
     );
     return Lung(
       id: born.id,
@@ -1302,9 +1479,25 @@ class _RecordState {
           recorded.births[r.id] = r;
           recorded.usualAtBirth = recorded.habits.baseline;
           recorded.unseen.removeWhere((m) => m.kind == MilestoneKind.wonBack);
+          recorded.waits = false;
+          recorded.rights.born(
+            at,
+            trial: p['trial'] as bool?,
+            purchase: p['purchase'] as String?,
+          );
+        case 'purchase':
+          if (Purchase.fromJson(p) case final purchase?) {
+            recorded.rights.told(purchase, at);
+          }
+        case 'noLung':
+          recorded.waits = true;
         case 'died':
           final birth = recorded.births[p['lungId']]!;
           recorded.dead.add(birth.id);
+          recorded.rights.died(
+            DeathCause.values.byName(p['cause'] as String),
+            day: p['day'] as int,
+          );
           recorded.memorials.insert(
             0,
             Memorial(
@@ -1539,6 +1732,10 @@ class _RecordState {
   /// The last one of each day that has any, in the order they were entered.
   final packPrices = <int, PackPrice>{};
   final dead = <String>{};
+  final rights = LungRights();
+
+  /// Whether the user wants no new lung for now.
+  var waits = false;
   AqiScale? pickedScale;
   final switchedOff = <NoticeType>{};
   var look = CharacterLook.fefu;

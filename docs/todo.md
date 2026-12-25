@@ -6,9 +6,9 @@ Never put a password or a key file into this folder or a chat. The publishable k
 
 ## Now
 
-- [ ] **Commit the work.** What sets off a cigarette (ticket 35) is not in Git yet.
+- [ ] **Commit the work.** Buying a lung (tickets 41 to 43) is not in Git yet.
 - [ ] **Turn on bad-air alerts:** make a Firebase key and put it into Supabase as `FIREBASE_SERVICE_ACCOUNT`. Until then nobody gets an alert. Steps: [README, Bad-air alerts](../README.md#bad-air-alerts) · Ticket [22](tickets/22-bad-air-alerts.md)
-- [ ] After that, run `dart run tool/check_server.dart`. Every line should say “ok”.
+- [ ] After that, run `dart run tool/check_server.dart`. Every line should say “ok”, except those about purchases, which wait for selling to be set up.
 - [ ] **Turn on Google sign-in:** make two clients at Google, put the web client ID into `server.json`, and turn Google on in Supabase. Step 4 there is done. Steps: [README, Google sign-in](../README.md#google-sign-in) · Ticket [17](tickets/17-phone-sign-in.md)
 - [ ] **Make the signing key,** and keep copies of it and its password in two places that are not this computer. Steps: [README, Sign the Android app](../README.md#sign-the-android-app) · Ticket [23](tickets/23-release-signing.md)
 - [ ] Add an Android client at Google for that key too, or Google sign-in fails in release builds.
@@ -51,7 +51,9 @@ Ticket [27](tickets/27-iphone-build.md) has the whole list. The paid Apple devel
 ## Before selling
 
 - [ ] **Choose a paid plan for the air data.** The free one is only for apps that earn nothing, and lungs are sold from the first release. Ticket [29](tickets/29-paid-air-data.md)
-- [ ] **Set up selling in both stores:** bank and tax details, the lower fee for small developers, the items and their prices, test buyers. Ticket [41](tickets/41-set-up-selling.md)
+- [ ] **Set up selling in both stores:** bank and tax details, the lower fee for small developers, the items and their prices, test buyers, and the server's keys. Steps: [README, Selling](../README.md#selling) · Ticket [41](tickets/41-set-up-selling.md)
+- [ ] Set `SELL_LUNGS` in `server.json` to `true`. The server's part for purchases was sent on 2026-12-25; it only needs its keys first. Until then every lung is free, and stays so until it dies.
+- [ ] Try real payments with a test buyer: buy, decline, pay slowly, restore, refund. The list is in ticket [42](tickets/42-buy-first-lung.md)
 - [ ] Choose the countries for the launch, and check pack prices there again.
 - [ ] Have someone who knows tax and consumer law look at the plan, including refunds.
 - [ ] Ask a trademark lawyer about “FeFu” before spending money on the name, or launching in China or Germany. [ADR-0027](adr/0027-name-and-icon.md)
@@ -59,15 +61,15 @@ Ticket [27](tickets/27-iphone-build.md) has the whole list. The paid Apple devel
 ## Before the release
 
 - [ ] Upload the first signed build to Google Play and let Google make the app signing key. Then add an Android client at Google for that key as well.
-- [ ] Check and submit the data safety, privacy and health app forms. The draft answers are in [store/listing/forms.md](../store/listing/forms.md). They need the privacy policy on the web, and what they say about buying needs tickets 42 and 43.
-- [ ] Upload the pictures and texts from [store/](../store/README.md), once buying is built (tickets [42](tickets/42-buy-first-lung.md) and [43](tickets/43-buy-next-lung.md)). The App Store pictures have to be taken again on an iPhone build. The pictures of Home and the Plan are from before “I want to smoke” was there: take them again then, and decide whether that button may be in App Store pictures, which have to suit age 4.
+- [ ] Check and submit the data safety, privacy and health app forms. The draft answers are in [store/listing/forms.md](../store/listing/forms.md). They need the privacy policy on the web.
+- [ ] Upload the pictures and texts from [store/](../store/README.md), once buying is switched on. The App Store pictures have to be taken again on an iPhone build. The pictures of Home and the Plan are from before “I want to smoke” was there: take them again then, and decide whether that button may be in App Store pictures, which have to suit age 4.
 - [ ] Raise the limit on new hidden accounts on the live server: `npx supabase config push`. [ADR-0041](adr/0041-server-limits.md)
 - [ ] Have a doctor or a quit-smoking counsellor read the breathing step (ticket [08](tickets/08-air-steps.md)), the help with a craving ([31](tickets/31-craving-timer.md)), and the steps and if-then plans for what sets off a cigarette ([35](tickets/35-reasons-for-smoking.md)), and later the quit plan ([39](tickets/39-quit-plan-questions.md)).
 - [ ] Have a native speaker read the Hindi, once it is there. Tickets [36](tickets/36-hindi-home.md) and [37](tickets/37-hindi-everywhere.md)
 
 ## Decisions
 
-- [ ] **Accept or change the proposed decisions:** [0032 comparison](adr/0032-comparison.md), [0034 weekly steps](adr/0034-weekly-steps.md), [0036 final goal](adr/0036-final-goal-and-milestone.md), [0037 automatic backdrop](adr/0037-automatic-backdrop.md), [0038 milestones](adr/0038-reached-milestones.md), [0039 lung notifications](adr/0039-lung-and-step-notifications.md), [0040 widget](adr/0040-home-screen-widget.md), [0041 server limits](adr/0041-server-limits.md), [0042 export and delete](adr/0042-export-and-delete.md), [0043 no background location](adr/0043-no-background-location.md), [0044 Google sign-in](adr/0044-google-sign-in.md), [0045 bad-air alerts](adr/0045-bad-air-alerts.md), [0046 help with a craving](adr/0046-help-with-a-craving.md), [0047 share card](adr/0047-share-card.md), [0048 weekly summary](adr/0048-weekly-summary.md), [0049 money saved](adr/0049-money-saved.md), [0050 what sets it off](adr/0050-what-sets-it-off.md). They are built already.
+- [ ] **Accept or change the proposed decisions:** [0032 comparison](adr/0032-comparison.md), [0034 weekly steps](adr/0034-weekly-steps.md), [0036 final goal](adr/0036-final-goal-and-milestone.md), [0037 automatic backdrop](adr/0037-automatic-backdrop.md), [0038 milestones](adr/0038-reached-milestones.md), [0039 lung notifications](adr/0039-lung-and-step-notifications.md), [0040 widget](adr/0040-home-screen-widget.md), [0041 server limits](adr/0041-server-limits.md), [0042 export and delete](adr/0042-export-and-delete.md), [0043 no background location](adr/0043-no-background-location.md), [0044 Google sign-in](adr/0044-google-sign-in.md), [0045 bad-air alerts](adr/0045-bad-air-alerts.md), [0046 help with a craving](adr/0046-help-with-a-craving.md), [0047 share card](adr/0047-share-card.md), [0048 weekly summary](adr/0048-weekly-summary.md), [0049 money saved](adr/0049-money-saved.md), [0050 what sets it off](adr/0050-what-sets-it-off.md), [0052 how buying works](adr/0052-how-buying-works.md). They are built already.
 - [ ] Should the app recommend stopping at once? Today it is only listed first. [ADR-0026](adr/0026-personal-plan.md)
 - [ ] Should it ask about pregnancy, heart disease and medicines? Today everyone is told to ask a doctor or pharmacist. [ADR-0026](adr/0026-personal-plan.md)
 - [ ] Choose a logo from `store/logos/`, or none. [store/README.md](../store/README.md)

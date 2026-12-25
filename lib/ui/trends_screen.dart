@@ -51,8 +51,9 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider).value;
     final lung = app?.lung;
-    if (app == null || lung == null) return const Scaffold();
-    final all = _daysOf(lung);
+    if (app == null) return const Scaffold();
+    // None while the user waits with a new lung.
+    final all = lung == null ? const <_Day>[] : _daysOf(lung);
     final days = all.sublist(max(0, all.length - _shownDays));
     final colours = seriesColours(context);
 
@@ -65,48 +66,54 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const PageTitle('Trends'),
-              TextButton(
-                onPressed: () => setState(() => _table = !_table),
-                child: Text(_table ? 'Show as charts' : 'Show as table'),
-              ),
+              if (lung != null)
+                TextButton(
+                  onPressed: () => setState(() => _table = !_table),
+                  child: Text(_table ? 'Show as charts' : 'Show as table'),
+                ),
             ],
           ),
           Text(
-            '${days.length == 1 ? 'First day' : 'Last ${days.length} days'}. '
-            'Today is not over yet.',
+            lung == null
+                ? 'The charts come back with a new lung.'
+                : '${days.length == 1 ? 'First day' : 'Last ${days.length} days'}. '
+                      'Today is not over yet.',
           ),
           const SizedBox(height: 20),
-          Card(
-            child: Builder(
-              builder: (context) => ListTile(
-                leading: const Icon(Icons.calendar_today_outlined),
-                title: const Text('Your week'),
-                subtitle: Text(switch (weekSummaries(lung).lastOrNull) {
-                  null => firstWeekLine(lung),
-                  final week =>
-                    '${dateSpan(week.from, week.to)}. ${weekLine(week)}',
-                }),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/week', extra: openFrom(context)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Builder(
-              builder: (context) => ListTile(
-                leading: const Icon(Icons.compare_arrows),
-                title: const Text('What if?'),
-                subtitle: Text(
-                  '${lung.name} with other cigarettes, in another city, or '
-                  'with an N95 or a purifier',
+          if (lung != null) ...[
+            Card(
+              child: Builder(
+                builder: (context) => ListTile(
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: const Text('Your week'),
+                  subtitle: Text(switch (weekSummaries(lung).lastOrNull) {
+                    null => firstWeekLine(lung),
+                    final week =>
+                      '${dateSpan(week.from, week.to)}. ${weekLine(week)}',
+                  }),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/week', extra: openFrom(context)),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/compare', extra: openFrom(context)),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
+            Card(
+              child: Builder(
+                builder: (context) => ListTile(
+                  leading: const Icon(Icons.compare_arrows),
+                  title: const Text('What if?'),
+                  subtitle: Text(
+                    '${lung.name} with other cigarettes, in another city, or '
+                    'with an N95 or a purifier',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      context.push('/compare', extra: openFrom(context)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (app.smokeFreeDays != null) ...[
             const _MoneyTile(),
             const SizedBox(height: 12),
@@ -143,7 +150,9 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          if (_table)
+          if (lung == null)
+            const SizedBox.shrink()
+          else if (_table)
             Card(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -86,9 +86,11 @@ String moodLine(String name, Mood mood) => switch (mood) {
 };
 
 /// The lung for people who cannot see it.
-String lungInWords(Lung lung) =>
-    '${lung.name}: ${lung.state.mood.name}, '
-    'health ${lung.state.health.round()} of 100';
+String lungInWords(AppSnapshot app) {
+  final Lung(:name, :state) = app.lung!;
+  return '$name: ${app.isPaused ? 'paused' : app.mood.name}, '
+      'health ${state.health.round()} of 100';
+}
 
 /// What the widget on the phone's home screen says. [oneRow] stands in for
 /// [title] and [text] in its lowest size. [picture] describes the lung, and is
@@ -127,18 +129,27 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
         ),
         after: null,
       );
-    case AppPhase.alive:
-      final lung = app.lung!, today = lung.today;
+    case AppPhase.alive || AppPhase.noLung:
+      final lung = app.lung, today = app.today!;
+      final name = lung?.name;
       String clock(DateTime at) => clockTime(at, clock24: clock24);
       final time = clock(app.at), oldAir = app.oldAirAt;
       final date = shortDate(today.day);
-      final dose = cigarettes(lung.breathedToday);
+      final dose = cigarettes(app.breathedToday);
       // Said in words, wherever the lung is seen (ADR-0033).
-      final critical = lung.state.isCritical;
-      final question = 'How is ${lung.name} today?';
+      final critical = app.mood == Mood.critical;
+      final question = lung == null || app.isPaused
+          ? 'How is the air today?'
+          : 'How is $name today?';
       return (
         now: (
-          title: critical ? '${lung.name} is critical' : '${lung.name} today',
+          title: lung == null
+              ? '$appName today'
+              : app.isPaused
+              ? '$name is paused'
+              : critical
+              ? '$name is critical'
+              : '$name today',
           text: dose,
           // Without the name, which can be long and push out the dose.
           oneRow: critical ? 'Lung is critical\n$dose' : dose,
@@ -152,7 +163,7 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
               'Air from ${clock(oldAir)}',
             'Updated $time',
           ].join(' · '),
-          picture: lungInWords(lung),
+          picture: lung == null ? null : lungInWords(app),
         ),
         after: (
           day: today.day,
@@ -161,7 +172,7 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
             text: question,
             oneRow: question,
             note: 'Updated $date, $time',
-            picture: '${lung.name} on $date',
+            picture: lung == null ? null : '$name on $date',
           ),
         ),
       );

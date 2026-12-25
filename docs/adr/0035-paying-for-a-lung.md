@@ -1,6 +1,6 @@
 # ADR-0035: Paying once for a lung
 
-**Status:** Accepted · 2026-12-24 · Changes what ADR-0018 says about a new lung · Tickets [41](../tickets/41-set-up-selling.md), [42](../tickets/42-buy-first-lung.md) and [43](../tickets/43-buy-next-lung.md)
+**Status:** Accepted · 2026-12-24 · Changes what ADR-0018 says about a new lung · How it works in the app: [ADR-0052](0052-how-buying-works.md) · Gifts: [ADR-0051](0051-gift-a-lung.md) · Tickets [41](../tickets/41-set-up-selling.md), [42](../tickets/42-buy-first-lung.md) and [43](../tickets/43-buy-next-lung.md)
 
 ## Context
 The owner wants a one-time payment for a lung, about 2 packs of cigarettes in the user's country, and a higher price each time a lung dies. The [research](../research/lung-pricing.md) looked at pack prices, store rules and how often our lungs die.

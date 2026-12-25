@@ -35,7 +35,7 @@ class DeviceHomeWidget implements HomeWidget {
       'day': words.after?.day,
       'after': words.after == null ? null : _page(words.after!.page),
       'image': switch (app.lung) {
-        final lung? => await _draw(app.look, lung.state),
+        final lung? => await _draw(app.look, lung.state, app.mood),
         null => null,
       },
     });
@@ -49,13 +49,17 @@ class DeviceHomeWidget implements HomeWidget {
     'picture': page.picture,
   };
 
-  Future<Uint8List> _draw(CharacterLook look, LungState state) async {
-    final asked = (look, state.health.round(), state.mood);
+  Future<Uint8List> _draw(
+    CharacterLook look,
+    LungState state,
+    Mood mood,
+  ) async {
+    final asked = (look, state.health.round(), mood);
     if (_image case final image? when _drawn == asked) return image;
     final image = await lungPicture(
       look: look,
       health: asked.$2.toDouble(),
-      mood: state.mood,
+      mood: mood,
     );
     _drawn = asked;
     return _image = image;

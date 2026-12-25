@@ -20,9 +20,11 @@ void main() {
         'SUPABASE_KEY',
         'GOOGLE_CLIENT_ID',
         'IPHONE_ALERTS',
+        'SELL_LUNGS',
       ]),
     );
     expect(settings['IPHONE_ALERTS'], isA<bool>());
+    expect(settings['SELL_LUNGS'], isA<bool>());
   });
 
   test('the key is the publishable one, or not filled in yet', () {

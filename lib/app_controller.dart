@@ -8,6 +8,7 @@ import 'services/air_alerts.dart';
 import 'services/file_saver.dart';
 import 'services/google_accounts.dart';
 import 'services/home_widget.dart';
+import 'services/lung_shop.dart';
 import 'services/picture_sharer.dart';
 import 'services/places.dart';
 import 'services/reminders.dart';
@@ -23,6 +24,7 @@ class Services {
     required this.files,
     required this.pictures,
     required this.googleAccounts,
+    this.shop = const NoLungShop(),
     this.cloud,
   });
   final AppStore store;
@@ -33,6 +35,7 @@ class Services {
   final FileSaver files;
   final PictureSharer pictures;
   final GoogleAccounts googleAccounts;
+  final LungShop shop;
 
   /// Null until a Supabase project is configured.
   final RecordCloud? cloud;
@@ -70,11 +73,52 @@ final accountProvider = FutureProvider.autoDispose<Account?>((ref) async {
       : store.account(cloud);
 });
 
+/// What each lung costs, as the store says it. Asked again each time a screen
+/// needs it.
+final pricesProvider = FutureProvider.autoDispose<Map<LungItem, String>>(
+  retry: (_, _) => null,
+  (ref) => ref.watch(servicesProvider).shop.prices(),
+);
+
+/// How buying or restoring ended.
+enum ShopOutcome {
+  /// The lung goes on, or a new one can start.
+  done,
+  cancelled,
+  failed,
+
+  /// The store waits for the money.
+  waiting,
+
+  /// It was paid, but our server could not check it yet. The app tries again
+  /// by itself.
+  unchecked,
+
+  /// Our server or the store cannot be reached, and nothing was paid.
+  offline,
+
+  /// This store account has paid for a lung that counts for another account of
+  /// ours. "Restore purchase" brings it here.
+  elsewhere,
+
+  /// There is nothing to restore.
+  nothing,
+
+  /// The next lung is another one than the user was shown, with another price.
+  /// Nothing was paid.
+  changed,
+
+  /// The user has to sign in with Google again first.
+  signedOut,
+}
+
 class AppController extends AsyncNotifier<AppSnapshot> {
   Services get _services => ref.read(servicesProvider);
 
   @override
   Future<AppSnapshot> build() async {
+    final late = _services.shop.paidLate.listen((_) => _checkPayments());
+    ref.onDispose(late.cancel);
     final AppSnapshot first;
     try {
       first = await _services.store.load();
@@ -160,7 +204,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
   /// asked yet what they need.
   Future<void> _askForPermissions() async {
     final app = await _services.store.load();
-    if (app.phase == AppPhase.dead) return;
+    if (app.lung == null) return;
     if (app.wantsNotices && _services.reminders.available) {
       await askForReminders();
     }
@@ -207,6 +251,120 @@ class AppController extends AsyncNotifier<AppSnapshot> {
       await store.sync(cloud);
     }
     await _reload(askServer: true);
+    // The store can take long to answer, and nothing else needs it.
+    unawaited(_checkPayments(anew: false));
+  }
+
+  /// Buys [item], the next lung as the user saw it, unless one is paid for
+  /// already. Before any money moves, our server has to be there and reach the
+  /// store, because only it can unlock the lung.
+  Future<ShopOutcome> buyLung(LungItem item) async {
+    final PurchaseAnswer? before;
+    try {
+      before = await _settle(payingAt: _services.shop.store);
+    } on SignedOut {
+      return ShopOutcome.signedOut;
+    } catch (e) {
+      debugPrint('Buying has to wait: $e');
+      return ShopOutcome.offline;
+    }
+    final now = await _services.store.load();
+    if (_isPaidFor(now)) return ShopOutcome.done;
+    if (before?.waiting ?? false) return ShopOutcome.waiting;
+    if (before?.elsewhere ?? false) return ShopOutcome.elsewhere;
+    if (now.owned.next != item) return ShopOutcome.changed;
+    final Payment payment;
+    try {
+      payment = await _services.shop.buy(item);
+    } catch (e) {
+      debugPrint('The store did not sell: $e');
+      return ShopOutcome.failed;
+    }
+    switch (payment) {
+      case Payment.cancelled:
+        return ShopOutcome.cancelled;
+      case Payment.failed:
+        return ShopOutcome.failed;
+      case Payment.waiting:
+        return ShopOutcome.waiting;
+      case Payment.paid:
+        try {
+          final answer = await _settle();
+          if (_isPaidFor(await _services.store.load())) return ShopOutcome.done;
+          if (answer?.elsewhere ?? false) return ShopOutcome.elsewhere;
+          if (answer?.waiting ?? false) return ShopOutcome.waiting;
+        } catch (e) {
+          debugPrint('Paid, but not checked yet: $e');
+        }
+        return ShopOutcome.unchecked;
+    }
+  }
+
+  /// "Restore purchase": brings here what this store account has paid for, also
+  /// from another account of ours.
+  Future<ShopOutcome> restorePurchases() async {
+    try {
+      final answer = await _settle(take: true);
+      if (_isPaidFor(await _services.store.load())) return ShopOutcome.done;
+      return answer?.waiting ?? false
+          ? ShopOutcome.waiting
+          : ShopOutcome.nothing;
+    } on SignedOut {
+      return ShopOutcome.signedOut;
+    } catch (e) {
+      debugPrint('Could not restore: $e');
+      return ShopOutcome.offline;
+    }
+  }
+
+  static bool _isPaidFor(AppSnapshot app) =>
+      app.owned.isBought || app.owned.hasRight;
+
+  /// False when the store did not agree to the free days.
+  Future<bool> startTrial() async {
+    try {
+      return await _services.shop.startTrial();
+    } catch (e) {
+      debugPrint('The store did not start the free days: $e');
+      return false;
+    }
+  }
+
+  /// Tells our server what the store on this phone knows was paid.
+  Future<PurchaseAnswer?> _settle({
+    bool take = false,
+    bool anew = true,
+    String? payingAt,
+  }) async {
+    final Services(:store, :shop, :cloud) = _services;
+    if (cloud == null) throw StateError('No server');
+    final claims = await shop.payments();
+    final answer = await store.settlePurchases(
+      cloud,
+      claims,
+      take: take,
+      anew: anew,
+      payingAt: payingAt,
+    );
+    if (anew || answer != null) await _reload();
+    // One that the server did not find stays open, to be asked about again.
+    final known = [
+      for (final c in claims)
+        if (answer?.known.contains(c.token) ?? false) c,
+    ];
+    if (known.isNotEmpty) await shop.finish(known);
+    return answer;
+  }
+
+  /// Finds payments that arrived while the app was closed, and refunds. It can
+  /// wait for a connection.
+  Future<void> _checkPayments({bool anew = true}) async {
+    if (_deleting || _services.cloud == null) return;
+    try {
+      await _settle(anew: anew);
+    } catch (e) {
+      debugPrint('Payments are not checked: $e');
+    }
   }
 
   Future<void> _reload({bool askServer = false}) async {
@@ -224,9 +382,10 @@ class AppController extends AsyncNotifier<AppSnapshot> {
       _alerting.run(() async {
         final Services(:store, :reminders, :airAlerts, :cloud) = _services;
         if (cloud == null || !_services.hasAirAlerts) return;
-        final hasLung =
-            app.phase == AppPhase.alive || app.phase == AppPhase.catchUp;
-        if (hasLung &&
+        // Today's air is there for everyone, also without a lung for now.
+        final hasNews =
+            app.phase != AppPhase.onboarding && app.phase != AppPhase.dead;
+        if (hasNews &&
             !app.switchedOff.contains(NoticeType.air) &&
             await reminders.allowed()) {
           if (!await store.wantAirAlerts()) return;

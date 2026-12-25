@@ -20,7 +20,7 @@ Needs Chrome, Pillow, and Cooper Black (it comes with Microsoft Office).
 ## Before you upload
 
 - Read what the trademark search found (ADR-0027), and search again in countries it did not cover.
-- The description says what a lung costs. Leave that part out until buying is built (tickets [42](../docs/tickets/42-buy-first-lung.md) and [43](../docs/tickets/43-buy-next-lung.md)).
+- The description says what a lung costs. Leave that part out until buying is switched on (README.md in the main folder, “Selling”).
 - Both stores ask for a privacy policy link and for what data is collected: see [listing/forms.md](listing/forms.md). The policy is `assets/privacy.md`, and README.md in the main folder says how to put it on the web (“Privacy policy”). Google Play also asks for a page about deleting an account: use the same link, it has a section on that.
 - Check the quitline numbers in the app again (ADR-0026). Last time: 2026-12-25, all correct.
 - Raise the limit on new hidden accounts on the server: `npx supabase config push` ([ADR-0041](../docs/adr/0041-server-limits.md)).

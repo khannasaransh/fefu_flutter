@@ -7,12 +7,13 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'city_picker.dart';
 import 'lung_character.dart';
+import 'lung_shop_parts.dart';
 import 'privacy_screen.dart';
 import 'sign_in.dart';
 import 'theme.dart';
 import 'words.dart';
 
-enum _Step { intro, age, smoking, place, reminders }
+enum _Step { intro, age, smoking, place, trial, reminders }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -28,6 +29,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   var _pickCity = false, _notFound = false, _busy = false;
 
   void _go(_Step step) => setState(() => _step = step);
+
+  bool get _sells => ref.read(servicesProvider).shop.available;
+
+  /// Only what this version of the app sells has free days.
+  List<_Step> get _steps => [
+    for (final step in _Step.values)
+      if (step != _Step.trial || _sells) step,
+  ];
 
   void _doesNotSmoke() {
     _smokes = false;
@@ -63,6 +72,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _placed(Place place) async {
     _place = place;
+    if (_sells) {
+      _go(_Step.trial);
+    } else {
+      await _askOrFinish();
+    }
+  }
+
+  /// Nothing was paid for before, so the store may want to know of the free
+  /// days first.
+  Future<void> _startTrial() async {
+    setState(() => _busy = true);
+    final agreed = await ref.read(appProvider.notifier).startTrial();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (agreed) return _askOrFinish();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'The free days have not started, because $storeName did not '
+            'confirm them. They cost nothing.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _askOrFinish() async {
     if (ref.read(servicesProvider).reminders.available &&
         (_smokes! || _hasAirAlerts)) {
       _go(_Step.reminders);
@@ -96,12 +133,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final text = Theme.of(context).textTheme;
     final back = _step == _Step.intro
         ? null
-        : BackButton(onPressed: () => _go(_Step.values[_step.index - 1]));
+        : BackButton(
+            onPressed: _busy
+                ? null
+                : () => _go(_steps[_steps.indexOf(_step) - 1]),
+          );
     return Scaffold(
       appBar: AppBar(
         leading: back,
         title: TweenAnimationBuilder<double>(
-          tween: Tween(end: (_step.index + 1) / _Step.values.length),
+          tween: Tween(end: (_steps.indexOf(_step) + 1) / _steps.length),
           duration: const Duration(milliseconds: 450),
           curve: Curves.easeOutCubic,
           builder: (_, done, _) => LinearProgressIndicator(
@@ -265,6 +306,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 16),
             Text(locationUse, style: text.bodySmall),
           ],
+          _Step.trial => _trial(
+            ref.watch(appProvider).value?.owned ?? const Ownership(),
+          ),
           _Step.reminders => [
             Text(
               _smokes! ? 'Reminders and good news' : 'Air alerts and good news',
@@ -319,6 +363,63 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         },
       ),
     );
+  }
+
+  /// What the lung costs after its free days. Someone who has bought one before
+  /// gets no more of them.
+  List<Widget> _trial(Ownership owned) {
+    final text = Theme.of(context).textTheme;
+    if (owned.hasRight) {
+      return [
+        Text('Your purchase is back', style: text.headlineSmall),
+        const SizedBox(height: 12),
+        const Text(
+          'A new lung starts with it, and you do not pay again. The records of '
+          'an earlier one only come back when you sign in with Google.',
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: _busy ? null : _askOrFinish,
+          child: const Text('Continue'),
+        ),
+      ];
+    }
+    final free = owned.offersTrial;
+    return [
+      Text(
+        free ? '$trialDays days free' : 'Your lung starts paused',
+        style: text.headlineSmall,
+      ),
+      const SizedBox(height: 12),
+      Text(
+        free
+            ? 'Then your lung pauses until you buy it. A paused lung does not '
+                  'age, get sick or die. Nothing is charged by itself.'
+            : 'You have bought a lung before, so there are no free days. A '
+                  'paused lung does not age, get sick or die until you buy it. '
+                  'Nothing is charged by itself.',
+      ),
+      const SizedBox(height: 16),
+      PriceOf(
+        owned.next,
+        builder: (price, prices) => Points([
+          'It costs $price, once. No subscription.',
+          nextCosts(owned.next, prices),
+          stillFree,
+        ]),
+      ),
+      const SizedBox(height: 24),
+      FilledButton(
+        onPressed: _busy
+            ? null
+            : free
+            ? _startTrial
+            : _askOrFinish,
+        child: Text(free ? 'Start $trialDays free days' : 'Continue'),
+      ),
+      const SizedBox(height: 12),
+      RestorePurchase(onDone: () {}),
+    ];
   }
 
   /// [ready] is asked again when Enter is pressed. That can be before the last

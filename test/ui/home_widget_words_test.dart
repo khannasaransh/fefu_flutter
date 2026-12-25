@@ -182,6 +182,37 @@ void main() {
     expect(w.after, isNull);
   });
 
+  test('a paused lung looks calm, and the dose is the user’s', () async {
+    store = AppStore(db: db, clock: () => now, air: air, sells: true);
+    await born(baseline: 60);
+    now = now.add(const Duration(days: 9));
+    await store.answerCatchUp(60);
+    final app = await store.load();
+    expect(app.isPaused, isTrue);
+    final w = homeWidgetWords(app, clock24: true)!;
+    expect(w.now.title, 'Puff is paused');
+    expect(w.now.text, startsWith('≈ '));
+    expect(w.now.picture, startsWith('Puff: paused, health '));
+  });
+
+  test('without a lung it still tells of the day', () async {
+    await born();
+    await letDie(
+      db,
+      (await store.load()).lung!,
+      DeathCause.crisis,
+      at: now,
+      daysAgo: 0,
+    );
+    await store.waitWithNewLung();
+    await store.logCigarette();
+    final w = await words();
+    expect(w.now.title, 'FeFu today');
+    expect(w.now.text, startsWith('≈ '));
+    expect(w.now.picture, isNull);
+    expect(w.after!.page.text, 'How is the air today?');
+  });
+
   test('has nothing to say before a lung or after days away', () async {
     expect(homeWidgetWords(await store.load(), clock24: true), isNull);
     await born();

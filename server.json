@@ -2,5 +2,6 @@
   "SUPABASE_URL": "https://hznrrntqvcprcdaxnafj.supabase.co",
   "SUPABASE_KEY": "sb_publishable_CJU5MNIFSp7jAk46eBQS4g_nLkipgzw",
   "GOOGLE_CLIENT_ID": "",
-  "IPHONE_ALERTS": false
+  "IPHONE_ALERTS": false,
+  "SELL_LUNGS": false
 }

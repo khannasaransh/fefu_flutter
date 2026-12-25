@@ -13,11 +13,13 @@ List<ResolvedDay> resolve(
   List<LungEvent> events, {
   Map<int, double> pm = const {},
   DateTime? bornAt,
+  List<Pause> pauses = const [],
 }) => resolveDays(
   bornAt: bornAt ?? born,
   now: now,
   events: events,
   pm25ByDay: {for (final e in pm.entries) d(e.key): e.value},
+  pauses: pauses,
 );
 
 HabitsChanged smoker(double perDay) =>
@@ -152,6 +154,50 @@ void main() {
       final days = resolve([], pm: {-1: 44, 1: 22});
       expect(days.map((x) => x.pm25), [44, 22, 22, 22]);
       expect(days.map((x) => x.airEstimated), [true, false, true, true]);
+    });
+  });
+
+  group('a pause', () {
+    List<int> steps(List<Pause> pauses) => [
+      for (final x in resolve([], pauses: pauses)) x.steps,
+    ];
+
+    test('takes away the time that the lung stands still', () {
+      expect(steps([(from: at(1, 12), to: null)]), [10, 5, 0, 0]);
+      expect(steps([(from: at(1, 12), to: at(2, 12))]), [10, 5, 5, 5]);
+      expect(steps([(from: at(1, 6), to: at(1, 12))]), [10, 7, 10, 5]);
+      expect(
+        steps([(from: at(0, 12), to: at(1, 12)), (from: at(3, 6), to: null)]),
+        [5, 5, 10, 2],
+      );
+    });
+
+    test('from the start leaves nothing', () {
+      expect(steps([(from: born, to: null)]), [0, 0, 0, 0]);
+    });
+
+    test('is seen on each day that it touches', () {
+      final days = resolve([], pauses: [(from: at(1, 12), to: at(2, 12))]);
+      expect([for (final x in days) x.paused], [false, true, true, false]);
+    });
+
+    test('keeps what was logged, but the lung does not change', () {
+      final days = resolve(
+        [smoker(5), SmokeTotal(at(2), d(2), 40)],
+        pauses: [(from: at(1, 0), to: null)],
+      );
+      expect(days[2].logged, 40);
+      final states = simulate(
+        lungId: 'a',
+        startAge: 30,
+        days: [for (final x in days) x.input],
+      );
+      expect(states, hasLength(4));
+      for (final s in states) {
+        expect(s.health, states.first.health);
+        expect(s.lungAge, states.first.lungAge);
+        expect(s.projectedLifespan, states.first.projectedLifespan);
+      }
     });
   });
 

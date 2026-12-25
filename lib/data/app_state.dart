@@ -6,6 +6,7 @@ import 'milestones.dart';
 import 'money.dart';
 import 'notices.dart';
 import 'plan.dart';
+import 'purchases.dart';
 import 'triggers.dart';
 import 'week_summary.dart';
 
@@ -13,7 +14,15 @@ import 'week_summary.dart';
 const absenceDays = 3;
 
 /// What the app has to show first.
-enum AppPhase { onboarding, catchUp, alive, dead }
+enum AppPhase {
+  onboarding,
+  catchUp,
+  alive,
+  dead,
+
+  /// The last one died, and the user wants no new one for now.
+  noLung,
+}
 
 /// How the lung is drawn. It never changes how the lung lives (ADR-0031).
 enum CharacterLook { fefu, sprout, duo, nova, frost, bumble }
@@ -149,10 +158,6 @@ class Lung {
   /// All but today.
   List<ResolvedDay> get finishedDays => days.sublist(0, days.length - 1);
   LungState get state => states.last;
-
-  /// Cigarette-equivalents so far today. A day without an answer counts as
-  /// usual only once it is over.
-  double get breathedToday => (today.logged ?? 0) + today.airDose;
 }
 
 /// Everything the screens need, worked out fresh from the records.
@@ -161,6 +166,8 @@ class AppSnapshot {
     required this.at,
     required this.phase,
     this.lung,
+    this.today,
+    this.owned = const Ownership(),
     this.plan,
     this.breathing,
     this.cravings = const CravingLog(),
@@ -243,6 +250,25 @@ class AppSnapshot {
   final bool askSmokeFree;
   final Lung? lung;
 
+  /// What was logged and breathed today, with or without a lung.
+  final ResolvedDay? today;
+
+  /// Cigarette-equivalents so far today. A day without an answer counts as
+  /// usual only once it is over.
+  double get breathedToday => switch (today) {
+    null => 0,
+    final today => (today.logged ?? 0) + today.airDose,
+  };
+
+  final Ownership owned;
+
+  /// Whether the lung stands still until it is bought.
+  bool get isPaused => owned.isPaused;
+
+  /// How the lung feels, as it is shown. A paused one never looks unwell:
+  /// nobody may be made to pay by a sad lung (ADR-0035).
+  Mood get mood => isPaused ? Mood.content : lung?.state.mood ?? Mood.content;
+
   /// How to help the living lung.
   final LungPlan? plan;
 
@@ -265,7 +291,7 @@ class AppSnapshot {
   bool get offersCravingHelp =>
       smokeFreeDays != null ||
       (plan?.smoked ?? 0) > 0 ||
-      (lung?.today.logged ?? 0) > 0;
+      (today?.logged ?? 0) > 0;
 
   /// The last one, to ask about it later. Not once a cigarette was logged since,
   /// which answers it, and only on its own day: a cigarette would be logged for

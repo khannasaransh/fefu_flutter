@@ -11,6 +11,7 @@ import '../services/screen_awake.dart';
 import 'lung_character.dart';
 import 'motion.dart';
 import 'theme.dart';
+import 'words.dart';
 import 'week_card.dart';
 
 const _title =
@@ -178,8 +179,8 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider).value;
-    final lung = app?.lung;
-    if (app == null || lung == null) return const Scaffold();
+    if (app == null) return const Scaffold();
+    final lung = app.lung;
     return Scaffold(
       appBar: AppBar(
         // The phone's own icons above it take their colour from this one.
@@ -197,7 +198,7 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
             child: ExcludeSemantics(
               child: LungCharacter(
                 look: app.look,
-                health: lung.state.health,
+                health: lung?.state.health ?? 100,
                 // Calm company, however it is doing.
                 mood: Mood.content,
                 playful: false,
@@ -209,7 +210,7 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
           ),
           const SizedBox(height: 16),
           ...switch (_stage) {
-            _Stage.ready => _ready(context, lung.name),
+            _Stage.ready => _ready(context, lung?.name ?? appName),
             _Stage.running || _Stage.paused => _running(context),
             _Stage.done => _done(context, app.breathing),
           },

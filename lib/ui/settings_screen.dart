@@ -6,6 +6,7 @@ import 'package:lung_model/lung_model.dart';
 import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'looks_screen.dart';
+import 'lung_shop_parts.dart';
 import 'motion.dart';
 import 'my_data_tiles.dart';
 import 'number_dialog.dart';
@@ -131,21 +132,25 @@ class SettingsScreen extends ConsumerWidget {
         child: PageBody(
           children: [
             const PageTitle('Settings'),
-            const SectionTitle('Appearance'),
-            _Group([
-              Builder(
-                builder: (context) => ListTile(
-                  leading: const Icon(Icons.palette_outlined),
-                  title: const Text('Lung and background'),
-                  subtitle: Text(
-                    '${lookWords(app.look).$1}, '
-                    '${backdropChoice(app.pickedBackdrop, app.autoBackdrop)}',
+            // It shows the living lung in each look.
+            if (app.lung != null) ...[
+              const SectionTitle('Appearance'),
+              _Group([
+                Builder(
+                  builder: (context) => ListTile(
+                    leading: const Icon(Icons.palette_outlined),
+                    title: const Text('Lung and background'),
+                    subtitle: Text(
+                      '${lookWords(app.look).$1}, '
+                      '${backdropChoice(app.pickedBackdrop, app.autoBackdrop)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        context.push('/looks', extra: openFrom(context)),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/looks', extra: openFrom(context)),
                 ),
-              ),
-            ]),
+              ]),
+            ],
             const SectionTitle('Habits'),
             _Group([
               ListTile(
@@ -241,6 +246,14 @@ class SettingsScreen extends ConsumerWidget {
                 child: Text('Never more than $noticesPerDay a day.'),
               ),
             ],
+            if (app.owned.sells) ...[
+              const SectionTitle('Your lung'),
+              _Group([
+                _LungStatus(app),
+                _NextPrice(app),
+                const RestorePurchase(asTile: true),
+              ]),
+            ],
             const SectionTitle('Your data'),
             _Group([
               if (ref.watch(accountProvider).value case final account?)
@@ -282,6 +295,78 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Whether the lung is paid for, and the way to do that.
+class _LungStatus extends StatelessWidget {
+  const _LungStatus(this.app);
+  final AppSnapshot app;
+
+  @override
+  Widget build(BuildContext context) {
+    final owned = app.owned;
+    final (title, detail) = switch (app.lung) {
+      null when owned.hasRight => (
+        'A new lung is ready',
+        'You do not have to pay for it',
+      ),
+      null => ('No lung for now', 'You can start a new one at any time'),
+      final lung when owned.isPaused => (
+        '${lung.name} is paused',
+        'It does not age, get sick or die',
+      ),
+      final lung => (
+        lung.name,
+        switch (owned.trialEnd) {
+          final end? =>
+            'Free until ${freeUntil(context, end)}. Then it pauses until you '
+                'buy it',
+          null when owned.isBought => 'Yours, as long as it lives',
+          null => 'Free, as long as it lives',
+        },
+      ),
+    };
+    final leads = app.lung == null || owned.needsPaying;
+    return ListTile(
+      leading: const Icon(Icons.favorite_outline),
+      title: Text(title),
+      subtitle: Text(detail),
+      trailing: leads ? const Icon(Icons.chevron_right) : null,
+      onTap: leads ? () => context.push('/new-lung') : null,
+    );
+  }
+}
+
+/// What has to be paid next, so that it never comes as a surprise.
+class _NextPrice extends ConsumerWidget {
+  const _NextPrice(this.app);
+  final AppSnapshot app;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = app.owned.next, prices = ref.watch(pricesProvider);
+    final now = app.owned.needsPaying || app.lung == null;
+    return ListTile(
+      leading: const Icon(Icons.sell_outlined),
+      title: Text(now ? 'Price of a lung' : 'Price of the next lung'),
+      subtitle: Text(
+        prices.hasError
+            ? '$storeName cannot be reached now. Tap to try again'
+            : [
+                if (app.owned.isBought)
+                  'Only after a crisis. After old age it is free'
+                else if (!now)
+                  'Once this one has died',
+                item.hasLastPrice
+                    ? 'The price no longer goes up'
+                    : 'After a crisis, the one after it costs '
+                          '${prices.value?[item.next] ?? '…'}',
+              ].join('. '),
+      ),
+      trailing: Text(prices.value?[item] ?? ''),
+      onTap: prices.hasError ? () => ref.invalidate(pricesProvider) : null,
     );
   }
 }

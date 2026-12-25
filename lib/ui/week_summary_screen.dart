@@ -64,9 +64,9 @@ String? _reason(WeekSummary week) {
   return '${text[0].toUpperCase()}${text.substring(1)}.';
 }
 
-/// "42 cigarettes" in the whole week, or "None".
-String _inAll(double perDay, {String prefix = ''}) {
-  final n = perDay * WeekSummary.length;
+/// "42 cigarettes" in the whole [week], or "None".
+String _inAll(WeekSummary week, double perDay, {String prefix = ''}) {
+  final n = perDay * week.livedDays;
   return count(n) == '0' ? 'None' : '$prefix${cigaretteCount(n)}';
 }
 
@@ -85,7 +85,7 @@ String _smoked(WeekSummary week) => count(week.smoked) == '0'
   final saved = cigaretteCount(help.saved);
   final days = help.days == WeekSummary.length
       ? 'every day'
-      : 'on ${help.days} ${help.days == 1 ? 'day' : 'days'}';
+      : 'on ${_days(help.days)}';
   final instead = count(help.instead), last = week.before;
   // What it is held against: the week before, or what the user started with.
   final isLast = last != null && last.smoked == help.instead;
@@ -116,21 +116,27 @@ String _smoked(WeekSummary week) => count(week.smoked) == '0'
   };
 }
 
+String _days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+
 /// What the summary goes by where something is missing.
 List<String> _remarks(WeekSummary week) => [
   if (week.startsWithPart)
     'Your first day was only a part of one, so the years lost count it as a '
         'usual day.',
-  if (WeekSummary.length - week.loggedDays case final n when n > 0)
+  if (week.pausedDays > 0)
+    'Your lung was paused on ${_days(week.pausedDays)}, which '
+        '${week.pausedDays == 1 ? 'does' : 'do'} not count.',
+  if (week.livedDays - week.loggedDays case final n when n > 0)
     'Nothing was logged on $n ${n == 1 ? 'day. It counts as a usual one' : 'days. They count as usual ones'}, '
         'or as you answered after days away.',
-  if (WeekSummary.length - week.airDays case final n when n > 0)
-    'The air was not measured on $n ${n == 1 ? 'day' : 'days'}, so the day '
+  if (week.livedDays - week.airDays case final n when n > 0)
+    'The air was not measured on ${_days(n)}, so the day '
         'before stands in.',
 ];
 
 /// Why there is no summary: "Cigarettes were logged on 2 of these 7 days."
 String _tooLittle(WeekSummary week) => [
+  if (week.pausedDays > 0) 'Your lung was paused on ${_days(week.pausedDays)}.',
   if (!week.hasLogs)
     'Cigarettes were logged on ${week.loggedDays} of these 7 days.',
   if (!week.hasAir) 'There is air data for ${week.airDays} of these 7 days.',
@@ -297,13 +303,17 @@ class _WeekSummaryScreenState extends ConsumerState<WeekSummaryScreen> {
             _Fact(
               icon: Icons.smoking_rooms,
               name: 'Smoked',
-              value: _inAll(week.smoked, prefix: week.guessed ? 'About ' : ''),
+              value: _inAll(
+                week,
+                week.smoked,
+                prefix: week.guessed ? 'About ' : '',
+              ),
               note: _aDay(week, _smoked),
             ),
             _Fact(
               icon: Icons.air,
               name: 'From the air',
-              value: _inAll(week.air, prefix: 'Like '),
+              value: _inAll(week, week.air, prefix: 'Like '),
               note: _aDay(week, (w) => count(w.air)),
             ),
             if (week.helped case final help?)

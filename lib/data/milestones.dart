@@ -191,7 +191,7 @@ List<Milestone> newMilestones({
     if (states[i].death != null) break;
     // A guess about the air must not become good news.
     final week = finishedDays.sublist(i + 1 - _week, i + 1);
-    if (week.any((d) => d.airEstimated)) continue;
+    if (week.any((d) => d.airEstimated || d.paused)) continue;
     final day = finishedDays[i].day;
     final years = _wholeStep(
       before -

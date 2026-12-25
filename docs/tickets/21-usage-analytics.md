@@ -19,12 +19,14 @@ First list of events:
 | `notification_open` | type |
 | `share_card` | type |
 | `lung_life` | event: born, died, reborn |
+| `purchase` | action: price_view, start, restore, not_now. With start and restore, the result: done, cancelled, failed, waiting, unchecked, offline, elsewhere, nothing |
 
 Events for features that are not built yet are added when they are. A feature built after this ticket adds its own.
 
 **Decisions**
 - It follows the same permission as crash reports.
 - Never sent: the lung's name, city, location, exact cigarette counts, health or age, and nothing about cravings, what sets off a cigarette, or if-then plans.
+- `purchase` never says which lung it was, its price or its item, because that shows how many have died. Firebase would log purchases in Google Play by itself, with the item and the price: switch that off.
 - All events are defined in one place in the code, so that details cannot be made up on the spot.
 
 **Blocked by:** [20: Crash reports, with permission](20-crash-reports.md)

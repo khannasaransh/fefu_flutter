@@ -18,18 +18,20 @@
 
 **Blocked by:** [42: Try a lung for 7 days, then buy it once](42-buy-first-lung.md)
 
-**Status:** ready-for-agent
+**Decided while building:** [ADR-0052](../adr/0052-how-buying-works.md)
 
-- [ ] After a crisis the user sees the next price, and can also choose "Not now"
-- [ ] After "Not now", everything that is always free still works, and a lung can be bought later at the same price
-- [ ] Without a living lung, the user can still export and delete their data ([ADR-0042](../adr/0042-export-and-delete.md))
-- [ ] After old age, or as a free replacement, the new lung starts without the store
-- [ ] The next price can be seen in Settings at any time
-- [ ] From the fourth lung on, the app says that the price no longer goes up
-- [ ] A fifth and a sixth lung can be bought. The server remembers each one, because the store does not
-- [ ] When a lung is critical, the app talks about health and help, never about money
-- [ ] No text suggests logging fewer cigarettes, or says that paying helps people quit
-- [ ] The price step is the same after a reinstall and on a new phone with the same store account
-- [ ] The new lung starts healthy, and the settings carry over (ADR-0018)
-- [ ] Time without a lung does not count as an absence
-- [ ] Tests cover each step, old age, a death on day 30 and day 31, a second death after a free replacement, and a death during the trial
+**Status:** ready-for-human. Built on 2026-12-25 and switched off with ticket 42. A real payment is still to be tried, also of a fifth and a sixth lung
+
+- [x] After a crisis the user sees the next price, and can also choose "Not now"
+- [x] After "Not now", everything that is always free still works, and a lung can be bought later at the same price
+- [x] Without a living lung, the user can still export and delete their data ([ADR-0042](../adr/0042-export-and-delete.md))
+- [x] After old age, or as a free replacement, the new lung starts without the store
+- [x] The next price can be seen in Settings at any time
+- [x] From the fourth lung on, the app says that the price no longer goes up
+- [x] A fifth and a sixth lung can be bought. The server remembers each one, because the store does not
+- [x] When a lung is critical, the app talks about health and help, never about money
+- [x] No text suggests logging fewer cigarettes, or says that paying helps people quit
+- [x] The price step is the same after a reinstall and on a new phone with the same store account
+- [x] The new lung starts healthy, and the settings carry over (ADR-0018)
+- [x] Time without a lung does not count as an absence
+- [x] Tests cover each step, old age, a death on day 30 and day 31, a second death after a free replacement, and a death during the trial

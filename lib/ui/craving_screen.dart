@@ -156,8 +156,7 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider).value;
-    final lung = app?.lung;
-    if (app == null || lung == null) return const Scaffold();
+    if (app == null || app.today == null) return const Scaffold();
     final now = _store.now;
     final craving =
         app.cravings[_id] ??
@@ -227,7 +226,6 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
                 null || CravingEnd.noAnswer => _help(
                   context,
                   app,
-                  lung,
                   craving,
                   asks: asks,
                   soFar: now.difference(craving.startedAt),
@@ -256,20 +254,19 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
   List<Widget> _help(
     BuildContext context,
     AppSnapshot app,
-    Lung lung,
     Craving craving, {
     required bool asks,
     required Duration soFar,
   }) {
     final text = Theme.of(context).textTheme;
+    // It keeps the user company also while there is no lung.
+    final name = app.lung?.name ?? appName, today = app.today!;
     final words = cravingWords(
       craving.help,
-      name: lung.name,
+      name: name,
       // Only when the air is known to be fine.
       mayGoOut:
-          !lung.today.airEstimated &&
-          app.oldAirAt == null &&
-          !isBadAir(lung.today.pm25),
+          !today.airEstimated && app.oldAirAt == null && !isBadAir(today.pm25),
     );
     return [
       if (asks)
@@ -324,7 +321,7 @@ class _CravingScreenState extends ConsumerState<CravingScreen>
         FilledButton.tonal(
           onPressed: () =>
               _change((s, id) => s.tryHelp(id, CravingHelp.breathe)),
-          child: Text('Breathe with ${lung.name}'),
+          child: Text('Breathe with $name'),
         ),
         const SizedBox(height: 8),
       ],

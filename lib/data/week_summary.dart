@@ -39,7 +39,7 @@ class WeekHelp {
   const WeekHelp(
     this.kind, {
     required this.saved,
-    this.days = WeekSummary.length,
+    required this.days,
     this.instead = 0,
   });
   final WeekHelpKind kind;
@@ -57,7 +57,7 @@ class WeekHelp {
 /// Seven finished days of a lung, counted from its first day (ADR-0048).
 class WeekSummary {
   WeekSummary._(
-    this._days, {
+    this._all, {
     required this.number,
     required this.end,
     required this.usualAtBirth,
@@ -67,7 +67,16 @@ class WeekSummary {
   /// In days.
   static const length = 7;
 
-  final List<ResolvedDay> _days;
+  final List<ResolvedDay> _all;
+
+  /// Without those on which the lung stood still, which say nothing about it.
+  late final _days = [
+    for (final d in _all)
+      if (!d.paused) d,
+  ];
+
+  /// On how many days the lung stood still, for some of the day or all of it.
+  int get pausedDays => _all.length - _days.length;
 
   /// 1 for the week the lung was born in.
   final int number;
@@ -82,8 +91,8 @@ class WeekSummary {
   /// compare with.
   final WeekSummary? before;
 
-  int get from => _days.first.day;
-  int get to => _days.last.day;
+  int get from => _all.first.day;
+  int get to => _all.last.day;
 
   /// The days for which the user said how much they smoked, and those with
   /// measured air.
@@ -96,7 +105,8 @@ class WeekSummary {
   bool get isKnown => hasLogs && hasAir;
 
   /// Whether the lung was born in the middle of a day of it.
-  bool get startsWithPart => _days.first.steps < stepsPerDay;
+  bool get startsWithPart =>
+      _all.first.steps < stepsPerDay && !_all.first.paused;
 
   /// At the end of it. It goes by these same seven days.
   double get yearsLost => end.projectedYearsLost;
@@ -116,6 +126,9 @@ class WeekSummary {
 
   /// The mean outside, in µg/m³.
   late final pm25 = mean(_days.map((d) => d.pm25));
+
+  /// How many days there is anything to say about.
+  int get livedDays => _days.length;
 
   /// The one with the smallest dose, among those that are fully known.
   late final ResolvedDay? bestDay = () {
@@ -193,7 +206,8 @@ class WeekSummary {
     final helps = [
       WeekHelp(
         smoked == 0 ? WeekHelpKind.notSmoking : WeekHelpKind.smokingLess,
-        saved: length * (instead - smoked),
+        days: _days.length,
+        saved: _days.length * (instead - smoked),
         instead: instead,
       ),
       _keptOut(WeekHelpKind.mask, (d) => d.n95),
@@ -201,10 +215,11 @@ class WeekSummary {
       if (before != null)
         WeekHelp(
           WeekHelpKind.cleanerAir,
-          saved: length * -_changes[WeekCause.air]!,
+          days: _days.length,
+          saved: _days.length * -_changes[WeekCause.air]!,
         ),
     ]..sort((a, b) => b.saved.compareTo(a.saved));
-    return helps.first.saved >= length * _noticeable ? helps.first : null;
+    return helps.first.saved >= _days.length * _noticeable ? helps.first : null;
   }();
 
   /// What the lung was spared on the days with an N95 or a purifier.

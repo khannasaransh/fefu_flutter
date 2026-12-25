@@ -38,7 +38,12 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Years lost** | The one headline number for how the lung is doing: a full life in clean air minus the projected lifespan. Always said with "at this rate", and in months below one year. ([ADR-0033](docs/adr/0033-years-lost.md)) |
 | **Crisis** | Health staying at 10 or below for 2 real days. It kills the lung. ([ADR-0022](docs/adr/0022-crisis-death.md)) |
 | **Death / Memorial** | From reaching the lifespan or from a crisis: a memorial screen with stats, then a new lung. |
-| **Bought lung** | Planned: a lung paid for once, after 7 free days. The price goes up after a crisis (2, 4, 7, then always 15 packs of cigarettes), never after old age. ([ADR-0035](docs/adr/0035-paying-for-a-lung.md)) |
+| **Bought lung** | A lung paid for once, through Google Play or the App Store. The price goes up after a crisis (2, 4, 7, then always 15 packs of cigarettes), never after old age. Built, but switched off until the stores are set up. ([ADR-0035](docs/adr/0035-paying-for-a-lung.md), [ADR-0052](docs/adr/0052-how-buying-works.md)) |
+| **Free days** | The first 7 days of someone's first lung, before it has to be bought. Not for someone who has bought one before. The stores and some decisions say “trial”. |
+| **Paused lung** | A lung that is not paid for after its free days, or whose payment was given back or moved. It stands still: it does not age, get sick or die. The user's own days go on. ([ADR-0052](docs/adr/0052-how-buying-works.md)) |
+| **Right to a lung** | A payment with no living lung: bought and not used yet, after old age, or once after a crisis within 30 days of buying. The next lung starts without paying. |
+| **Restore purchase** | Brings what one store account has paid for to this phone. It gives a right to a lung, never old records. |
+| **Without a lung** | After a death and “Not now”. Logging, today's air, help and past lungs go on. |
 | **Smoke-free check** | The evening "Smoke-free today?" prompt for smokers. If unanswered and nothing was logged, the day counts at the baseline. ([ADR-0009](docs/adr/0009-fresh-lung-start-and-smoke-free-check.md)) |
 | **Record** | An append-only stored row (smoke log, confirmation, location sample, …). Lung state is always recalculated from records. Never changed or deleted, except all at once with “Delete my data”, or when the user gives up a lung for another one while signing in. ([ADR-0010](docs/adr/0010-event-sourced-data-and-sync.md), [ADR-0042](docs/adr/0042-export-and-delete.md), [ADR-0044](docs/adr/0044-google-sign-in.md)) |
 | **Plan** | What the user agreed to do: a smoking goal (stop at once or cut down), an N95, a purifier. ([ADR-0026](docs/adr/0026-personal-plan.md)) |
@@ -79,18 +84,18 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Notifications:** check-in, bad-air alerts, milestones, lung-health warnings, and one for the weekly step, each with a switch. At most 2 a day. ([ADR-0015](docs/adr/0015-notifications.md), [ADR-0038](docs/adr/0038-reached-milestones.md), [ADR-0039](docs/adr/0039-lung-and-step-notifications.md), [ADR-0045](docs/adr/0045-bad-air-alerts.md))
 - **Display:** cigarette-equivalents as today's headline; local AQI (US / European / India scale) shown smaller. ([ADR-0016](docs/adr/0016-aqi-display.md)) How the lung is doing is one number, the years lost. ([ADR-0033](docs/adr/0033-years-lost.md))
 - **Onboarding:** disclaimer → age (18+) → smoking baseline → location → notifications → the lung is born. ([ADR-0017](docs/adr/0017-onboarding.md))
-- **Absence and death:** after 3+ days away, one catch-up question. Dead lungs go on the **memorial wall**; the new lung starts fresh. ([ADR-0018](docs/adr/0018-absence-and-rebirth.md))
+- **Absence and death:** after 3+ days away, one catch-up question. Dead lungs go on the **memorial wall**; the new lung starts fresh, now or later. ([ADR-0018](docs/adr/0018-absence-and-rebirth.md), [ADR-0052](docs/adr/0052-how-buying-works.md))
 
 ## Build
 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
 - **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
 - **Plan:** actions ranked by what the lung model says they would do for this user, one small step a week, a final goal and a 30-day milestone. ([ADR-0026](docs/adr/0026-personal-plan.md), [ADR-0034](docs/adr/0034-weekly-steps.md), [ADR-0036](docs/adr/0036-final-goal-and-milestone.md))
-- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer, the comparison, the weekly summary, what sets off a cigarette, help with a craving and the share card. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md), [ADR-0046](docs/adr/0046-help-with-a-craving.md), [ADR-0047](docs/adr/0047-share-card.md), [ADR-0048](docs/adr/0048-weekly-summary.md), [ADR-0050](docs/adr/0050-what-sets-it-off.md))
+- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer, the comparison, the weekly summary, what sets off a cigarette, help with a craving and the share card, and a page to buy or start a lung. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md), [ADR-0046](docs/adr/0046-help-with-a-craving.md), [ADR-0047](docs/adr/0047-share-card.md), [ADR-0048](docs/adr/0048-weekly-summary.md), [ADR-0050](docs/adr/0050-what-sets-it-off.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
 - **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
 
 ## Open questions
 
-- Before earning money: air-quality provider's commercial terms. Lungs are to be sold from the first public release ([ADR-0035](docs/adr/0035-paying-for-a-lung.md))
+- Before earning money: air-quality provider's commercial terms. Lungs are to be sold from the first public release ([ADR-0035](docs/adr/0035-paying-for-a-lung.md)), and `SELL_LUNGS` stays off until then
 - Before launch: how smoothly the 3D lung runs on slow phones. `tool/phone/smoothness.dart` measures it (README, Test)

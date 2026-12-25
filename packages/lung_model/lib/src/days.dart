@@ -75,6 +75,9 @@ class HabitsChanged extends LungEvent {
   final bool? purifier;
 }
 
+/// A time in which the lung stood still. Null while it still does.
+typedef Pause = ({DateTime from, DateTime? to});
+
 class ResolvedDay {
   const ResolvedDay({
     required this.day,
@@ -90,6 +93,7 @@ class ResolvedDay {
     required this.hoursOutside,
     required this.purifier,
     required this.steps,
+    this.paused = false,
   });
   final int day;
 
@@ -123,6 +127,10 @@ class ResolvedDay {
   final bool purifier;
   final int steps;
 
+  /// Whether the lung stood still for some or all of this day. Such a day says
+  /// little about it, although what the user logged is still here.
+  final bool paused;
+
   double get dose => cigarettes + airDose;
   DayInput get input =>
       DayInput(dose: dose, steps: steps, wholeDay: wholeDay + airDose);
@@ -145,11 +153,15 @@ double airDose(
 
 /// Turns events and daily mean PM2.5 into one entry per day, from the lung's
 /// birth to [now]. The last entry is today and is provisional.
+///
+/// In [pauses] no sim time passes, so nothing that was smoked or breathed then
+/// reaches the lung.
 List<ResolvedDay> resolveDays({
   required DateTime bornAt,
   required DateTime now,
   required Iterable<LungEvent> events,
   required Map<int, double> pm25ByDay,
+  List<Pause> pauses = const [],
 }) {
   final birthDay = dayOf(bornAt), today = dayOf(now);
   final byDay = <int, List<LungEvent>>{};
@@ -208,6 +220,17 @@ List<ResolvedDay> resolveDays({
     }
     final start = day == birthDay ? _stepsPassed(bornAt) : 0;
     final end = day == today ? _stepsPassed(now) : stepsPerDay;
+
+    /// Sim days of this [day] that are over at [at], from [start] to [end].
+    int stepsAt(DateTime at) => switch (dayOf(at)) {
+      final d when d < day => start,
+      final d when d > day => end,
+      _ => _stepsPassed(at).clamp(start, max(start, end)),
+    };
+    final still = pauses.fold(
+      0,
+      (sum, p) => sum + stepsAt(p.to ?? now) - stepsAt(p.from),
+    );
     final assumed = baseline * end / stepsPerDay;
     final cigarettes = logged?.toDouble() ?? caughtUp ?? assumed;
     final isPart = day == birthDay && (start > 0 || day == today);
@@ -232,7 +255,10 @@ List<ResolvedDay> resolveDays({
         n95: n95,
         hoursOutside: hoursOutside,
         purifier: purifier,
-        steps: max(0, end - start),
+        steps: max(0, end - start - max(0, still)),
+        paused: pauses.any(
+          (p) => dayOf(p.from) <= day && dayOf(p.to ?? now) >= day,
+        ),
       ),
     );
   }

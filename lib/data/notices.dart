@@ -22,6 +22,12 @@ enum NoticeType {
 
   /// What its switch is called in the records. Never change one.
   final String prefKey;
+
+  /// Whether there is nothing to say while the lung stands still.
+  bool get isAboutLung => switch (this) {
+    critical || eveningCheck || infection => true,
+    milestone || step || air => false,
+  };
 }
 
 /// A notification that the device shows later, also while the app is closed.

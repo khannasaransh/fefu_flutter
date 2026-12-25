@@ -26,7 +26,7 @@ aqi,pollution,quit,smoking,pm2.5,smog,cigarette,tracker,health,pet,n95,breathe,h
 
 ## Description (4000)
 
-Use the full description in [google-play.md](google-play.md), also with “WHAT IT COSTS” only once buying is built. It names no other store. Leave out the part “ON YOUR PHONE”: the widget is only on Android, and bad-air alerts are not turned on for iPhone yet (ticket [27](../../docs/tickets/27-iphone-build.md)).
+Use the full description in [google-play.md](google-play.md), also with “WHAT IT COSTS” only once buying is switched on. It names no other store. Leave out the part “ON YOUR PHONE”: the widget is only on Android, and bad-air alerts are not turned on for iPhone yet (ticket [27](../../docs/tickets/27-iphone-build.md)).
 
 ## Pictures
 

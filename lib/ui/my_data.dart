@@ -150,6 +150,32 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
         'New lung',
         '${_name(p['name'])}, starting at age ${number('startAge')}',
       );
+    case 'noLung':
+      return ('No new lung for now', '');
+    case 'purchase':
+      final paid = Purchase.fromJson(p);
+      return (
+        'Purchase',
+        paid == null
+            ? ''
+            : [
+                switch (paid.item) {
+                  LungItem.first => 'First lung',
+                  LungItem.second => 'Second lung',
+                  LungItem.third => 'Third lung',
+                  LungItem.fourth => 'Fourth lung',
+                  LungItem.later => 'A later lung',
+                },
+                'Paid on ${longDate(dayOf(paid.boughtAt))}',
+                switch (paid.state) {
+                  PurchaseState.active => null,
+                  PurchaseState.refunded => 'Given back by the store',
+                  PurchaseState.moved => 'Used in another account now',
+                },
+                if (paid.replaced) 'Its free replacement was used',
+                if (paid.spent) 'Its lung has died',
+              ].nonNulls.join('. '),
+      );
     case 'died':
       final cause = DeathCause.values.asNameMap()[p['cause']];
       return (

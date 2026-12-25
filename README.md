@@ -26,7 +26,7 @@ Without server settings, debug builds call Open-Meteo directly and nothing is ba
    npx supabase link
    npx supabase config push
    npx supabase db push --remote
-   npx supabase functions deploy air alerts --use-api
+   npx supabase functions deploy air alerts purchases --use-api
    ```
 
    `supabase/migrations/20261225000001_alerts_schedule.sql` names the project’s address. For another project, change it there first.
@@ -86,6 +86,44 @@ The server needs permission to send them. Until then nobody gets one.
 
 The database starts the `alerts` function at 7 minutes past every hour. What it did is in the dashboard under Edge Functions, alerts, Logs.
 
+## Selling
+
+Lungs are paid for through Google Play and the App Store only ([ADR-0052](docs/adr/0052-how-buying-works.md)). It is built and switched off: until the last step, every lung is free. Ticket [41](docs/tickets/41-set-up-selling.md) has the item IDs, the first prices and what else to think of. Google and Apple rename their menus now and then, so a name below may differ a little.
+
+First choose a paid plan for the air data (ticket [29](docs/tickets/29-paid-air-data.md)): the free one is only for apps that earn nothing.
+
+### Google Play
+
+1. In the [Play Console](https://play.google.com/console/), open Settings, Payments profile, and fill in your bank and tax details. Apply for the 15% service fee.
+2. Upload a signed build to a test track, such as internal testing. Items can only be made after that.
+3. Under Monetize with Play, Products, One-time products, make `lung_1`, `lung_2`, `lung_3`, `lung_4` and `lung_more`. Copy the IDs exactly: they can never be changed. Give each one way to buy it, its price for each country, and activate it. The app shows no price until all five are active.
+4. Under Settings, License testing, add the Google accounts of your test buyers. They pay nothing.
+5. Make the server's key:
+   - In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts?project=fefu-37eaf), turn on the **Google Play Android Developer API** and create a service account named `purchases`, without any role.
+   - In the Play Console, under Users and permissions, invite its email address. For this app only, allow it to view financial data and orders, and to manage orders and subscriptions.
+   - Back in the Google Cloud console, open it, then Keys, Add key, JSON.
+   - In the Supabase dashboard, under Edge Functions, Secrets, add `GOOGLE_PLAY_SERVICE_ACCOUNT` and paste the whole content of the file. Then delete the file.
+
+   It can take a day until Google accepts a new key.
+
+**To give someone their money back,** find the order under Order management, choose Refund, and also choose to **remove the entitlement**. Without that the lung goes on.
+
+### App Store
+
+1. In [App Store Connect](https://appstoreconnect.apple.com/), under Business, accept the Paid Apps agreement and fill in your bank and tax details. Apply for the [Small Business Program](https://developer.apple.com/app-store/small-business-program/).
+2. In the app, under In-App Purchases, make the same five items: `lung_1` to `lung_4` as **Non-Consumable**, `lung_more` as **Consumable**. Then `trial_7_days` as Non-Consumable, free, with the name **7-day Trial**.
+3. Under Users and Access, Integrations, In-App Purchase, make a key. Apple lets you download it only once. In Supabase, add three secrets: `APPLE_PURCHASE_ISSUER_ID`, `APPLE_PURCHASE_KEY_ID`, and `APPLE_PURCHASE_KEY` with the whole content of the `.p8` file. Then delete the file.
+4. Under Users and Access, Sandbox, add test buyers.
+5. On the Mac, add the capability **In-App Purchase** to the app in Xcode.
+
+### Switch it on
+
+1. Send the server's part: `npx supabase db push --remote`, then `npx supabase functions deploy purchases --use-api`. Then `dart run tool/check_server.dart`.
+2. Set `SELL_LUNGS` in `server.json` to `true` and build the app. **It counts for both phones at once:** while a store is not ready, the app there shows no price and nobody can buy. So make no public release for that phone before.
+3. Try it with a test buyer: the list is in ticket [42](docs/tickets/42-buy-first-lung.md).
+
+A lung that starts while selling is off stays free until it dies.
+
 ## Sign the Android app
 
 A release build needs your own key. Without it, the build stops and says so. `flutter run` and `flutter run --profile` need none.
@@ -130,7 +168,7 @@ Whoever adds a feature that uses data in a new way changes the text first, and m
 ```
 flutter test
 cd packages/lung_model && dart test
-node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts supabase/functions/alerts/handler_test.ts supabase/functions/alerts/firebase_test.ts
+node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts supabase/functions/alerts/handler_test.ts supabase/functions/alerts/firebase_test.ts supabase/functions/purchases/handler_test.ts supabase/functions/purchases/stores_test.ts
 ```
 
 How smoothly the lung moves on a phone, for all looks and backdrops and the 3D lung. Connect a phone with USB debugging on, then run this. It takes about two minutes, uses a made-up lung, and shows the slowest ones first:

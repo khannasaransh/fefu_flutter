@@ -1,4 +1,5 @@
 import 'database.dart';
+import 'purchases.dart';
 
 /// What Google hands over for one sign-in. The server checks with Google's own
 /// keys that it is real, and with the nonce that it was made for this sign-in.
@@ -34,6 +35,16 @@ abstract interface class RecordCloud {
   /// [fullDays]. Gives the last day it got one.
   Future<int?> keepAlerts(String address, List<int> fullDays);
   Future<void> stopAlerts(String address);
+
+  /// Has the server check with the stores what the user paid for, and remember
+  /// what became of it. [take] also brings back what counts for another
+  /// account, which then loses it.
+  Future<PurchaseAnswer> settlePurchases(
+    List<StoreClaim> claims,
+    List<HeldPurchase> held, {
+    required bool take,
+    String? payingAt,
+  });
 
   /// Lets this Google account open the hidden one, whose id stays the same.
   /// False, and nothing changed, when it opens an account already.

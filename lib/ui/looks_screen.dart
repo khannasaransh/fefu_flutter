@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
 import '../data/app_state.dart';
@@ -104,6 +105,7 @@ class _LooksScreenState extends ConsumerState<LooksScreen> {
                       setState(() => _look = CharacterLook.values[i]),
                   onTap: _turnTo,
                   lung: lung,
+                  mood: app.mood,
                 );
                 final close = Align(
                   alignment: Alignment.centerLeft,
@@ -234,11 +236,13 @@ class _Carousel extends StatelessWidget {
     required this.onPage,
     required this.onTap,
     required this.lung,
+    required this.mood,
   });
   final PageController pages;
   final ValueChanged<int> onPage;
   final ValueChanged<int> onTap;
   final Lung lung;
+  final Mood mood;
 
   @override
   Widget build(BuildContext context) => PageView.builder(
@@ -280,7 +284,7 @@ class _Carousel extends StatelessWidget {
           child: LungCharacter(
             look: CharacterLook.values[i],
             health: lung.state.health,
-            mood: lung.state.mood,
+            mood: mood,
             playful: false,
           ),
         ),
