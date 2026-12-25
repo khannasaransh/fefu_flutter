@@ -173,6 +173,10 @@ class _LungCharacterState extends State<LungCharacter>
   }
 }
 
+/// How wide the drawing is for its height. In any other shape there is room left
+/// around it.
+const lungShape = 305 / 282;
+
 /// The same lung as a PNG file, standing still on nothing, for places where
 /// Flutter cannot draw.
 Future<Uint8List> lungPicture({

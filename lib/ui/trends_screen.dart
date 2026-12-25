@@ -10,6 +10,8 @@ import '../data/app_store.dart';
 import 'craving_screen.dart';
 import 'memorial_screen.dart';
 import 'motion.dart';
+import 'share_card.dart';
+import 'share_screen.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -85,6 +87,23 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          if (progressCards(app).isNotEmpty) ...[
+            Card(
+              child: Builder(
+                builder: (context) => ListTile(
+                  leading: const Icon(Icons.share_outlined),
+                  title: const Text('Share your progress'),
+                  subtitle: const Text(
+                    'A picture for others. You see it first and choose what is '
+                    'on it',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openShare(context),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_table)
             Card(
               child: Padding(
@@ -151,6 +170,9 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
                 leading: Icon(milestoneIcon(m)),
                 title: Text(milestoneTitle(m)),
                 subtitle: Text(longDate(m.day)),
+                trailing: milestoneCard(app, m) == null
+                    ? null
+                    : ShareMilestone(m),
               ),
           const SectionTitle('Memorial wall'),
           if (app.memorials.isEmpty)

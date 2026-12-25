@@ -67,6 +67,7 @@ Future<void> main() async {
         airAlerts: FakeAirAlerts()..available = false,
         homeWidget: FakeHomeWidget(),
         files: FakeFileSaver(),
+        pictures: FakePictureSharer(),
         googleAccounts: FakeGoogle()..available = false,
       ),
     ),

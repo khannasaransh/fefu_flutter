@@ -20,6 +20,7 @@ import 'ui/motion.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/plan_screen.dart';
 import 'ui/settings_screen.dart';
+import 'ui/share_screen.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/trends_screen.dart';
@@ -106,6 +107,13 @@ class _AppState extends ConsumerState<_App> {
         pageBuilder: (_, state) => circlePage(
           state,
           CravingScreen(cravingId: state.uri.queryParameters['id']),
+        ),
+      ),
+      GoRoute(
+        path: '/share',
+        pageBuilder: (_, state) => circlePage(
+          state,
+          ShareScreen(milestoneId: state.uri.queryParameters['milestone']),
         ),
       ),
       StatefulShellRoute(

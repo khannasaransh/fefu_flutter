@@ -33,8 +33,7 @@ class DevicePlaces implements PlaceFinder {
       return Place(
         lat: lat,
         lon: lon,
-        // The server looks for this name (supabase/functions/alerts).
-        label: 'Your area',
+        label: Place.unnamed,
         country: await _country(lat, lon),
       );
     } catch (e) {

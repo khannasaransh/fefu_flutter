@@ -12,11 +12,13 @@ import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:airapp_flutter/ui/motion.dart';
 import 'package:airapp_flutter/ui/open_sky.dart';
 import 'package:airapp_flutter/ui/plan_screen.dart';
+import 'package:airapp_flutter/ui/share_card.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../fakes.dart';
@@ -30,6 +32,7 @@ void main() {
   late FakeAirAlerts alerts;
   late FakeHomeWidget homeWidget;
   late FakeFileSaver files;
+  late FakePictureSharer pictures;
   late FakeCloud cloud;
   late FakeGoogle google;
   late AppStore store;
@@ -62,6 +65,7 @@ void main() {
     alerts = FakeAirAlerts();
     homeWidget = FakeHomeWidget();
     files = FakeFileSaver();
+    pictures = FakePictureSharer();
     cloud = FakeCloud();
     google = FakeGoogle();
     store = AppStore(
@@ -94,6 +98,7 @@ void main() {
           airAlerts: alerts,
           homeWidget: homeWidget,
           files: files,
+          pictures: pictures,
           googleAccounts: google,
           cloud: cloud,
         ),
@@ -2854,6 +2859,312 @@ void main() {
         await tester.pumpAndSettle();
         expect((await store.load()).news, isEmpty);
       });
+    }
+  });
+
+  group('a card to share', () {
+    /// Enters these totals from 1 March on. It is the morning after them.
+    Future<void> lived(List<int> totals) async {
+      for (final (i, total) in totals.indexed) {
+        now = DateTime(2026, 3, 1 + i, 21);
+        await store.refreshAir();
+        await store.setTodayTotal(total);
+        await store.load();
+      }
+      now = DateTime(2026, 3, 1 + totals.length, 9);
+    }
+
+    /// From 10 cigarettes a day down to 2, over two weeks.
+    const fewer = [10, 10, 10, 10, 10, 10, 10, 2, 2, 2, 2, 2, 2, 2];
+
+    Finder onCard(Pattern text) => find.descendant(
+      of: find.byType(ShareCard),
+      matching: find.textContaining(text),
+    );
+
+    Future<void> openProgress(WidgetTester tester) async {
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'Share your progress');
+    }
+
+    Future<void> openMilestone(WidgetTester tester, String title) async {
+      await open(tester);
+      await go(tester, 'Trends');
+      final button = find.descendant(
+        of: find.widgetWithText(ListTile, title),
+        matching: find.byTooltip('Share'),
+      );
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    /// Making the picture takes real time.
+    Future<void> share(WidgetTester tester, bool Function() isDone) async {
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Share'));
+        for (var i = 0; i < 200 && !isDone(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(isDone(), isTrue);
+    }
+
+    /// The width and the height in a PNG file.
+    (int, int) sizeOf(Uint8List png) {
+      final data = ByteData.sublistView(png);
+      return (data.getUint32(16), data.getUint32(20));
+    }
+
+    testWidgets('of the progress says what Trends says', (tester) async {
+      await live(baseline: 10);
+      await lived(fewer);
+      await openProgress(tester);
+      final lung = (await store.load()).lung!;
+      String years(double n) => n.toStringAsFixed(1).replaceFirst('.0', '');
+      final from = years(lung.states.first.projectedYearsLost);
+      final to = years(lung.state.projectedYearsLost);
+      expect(onCard('Day 15'), findsOneWidget);
+      expect(onCard('From $from to $to years\u00A0lost'), findsOneWidget);
+      expect(onCard('at this rate'), findsOneWidget);
+      expect(onCard('not medical advice'), findsOneWidget);
+      expect(onCard('FeFu'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('$to years, at this rate'), findsOneWidget);
+    });
+
+    testWidgets('can look back a week instead', (tester) async {
+      await live(baseline: 10);
+      await lived(fewer);
+      await openProgress(tester);
+      await tap(tester, '7 days');
+      expect(onCard('In 7 days'), findsOneWidget);
+      expect(onCard('Day 15'), findsNothing);
+    });
+
+    testWidgets('hides the city, the cigarettes and the name at first', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await lived(fewer);
+      await openProgress(tester);
+      for (final (title, words) in [
+        ('City', 'Delhi'),
+        ('Cigarettes', 'From 10 to 2 cigarettes a day'),
+        ('Your lung’s name', 'Puff'),
+      ]) {
+        expect(onCard(words), findsNothing);
+        await tap(tester, title);
+        expect(onCard(words), findsOneWidget);
+        await tap(tester, title);
+        expect(onCard(words), findsNothing);
+      }
+      expect(onCard(RegExp('igarette|Delhi|Puff')), findsNothing);
+      // They are off again the next time.
+      await tap(tester, 'City');
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Share your progress');
+      expect(onCard('Delhi'), findsNothing);
+    });
+
+    testWidgets('shows a picked city where only the area is known', (
+      tester,
+    ) async {
+      const area = Place(lat: 28.65, lon: 77.23, label: Place.unnamed);
+      places.here = area;
+      await store.completeOnboarding(
+        lungName: 'Puff',
+        age: 30,
+        baseline: 10,
+        place: area,
+      );
+      await lived(fewer);
+      await openProgress(tester);
+      // Closed without picking one, it stays off.
+      await tap(tester, 'City');
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      expect(onCard(RegExp('area')), findsNothing);
+      await tap(tester, 'City');
+      await type(tester, 'Goa');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Goa');
+      expect(onCard('Goa'), findsOneWidget);
+      expect((await store.load()).place, area);
+      await tap(tester, 'City');
+      expect(onCard('Goa'), findsNothing);
+    });
+
+    testWidgets('goes to the share menu as a tall or a square picture', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await lived(fewer);
+      await openProgress(tester);
+      await share(tester, () => pictures.shared.length == 1);
+      expect(sizeOf(pictures.shared.last), (1080, 1920));
+      await tap(tester, 'Square');
+      await share(tester, () => pictures.shared.length == 2);
+      expect(sizeOf(pictures.shared.last), (1080, 1080));
+      expect(files.saved, isNull);
+      // Nothing about it is kept or sent.
+      expect(
+        (await store.records()).map((r) => r.kind),
+        isNot(contains('share')),
+      );
+    });
+
+    testWidgets('is saved where there is no share menu', (tester) async {
+      pictures.hasMenu = false;
+      await live(baseline: 10);
+      await lived(fewer);
+      await openProgress(tester);
+      await share(tester, () => files.saved != null);
+      expect(find.textContaining('the picture was saved'), findsOneWidget);
+      expect((files.saved!.name, files.saved!.type), ('FeFu.png', 'image/png'));
+      expect(sizeOf(files.saved!.bytes), (1080, 1920));
+    });
+
+    testWidgets('that cannot be saved says so, and can be tried again', (
+      tester,
+    ) async {
+      pictures.hasMenu = false;
+      files.broken = true;
+      await live(baseline: 10);
+      await lived(fewer);
+      await openProgress(tester);
+      await share(tester, () => files.asked == 1);
+      expect(find.textContaining('Try again'), findsOneWidget);
+      files.broken = false;
+      await share(tester, () => files.saved != null);
+    });
+
+    testWidgets('of progress is not offered when more years are lost', (
+      tester,
+    ) async {
+      await live();
+      await lived(List.filled(10, 12));
+      await open(tester);
+      await go(tester, 'Trends');
+      expect(find.text('What if?'), findsOneWidget);
+      expect(find.text('Share your progress'), findsNothing);
+    });
+
+    testWidgets('of a milestone comes from Trends', (tester) async {
+      await live(baseline: 10);
+      await lived([0, 0, 0]);
+      await openMilestone(tester, '3 smoke-free days in a row');
+      expect(onCard('3 smoke-free days in a row'), findsOneWidget);
+      expect(onCard('3 Mar 2026'), findsOneWidget);
+      expect(onCard(RegExp('10|Delhi|Puff')), findsNothing);
+      await tap(tester, 'Cigarettes');
+      expect(onCard('Before: 10 cigarettes a day'), findsOneWidget);
+      await tap(tester, 'City');
+      expect(onCard('Delhi'), findsOneWidget);
+    });
+
+    testWidgets('of a milestone comes from its news, too', (tester) async {
+      await live(baseline: 10);
+      await lived([0, 0, 0]);
+      await open(tester);
+      await tester.tap(find.byTooltip('Share'));
+      await tester.pumpAndSettle();
+      expect(onCard('3 smoke-free days in a row'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 smoke-free days in a row'), findsOneWidget);
+    });
+
+    testWidgets('of years won back does not name the lung by itself', (
+      tester,
+    ) async {
+      await live(baseline: 10);
+      await lived(List.filled(7, 0));
+      await openMilestone(tester, 'Puff won back 2 years, at this rate');
+      expect(onCard('2 years won back'), findsOneWidget);
+      expect(onCard('at this rate'), findsOneWidget);
+      expect(onCard('Puff'), findsNothing);
+    });
+
+    testWidgets('of years that only the air won back is not offered', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 400};
+      await live();
+      await lived(List.filled(7, 5));
+      air.levels = {delhi.cell: 5};
+      for (var day = 8; day <= 16; day++) {
+        now = DateTime(2026, 3, day, 21);
+        await store.refreshAir();
+        await store.setTodayTotal(7);
+      }
+      now = DateTime(2026, 3, 17, 9);
+      final app = await store.load();
+      expect({for (final m in app.milestones) m.kind}, {MilestoneKind.wonBack});
+      await open(tester);
+      expect(find.byTooltip('Share'), findsNothing);
+      await go(tester, 'Trends');
+      expect(find.byTooltip('Share'), findsNothing);
+      expect(find.text('Share your progress'), findsNothing);
+    });
+
+    testWidgets('of something that is not there says so', (tester) async {
+      await live();
+      await open(tester);
+      final context = tester.element(find.byType(LungCharacter));
+      unawaited(GoRouter.of(context).push('/share?milestone=nothing'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('nothing to share'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Share'), findsNothing);
+    });
+
+    testWidgets('is deleted with the rest of the data', (tester) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Delete my data');
+      await tap(tester, 'Continue');
+      await tap(tester, 'Delete everything');
+      final before = pictures.forgotten;
+      expect(before, isPositive);
+      // Also when the app was closed before it came to that.
+      await open(tester);
+      expect(pictures.forgotten, greaterThan(before));
+    });
+
+    for (final (size, text) in const [
+      (Size(320, 568), 1.0),
+      (Size(360, 640), 2.0),
+      (Size(851, 393), 1.0),
+      (Size(851, 393), 2.0),
+      (Size(1200, 900), 1.0),
+    ]) {
+      testWidgets(
+        'fits ${size.width.round()} by ${size.height.round()} at text '
+        'size $text',
+        (tester) async {
+          await live(baseline: 10);
+          await lived(fewer);
+          tester.platformDispatcher.textScaleFactorTestValue = text;
+          await openProgress(tester);
+          // Anything that does not fit throws, and fails the test.
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          await tap(tester, 'Square');
+          for (final title in ['City', 'Cigarettes', 'Your lung’s name']) {
+            await tap(tester, title);
+          }
+          // The picture is the same, whatever the size of the letters.
+          await share(tester, () => pictures.shared.isNotEmpty);
+          expect(sizeOf(pictures.shared.last), (1080, 1080));
+        },
+      );
     }
   });
 

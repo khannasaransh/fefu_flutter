@@ -20,7 +20,7 @@ App stores and privacy laws expect that users can get a copy of their data and d
 - It says what will be lost, and asks once more.
 - **The server first, then the phone.** If the server cannot be asked, nothing is deleted, and the user can try again.
 - On the server, `delete_my_account()` deletes the account of whoever asks. It takes no user id, so it can never be somebody else's. Every table that names a user has to do it with `on delete cascade`, and then goes with it.
-- On the phone every table is emptied and the file is written anew, because deleted rows can otherwise still be read in it. Planned notifications are cancelled and the home-screen widget is cleared. If the app is closed in the middle, the next start finishes it, on the server too. The user had said yes twice.
+- On the phone every table is emptied and the file is written anew, because deleted rows can otherwise still be read in it. Planned notifications are cancelled, the home-screen widget is cleared, and the last picture that was shared is deleted ([ADR-0047](0047-share-card.md)). If the app is closed in the middle, the next start finishes it, on the server too. The user had said yes twice.
 - Backups and air downloads wait their turn. What arrives after deleting is thrown away, and no new hidden account is made for a user who is gone.
 - **Android's own backup is off.** It copied the records to the user's Google account, where the app cannot delete them, and a reinstall could have brought them back. ADR-0012 says already that a reinstall loses the lung for now.
 

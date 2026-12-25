@@ -18,6 +18,7 @@ class OpenSky extends StatefulWidget {
     this.backdrop = Backdrop.sky,
     this.lift,
     this.still = false,
+    this.hasSun = true,
   });
 
   /// µg/m³. Zero, as when there is no air data, shows a clear sky.
@@ -30,6 +31,9 @@ class OpenSky extends StatefulWidget {
 
   /// For small pictures of it, which need not move and have no room for specks.
   final bool still;
+
+  /// Off where words stand where the sun or the moon would be.
+  final bool hasSun;
 
   @override
   State<OpenSky> createState() => _OpenSkyState();
@@ -92,6 +96,7 @@ class _OpenSkyState extends State<OpenSky> with SingleTickerProviderStateMixin {
                   dirt: dirt,
                   night: night,
                   haze: low,
+                  hasSun: widget.hasSun,
                 ),
               ),
             ),

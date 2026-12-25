@@ -21,6 +21,7 @@ class _Land extends CustomPainter {
     required this.dirt,
     required this.night,
     required this.haze,
+    required this.hasSun,
   }) : super(repaint: Listenable.merge([flow, lift]));
   final Backdrop backdrop;
   final Animation<double> flow;
@@ -28,6 +29,7 @@ class _Land extends CustomPainter {
   final double dirt;
   final bool night;
   final Color haze;
+  final bool hasSun;
 
   late Canvas _canvas;
   late double _w, _h;
@@ -128,6 +130,7 @@ class _Land extends CustomPainter {
 
   /// The sun by day, the moon by night. Both grow dull in dirty air.
   void _sun(double x, double y, double r) {
+    if (!hasSun) return;
     final at = Offset(_w * x, _h * y), size = r * _unit;
     final color = night
         ? Color.lerp(const Color(0xfff3f1dc), const Color(0xffa98a5a), dirt)!

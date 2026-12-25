@@ -20,7 +20,7 @@ Drafts for the owner to check and submit. They are made from [the privacy policy
 | Web address for deletion | The privacy policy on the web, at “Take a copy, or delete everything”. **Not there yet** (ticket [25](../../docs/tickets/25-privacy-policy.md)) |
 | How accounts are made | A hidden account for everyone, without a name or password. Google sign-in is optional. Google's exact choices could not be read outside the Play Console: pick the ones that come closest |
 
-Everything below is **collected**, **not shared**, and **stored** (so not “processed ephemerally”). Supabase and Firebase work for us as service providers. Open-Meteo gets a square of about 11 km, or the name of a city, but nothing about who asked.
+Everything below is **collected**, **not shared**, and **stored** (so not “processed ephemerally”). Supabase and Firebase work for us as service providers. Open-Meteo gets a square of about 11 km, or the name of a city, but nothing about who asked. A picture that the user sends through the phone's share menu is not “shared” by the app: the user starts it and picks who gets it.
 
 | Google's data type | What it is here | Required? | Purpose |
 |---|---|---|---|

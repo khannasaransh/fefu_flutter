@@ -10,14 +10,16 @@
 
 **Blocked by:** [11: Milestones and notification switches](11-milestones-and-switches.md)
 
-**Status:** ready-for-agent
+**Decided:** [ADR-0047](../adr/0047-share-card.md)
 
-- [ ] There are two kinds of card: progress over a chosen time, and an achievement from the milestones
-- [ ] It can be shared from Trends and from a reached milestone
-- [ ] A preview shows the exact picture before sharing, with switches for city, cigarettes and name, all off at first
-- [ ] The numbers match those in the app, with "estimate, not medical advice" and the name FeFu on the card
-- [ ] It is offered in a tall size for stories and a square size, and is readable in both
-- [ ] All six looks and six backdrops are readable on the card
-- [ ] If the years lost went up, the app does not suggest sharing it as progress
-- [ ] Where there is no share menu, as in some browsers, the picture can be saved
-- [ ] Tests cover the hidden details and the numbers on the card
+**Status:** done (2026-12-25)
+
+- [x] There are two kinds of card: progress over a chosen time, and an achievement from the milestones
+- [x] It can be shared from Trends and from a reached milestone
+- [x] A preview shows the exact picture before sharing, with switches for city, cigarettes and name, all off at first
+- [x] The numbers match those in the app, with "estimate, not medical advice" and the name FeFu on the card
+- [x] It is offered in a tall size for stories and a square size, and is readable in both
+- [x] All six looks and six backdrops are readable on the card
+- [x] If the years lost went up, the app does not suggest sharing it as progress
+- [x] Where there is no share menu, as in some browsers, the picture can be saved
+- [x] Tests cover the hidden details and the numbers on the card

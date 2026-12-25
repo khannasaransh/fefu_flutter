@@ -6,7 +6,7 @@ Never put a password or a key file into this folder or a chat. The publishable k
 
 ## Now
 
-- [ ] **Commit the work.** The help with a craving from ticket 31 is not in Git yet.
+- [ ] **Commit the work.** The share card from ticket 32 is not in Git yet.
 - [ ] **Turn on bad-air alerts:** make a Firebase key and put it into Supabase as `FIREBASE_SERVICE_ACCOUNT`. Until then nobody gets an alert. Steps: [README, Bad-air alerts](../README.md#bad-air-alerts) · Ticket [22](tickets/22-bad-air-alerts.md)
 - [ ] After that, run `dart run tool/check_server.dart`. Every line should say “ok”.
 - [ ] **Turn on Google sign-in:** make two clients at Google, put the web client ID into `server.json`, and turn Google on in Supabase. Step 4 there is done. Steps: [README, Google sign-in](../README.md#google-sign-in) · Ticket [17](tickets/17-phone-sign-in.md)
@@ -67,7 +67,7 @@ Ticket [27](tickets/27-iphone-build.md) has the whole list. The paid Apple devel
 
 ## Decisions
 
-- [ ] **Accept or change the proposed decisions:** [0032 comparison](adr/0032-comparison.md), [0034 weekly steps](adr/0034-weekly-steps.md), [0036 final goal](adr/0036-final-goal-and-milestone.md), [0037 automatic backdrop](adr/0037-automatic-backdrop.md), [0038 milestones](adr/0038-reached-milestones.md), [0039 lung notifications](adr/0039-lung-and-step-notifications.md), [0040 widget](adr/0040-home-screen-widget.md), [0041 server limits](adr/0041-server-limits.md), [0042 export and delete](adr/0042-export-and-delete.md), [0043 no background location](adr/0043-no-background-location.md), [0044 Google sign-in](adr/0044-google-sign-in.md), [0045 bad-air alerts](adr/0045-bad-air-alerts.md), [0046 help with a craving](adr/0046-help-with-a-craving.md). They are built already.
+- [ ] **Accept or change the proposed decisions:** [0032 comparison](adr/0032-comparison.md), [0034 weekly steps](adr/0034-weekly-steps.md), [0036 final goal](adr/0036-final-goal-and-milestone.md), [0037 automatic backdrop](adr/0037-automatic-backdrop.md), [0038 milestones](adr/0038-reached-milestones.md), [0039 lung notifications](adr/0039-lung-and-step-notifications.md), [0040 widget](adr/0040-home-screen-widget.md), [0041 server limits](adr/0041-server-limits.md), [0042 export and delete](adr/0042-export-and-delete.md), [0043 no background location](adr/0043-no-background-location.md), [0044 Google sign-in](adr/0044-google-sign-in.md), [0045 bad-air alerts](adr/0045-bad-air-alerts.md), [0046 help with a craving](adr/0046-help-with-a-craving.md), [0047 share card](adr/0047-share-card.md). They are built already.
 - [ ] Should the app recommend stopping at once? Today it is only listed first. [ADR-0026](adr/0026-personal-plan.md)
 - [ ] Should it ask about pregnancy, heart disease and medicines? Today everyone is told to ask a doctor or pharmacist. [ADR-0026](adr/0026-personal-plan.md)
 - [ ] Choose a logo from `store/logos/`, or none. [store/README.md](../store/README.md)

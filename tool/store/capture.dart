@@ -303,6 +303,7 @@ void main() {
             airAlerts: FakeAirAlerts(),
             homeWidget: FakeHomeWidget(),
             files: FakeFileSaver(),
+            pictures: FakePictureSharer(),
             googleAccounts: FakeGoogle()..available = false,
           ),
         ),

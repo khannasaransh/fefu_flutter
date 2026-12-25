@@ -25,7 +25,11 @@ class ExportMyData extends ConsumerWidget {
           google: services.cloud?.google,
           now: ref.read(appProvider).requireValue.at,
         );
-        if (await services.files.save(file.name, file.bytes)) {
+        if (await services.files.save(
+          file.name,
+          file.bytes,
+          type: 'text/csv',
+        )) {
           say('Saved. Anyone who opens the file can read it, so keep it safe.');
         }
       } catch (e) {

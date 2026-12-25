@@ -501,6 +501,7 @@ void main() {
             id: 'lung $i',
             name: lung.name,
             startAge: lung.startAge,
+            usualAtBirth: lung.usualAtBirth,
             bornAt: lung.bornAt,
             days: lung.days,
             places: lung.places,

@@ -1,6 +1,6 @@
 # ADR-0038: Milestones that were reached, and notification switches
 
-**Status:** Proposed · 2026-12-24 · Extends ADR-0015 · Who is asked was changed in ADR-0045 · Ticket [11](../tickets/11-milestones-and-switches.md)
+**Status:** Proposed · 2026-12-24 · Extends ADR-0015 · Who is asked was changed in ADR-0045 · They can be shared since ADR-0047 · Ticket [11](../tickets/11-milestones-and-switches.md)
 
 ## Context
 ADR-0015 planned four types of notification with a switch for each. Only the evening check-in existed. Good news was not told anywhere, and a slip left nothing to look back on.

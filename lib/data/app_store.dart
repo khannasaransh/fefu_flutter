@@ -945,6 +945,7 @@ class AppStore {
     Lung lungAt(DateTime now, _RecordState recorded) => _lungAt(
       now,
       born: born,
+      usualAtBirth: recorded.usualAtBirth,
       events: recorded.events,
       pm25ByDay: pm25ByDay,
       placeByHour: placeByHour,
@@ -1010,7 +1011,6 @@ class AppStore {
       for (final m in newMilestones(
         smokeFree: smokeFree,
         lung: lungAhead,
-        usual: recorded.usualAtBirth,
         airKnownBefore: fetchedAt == null || !knowsOldAir
             ? birthDay
             : dayOf(fetchedAt),
@@ -1162,6 +1162,7 @@ class AppStore {
   Lung _lungAt(
     DateTime now, {
     required RecordRow born,
+    required double usualAtBirth,
     required List<LungEvent> events,
     required Map<int, double> pm25ByDay,
     required Map<int, Place> placeByHour,
@@ -1179,6 +1180,7 @@ class AppStore {
       id: born.id,
       name: p['name'] as String,
       startAge: startAge,
+      usualAtBirth: usualAtBirth,
       bornAt: bornAt,
       days: days,
       places: [for (final d in days) _mainPlace(placeByHour, d.day)],

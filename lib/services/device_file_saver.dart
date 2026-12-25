@@ -9,11 +9,15 @@ class DeviceFileSaver implements FileSaver {
   const DeviceFileSaver();
 
   @override
-  Future<bool> save(String name, Uint8List bytes) async {
+  Future<bool> save(
+    String name,
+    Uint8List bytes, {
+    required String type,
+  }) async {
     final where = await FilePicker.saveFile(
       fileName: name,
       bytes: bytes,
-      mimeType: 'text/csv',
+      mimeType: type,
     );
     return where != null || kIsWeb;
   }

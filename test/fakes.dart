@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
@@ -7,6 +8,7 @@ import 'package:airapp_flutter/services/air_alerts.dart';
 import 'package:airapp_flutter/services/file_saver.dart';
 import 'package:airapp_flutter/services/google_accounts.dart';
 import 'package:airapp_flutter/services/home_widget.dart';
+import 'package:airapp_flutter/services/picture_sharer.dart';
 import 'package:airapp_flutter/services/places.dart';
 import 'package:airapp_flutter/services/reminders.dart';
 
@@ -353,17 +355,41 @@ class FakeAirAlerts implements AirAlerts {
 }
 
 class FakeFileSaver implements FileSaver {
-  ({String name, Uint8List bytes})? saved;
+  ({String name, Uint8List bytes, String type})? saved;
 
   /// What the user does when asked where to keep the file.
   bool cancels = false;
   bool broken = false;
+  int asked = 0;
 
   @override
-  Future<bool> save(String name, Uint8List bytes) async {
+  Future<bool> save(
+    String name,
+    Uint8List bytes, {
+    required String type,
+  }) async {
+    asked++;
     if (broken) throw StateError('no space left');
     if (cancels) return false;
-    saved = (name: name, bytes: bytes);
+    saved = (name: name, bytes: bytes, type: type);
     return true;
   }
+}
+
+class FakePictureSharer implements PictureSharer {
+  /// The pictures that went to the share menu, as PNG files.
+  final shared = <Uint8List>[];
+
+  /// Some browsers have none.
+  bool hasMenu = true;
+  int forgotten = 0;
+
+  @override
+  Future<bool> share(Uint8List png, {required Rect from}) async {
+    if (hasMenu) shared.add(png);
+    return hasMenu;
+  }
+
+  @override
+  Future<void> forget() async => forgotten++;
 }

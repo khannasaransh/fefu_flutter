@@ -120,9 +120,9 @@ const _week = 7;
 const _forecastMargin = 0.25;
 
 /// The years this [lung] would have lost had its user gone on as before: with
-/// the [usual] number of cigarettes, and protected as on the first day. The air
+/// the usual number of cigarettes, and protected as on the first day. The air
 /// is that of a week, because one day can be far from it.
-double _yearsLostAsBefore(Lung lung, double usual) {
+double yearsLostAsBefore(Lung lung) {
   final first = lung.days.first;
   final pm25 = mean(lung.finishedDays.take(_week).map((d) => d.pm25));
   final air = airDose(
@@ -134,7 +134,7 @@ double _yearsLostAsBefore(Lung lung, double usual) {
   return simulate(
     lungId: lung.id,
     startAge: lung.startAge,
-    days: [DayInput(dose: usual + air)],
+    days: [DayInput(dose: lung.usualAtBirth + air)],
     infections: false,
   ).single.projectedYearsLost;
 }
@@ -143,12 +143,11 @@ double _yearsLostAsBefore(Lung lung, double usual) {
 /// the most important first within a day.
 ///
 /// [smokeFree] are the user's smoke-free days, also from before this [lung].
-/// [usual] is how much they smoked a day when it was born. The air of the days
-/// before [airKnownBefore] is measured, and later it is partly a forecast.
+/// The air of the days before [airKnownBefore] is measured, and later it is
+/// partly a forecast.
 List<Milestone> newMilestones({
   required List<int> smokeFree,
   required Lung lung,
-  required double usual,
   required int airKnownBefore,
   required List<Milestone> known,
 }) {
@@ -187,7 +186,7 @@ List<Milestone> newMilestones({
     (m) => m.kind == MilestoneKind.wonBack && m.lungId == lung.id,
   );
   final Lung(:finishedDays, :states) = lung;
-  late final before = _yearsLostAsBefore(lung, usual);
+  late final before = yearsLostAsBefore(lung);
   for (var i = _week - 1; i < min(finishedDays.length, states.length); i++) {
     if (states[i].death != null) break;
     // A guess about the air must not become good news.

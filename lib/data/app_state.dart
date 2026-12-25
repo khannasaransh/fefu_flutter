@@ -73,6 +73,10 @@ class Place {
   Place inCountry(String? country) =>
       Place(lat: lat, lon: lon, label: label, country: country, manual: manual);
 
+  /// What the place is called when it follows the device, which gives no city.
+  /// The server looks for this name (supabase/functions/alerts).
+  static const unnamed = 'Your area';
+
   /// The city without its region and country.
   String get shortLabel => label.split(',').first;
 
@@ -118,6 +122,7 @@ class Lung {
     required this.id,
     required this.name,
     required this.startAge,
+    required this.usualAtBirth,
     required this.bornAt,
     required this.days,
     required this.places,
@@ -126,6 +131,9 @@ class Lung {
   final String id;
   final String name;
   final double startAge;
+
+  /// How many cigarettes a day its user said they smoked when it was born.
+  final double usualAtBirth;
   final DateTime bornAt;
   final List<ResolvedDay> days;
 

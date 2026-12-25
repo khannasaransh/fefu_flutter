@@ -8,6 +8,7 @@ import 'services/air_alerts.dart';
 import 'services/file_saver.dart';
 import 'services/google_accounts.dart';
 import 'services/home_widget.dart';
+import 'services/picture_sharer.dart';
 import 'services/places.dart';
 import 'services/reminders.dart';
 
@@ -20,6 +21,7 @@ class Services {
     required this.airAlerts,
     required this.homeWidget,
     required this.files,
+    required this.pictures,
     required this.googleAccounts,
     this.cloud,
   });
@@ -29,6 +31,7 @@ class Services {
   final AirAlerts airAlerts;
   final HomeWidget homeWidget;
   final FileSaver files;
+  final PictureSharer pictures;
   final GoogleAccounts googleAccounts;
 
   /// Null until a Supabase project is configured.
@@ -104,6 +107,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     } finally {
       _deleting = false;
     }
+    await _forgetPicture();
     if (wasSignedIn) {
       try {
         await _services.googleAccounts.forget();
@@ -115,6 +119,14 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     if (hadAlerts || _askedFirebase) await _services.store.noteAirAlerts();
     await _reload();
     return true;
+  }
+
+  Future<void> _forgetPicture() async {
+    try {
+      await _services.pictures.forget();
+    } catch (e) {
+      debugPrint('A shared picture may still be there: $e');
+    }
   }
 
   /// Signs in with Google. [choose] is asked when there are two lungs.
@@ -177,6 +189,7 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     if (before.phase == AppPhase.onboarding) {
       // The app may have been closed right after deleting everything.
       unawaited(_plan(const []));
+      unawaited(_forgetPicture());
       unawaited(_keepAirAlerts(before, askServer: false));
       return;
     }

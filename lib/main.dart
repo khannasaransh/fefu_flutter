@@ -15,6 +15,7 @@ import 'services/device_air_alerts.dart';
 import 'services/device_file_saver.dart';
 import 'services/device_google_accounts.dart';
 import 'services/device_home_widget.dart';
+import 'services/device_picture_sharer.dart';
 import 'services/device_places.dart';
 import 'services/device_reminders.dart';
 import 'services/google_accounts.dart';
@@ -78,6 +79,7 @@ Future<void> main() async {
             ? DeviceHomeWidget()
             : const NoHomeWidget(),
         files: const DeviceFileSaver(),
+        pictures: const DevicePictureSharer(),
         googleAccounts:
             DeviceGoogleAccounts.supported && _googleClientId.isNotEmpty
             ? const DeviceGoogleAccounts(_googleClientId)

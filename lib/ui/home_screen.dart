@@ -17,6 +17,8 @@ import 'motion.dart';
 import 'number_dialog.dart';
 import 'open_sky.dart';
 import 'place_sheet.dart';
+import 'share_card.dart';
+import 'share_screen.dart';
 import 'words.dart';
 
 /// The lung standing in the air it breathes. On phones the details slide up
@@ -185,7 +187,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // One at a time. Questions first: the lung goes by their answers, and what
     // happened with a craving can answer the one about the day.
     final unanswered = app.unansweredCraving;
-    final card = unanswered != null
+    Widget? cardIn(double width) => unanswered != null
         ? _CravingCard(
             craving: unanswered,
             onClose: () =>
@@ -199,6 +201,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : app.news.isNotEmpty
         ? _NewsCard(
             news: app.news,
+            // Where the words would have no room beside it, Trends has it.
+            canShare:
+                MediaQuery.textScalerOf(context).scale(310) <= width &&
+                milestoneCard(app, app.news.first) != null,
             onOpen: () {
               context.go('/trends');
               _run((s) => s.closeNews());
@@ -243,7 +249,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Center(
                           child: SingleChildScrollView(
                             child: Column(
-                              children: [if (large) top, tally, ?card],
+                              children: [
+                                if (large) top, tally,
+                                // Half of the row, without its margins.
+                                ?cardIn((box.maxWidth - 44) / 2),
+                              ],
                             ),
                           ),
                         ),
@@ -256,6 +266,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           );
         }
+        final card = cardIn(box.maxWidth - 40);
         // Fills the height when there is room, and scrolls when there is not.
         // The buttons stay in reach either way.
         return Column(
@@ -913,10 +924,14 @@ class _CravingCard extends StatelessWidget {
 class _NewsCard extends StatelessWidget {
   const _NewsCard({
     required this.news,
+    required this.canShare,
     required this.onOpen,
     required this.onClose,
   });
   final List<Milestone> news;
+
+  /// Whether the first of them can be shared.
+  final bool canShare;
   final VoidCallback onOpen;
   final VoidCallback onClose;
 
@@ -941,10 +956,16 @@ class _NewsCard extends StatelessWidget {
               : 'All milestones are in Trends',
         ),
         onTap: onOpen,
-        trailing: IconButton(
-          tooltip: 'Close',
-          onPressed: onClose,
-          icon: const Icon(Icons.close),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canShare) ShareMilestone(news.first),
+            IconButton(
+              tooltip: 'Close',
+              onPressed: onClose,
+              icon: const Icon(Icons.close),
+            ),
+          ],
         ),
       ),
     ),
