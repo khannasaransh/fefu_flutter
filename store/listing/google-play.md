@@ -52,7 +52,7 @@ Everything FeFu shows is an estimate. Some of the numbers come from published re
 
 | Play Console field | File |
 |---|---|
-| App icon | `store/icons/<your choice>/google-play-512.png` |
+| App icon | `store/icons/1-open-air/google-play-512.png` |
 | Feature graphic | `store/google-play/feature-graphic-1024x500.png` |
 | Phone screenshots | `store/google-play/phone/` |
 | 7-inch tablet screenshots | `store/google-play/tablet-7/` |

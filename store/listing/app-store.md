@@ -32,7 +32,7 @@ Use the full description in [google-play.md](google-play.md). It names no other 
 
 | App Store Connect field | File |
 |---|---|
-| App icon (goes in the build, not the listing) | `store/icons/<your choice>/app-store-1024.png` |
+| App icon (goes in the build, not the listing) | `store/icons/1-open-air/app-store-1024.png` |
 | iPhone 6.9-inch screenshots | `store/app-store/iphone-6.9/` |
 | iPad 13-inch screenshots | `store/app-store/ipad-13/` |
 

@@ -1,6 +1,6 @@
 # Store assets
 
-- `icons/`: six app icon options. Each folder has the editable `icon.svg`, the two store sizes, and the three layers for Android's adaptive icon. **None is in the app yet**: the app still uses the icon drawn by `tool/build_icons.dart`.
+- `icons/`: six app icon options. Each folder has the editable `icon.svg`, the two store sizes, and the three layers for Android's adaptive icon. **Open Air is the one in use** ([ADR-0027](../docs/adr/0027-name-and-icon.md)): upload `1-open-air/google-play-512.png` and `app-store-1024.png`. `tool/build_icons.py` puts it in the app.
 - `logos/`: FeFu logo options, drawn by `tool/store/logos.py`: a symbol, and the name for light and dark backgrounds. `overview.png` shows the first six side by side, `overview-clean.png` the clean and modern second round (7 to 10). **None is chosen yet.**
 - `google-play/`, `app-store/`: pictures ready to upload.
 - `listing/`: names, descriptions and which picture goes where.
@@ -19,7 +19,7 @@ Needs Chrome, Pillow, and Cooper Black (it comes with Microsoft Office).
 
 ## Before you upload
 
-- Search for "FeFu" as a trademark (ADR-0027).
+- Read what the trademark search found (ADR-0027), and search again in countries it did not cover.
 - Both stores ask for a privacy policy link and for what data is collected. This app handles rough location and smoking records.
 - Google Play also has a health apps declaration.
 - Check the quitline numbers in the description again (ADR-0026).

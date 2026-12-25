@@ -7,6 +7,8 @@
 - Reports never hold the lung's name, city, location or number of cigarettes.
 - Crash reports cover Android and iPhone. Everywhere else the app runs as before, without them.
 
+**Already there:** the package `firebase_core` and the settings files (see Firebase in the README). The package starts by itself with the app and sends nothing. The packages for reports and analytics may send as soon as they are added, so switch their automatic collection off in the Android manifest and `Info.plist` first. On Windows the package downloads Google’s own library while building, and that has not been tried.
+
 **Blocked by:** [19: Create the Firebase project](19-create-firebase-project.md)
 
 **Status:** ready-for-agent

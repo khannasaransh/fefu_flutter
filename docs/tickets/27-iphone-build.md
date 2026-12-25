@@ -7,6 +7,7 @@
 **Status:** ready-for-human
 
 - [ ] The app builds on a Mac and runs on a real iPhone
+- [ ] Firebase’s settings file is in the app. It was added to the Xcode project by hand, and never built. Its package needs iOS 15, so older iPhones are left out (and macOS 11)
 - [ ] Onboarding, location, logging, the 3D lung and evening check-ins work
 - [ ] The permission questions are in plain words, and match what the app does
 - [ ] Swiping back works on every screen

@@ -1,6 +1,6 @@
 # ADR-0031: Looks, backdrops and motion
 
-**Status:** Proposed · 2026-12-23 · Adds to ADR-0028 and ADR-0029 · New users start on an automatic backdrop since ADR-0037
+**Status:** Accepted · 2026-12-25 (proposed 2026-12-23) · Adds to ADR-0028 and ADR-0029 · New users start on an automatic backdrop since ADR-0037
 
 ## Context
 The owner asked for more lungs, more backgrounds, and modern, clean motion, with Awwwards as the inspiration.

@@ -8,6 +8,8 @@
 
 **The place can be old:** the app learns of a trip only when it is opened ([ADR-0043](../adr/0043-no-background-location.md)). So the alert should name the place it is about.
 
+**iPhone:** the owner has a paid Apple developer account. The push key still has to be made and uploaded (ticket [19](19-create-firebase-project.md)).
+
 **Blocked by:** [11: Milestones and notification switches](11-milestones-and-switches.md), [14: Connect Supabase](14-connect-supabase.md), [19: Create the Firebase project](19-create-firebase-project.md)
 
 **Status:** ready-for-agent

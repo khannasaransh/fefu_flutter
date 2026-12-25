@@ -37,7 +37,7 @@ After a change to the function or the settings, run the matching command of step
 
 Without these steps the app works, but does not offer to sign in ([ADR-0044](docs/adr/0044-google-sign-in.md)).
 
-1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), make a project for FeFu and fill in the consent screen: the name, your email address, and who may use it. While it is in testing, only the accounts you list there may be able to sign in.
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), open the project `fefu-37eaf`, which Firebase made, and fill in the consent screen: the name, your email address, and who may use it. While it is in testing, only the accounts you list there may be able to sign in.
 2. Create two OAuth clients in it:
    - **Web application**. It needs no addresses. Its client ID goes into `server.json` as `GOOGLE_CLIENT_ID`. Its secret does not.
    - **Android**, with the package name `com.app.fefu` and the SHA-1 of the key that signs the app. For test builds from this computer, this shows it:
@@ -52,6 +52,26 @@ Without these steps the app works, but does not offer to sign in ([ADR-0044](doc
 
 If the account chooser closes and nothing happens, the setup at Google is usually wrong: Android reports that like a cancelled sign-in.
 
+## Firebase
+
+Crash reports, analytics and alerts will use the Firebase project **`fefu-37eaf`**. So far the app only holds its settings, and sends nothing. On Android and iPhone the package `firebase_core` starts by itself with the app, but it has no analytics, crash reports or alerts in it.
+
+| File | For |
+|---|---|
+| `android/app/google-services.json` | Android build |
+| `ios/Runner/GoogleService-Info.plist` | iPhone build |
+| `lib/firebase_options.dart` | the app itself |
+
+These name the project and hold no secret. To make them again, run `flutterfire configure`. `test/services/firebase_settings_test.dart` checks that Android and iPhone name the same project, and that the app reads no advertising ID.
+
+Only the owner can set these, once Google Analytics is on for the project:
+
+1. In [Google Analytics](https://analytics.google.com/), Admin, Data collection and modification, Data collection: leave **Google signals** off.
+2. On the same page, under the advanced settings for ads personalisation, switch it off for **all regions**.
+3. Under Data retention, choose **2 months** for events and for users, and switch off “Reset on new activity”. It is the shortest period there is, and long enough to see whether people come back after a month.
+4. In the Firebase console, do not link Google Ads or AdMob.
+5. For alerts on iPhones, make a push key: in the [Apple developer account](https://developer.apple.com/account/resources/authkeys/list), Keys, add one with **Apple Push Notifications service (APNs)**. Apple lets you download it only once, so keep a safe copy. Then upload it in the Firebase console under Project settings, Cloud Messaging, at the iPhone app, with its Key ID and your Team ID. The key is a secret: never put it in this folder. Alerts on Android need no key.
+
 ## Test
 
 ```
@@ -60,10 +80,11 @@ cd packages/lung_model && dart test
 node --test supabase/functions/air/handler_test.ts supabase/functions/air/provider_test.ts
 ```
 
-The app icon and start-up pictures are generated too. After changing the drawing in `tool/build_icons.dart`, run:
+The app icon and start-up pictures are generated too, from the option chosen in `tool/build_icons.py`. After changing it, or its drawing in `tool/store/icons.py`, run this (it needs Chrome and Pillow):
 
 ```
-flutter test tool/build_icons.dart
+python tool/store/icons.py
+python tool/build_icons.py
 ```
 
 Pictures and words for Google Play and the App Store, and other icon options, are in [store/](store/README.md).
