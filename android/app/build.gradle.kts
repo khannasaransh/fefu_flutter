@@ -9,18 +9,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// The owner's key, which only the owner has. README.md says how to make it.
-val keyFile = rootProject.file("key.properties")
-val key = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use { load(it) } }
-val keyProblem: String? = when {
-    !keyFile.exists() -> "android/key.properties is missing"
-    else -> listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
-        .filter { key.getProperty(it).isNullOrBlank() }
-        .takeIf { it.isNotEmpty() }
-        ?.let { "android/key.properties has no ${it.joinToString()}" }
-        ?: key.getProperty("storeFile").takeUnless { rootProject.file(it).exists() }
-            ?.let { "there is no key at $it, which android/key.properties names" }
+// The owner's key, which only the owner has: upload.jks in the project folder,
+// and its passwords in local.properties. README.md says how to make it.
+val uploadKey = rootProject.file("../upload.jks")
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties().apply {
+    if (localPropertiesFile.exists()) localPropertiesFile.inputStream().use { load(it) }
 }
+val keyProblem: String? =
+    if (!uploadKey.exists()) {
+        "upload.jks is missing in the project folder"
+    } else {
+        listOf("KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+            .filter { localProperties.getProperty(it).isNullOrBlank() }
+            .takeIf { it.isNotEmpty() }
+            ?.let { "android/local.properties has no ${it.joinToString()}" }
+    }
 
 android {
     namespace = "com.app.fefu"
@@ -49,10 +53,10 @@ android {
     signingConfigs {
         if (keyProblem == null) {
             create("release") {
-                storeFile = rootProject.file(key.getProperty("storeFile"))
-                storePassword = key.getProperty("storePassword")
-                keyAlias = key.getProperty("keyAlias")
-                keyPassword = key.getProperty("keyPassword")
+                storeFile = uploadKey
+                storePassword = localProperties.getProperty("KEYSTORE_PASSWORD")
+                keyAlias = localProperties.getProperty("KEY_ALIAS")
+                keyPassword = localProperties.getProperty("KEY_PASSWORD")
             }
         }
     }

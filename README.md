@@ -128,29 +128,48 @@ A lung that starts while selling is off stays free until it dies.
 
 A release build needs your own key. Without it, the build stops and says so. `flutter run` and `flutter run --profile` need none.
 
-1. Make the key, outside this folder. It asks for a password, twice, and for your name. Pick a long password.
+1. Make the key, in this folder. Git ignores it. It asks for a password, twice, and for your name. Pick a long password.
 
    ```powershell
-   keytool -genkeypair -v -keystore "$HOME\fefu-upload.jks" -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   keytool -genkeypair -v -keystore upload.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias upload
    ```
 
-2. Create the file `android/key.properties`. Git ignores it. Use `/` in the path, and the same password twice:
+2. Add these lines at the end of `android/local.properties`, each on its own line. Git ignores that file too. Use the same password twice:
 
    ```
-   storeFile=C:/Users/you/fefu-upload.jks
-   storePassword=your password
-   keyAlias=upload
-   keyPassword=your password
+   KEYSTORE_PASSWORD=your password
+   KEY_ALIAS=upload
+   KEY_PASSWORD=your password
    ```
 
    If the password has a `\`, write it twice here.
 
-3. **Keep a copy of `fefu-upload.jks` and of the password** in two places that are not this computer, such as a password manager and a USB stick.
+3. **Keep a copy of `upload.jks` and of the password** in two places that are not this computer, such as a password manager and a USB stick.
 4. Build the file for Google Play: `flutter build appbundle --release --dart-define-from-file=server.json`. It is `build/app/outputs/bundle/release/app-release.aab`.
 5. On the first upload, let Google Play make the app signing key (Play App Signing). Yours is then only the upload key, and Google can replace it if you lose it.
-6. For Google sign-in, add an Android client for each key, as above. The SHA-1 of yours comes from `keytool -list -v -alias upload -keystore "$HOME\fefu-upload.jks"`. Google’s is in the Play Console, under app signing.
+6. For Google sign-in, add an Android client for each key, as above. The SHA-1 of yours comes from `keytool -list -v -alias upload -keystore upload.jks`. Google’s is in the Play Console, under app signing.
 
 A phone that has a test build with the debug key has to uninstall it first, which deletes its lung unless you are signed in.
+
+## Deploy test versions
+
+`scripts/deploy.sh` puts the web app on Vercel, and a signed APK on Firebase App Distribution for testers. `ANDROID_FORMAT=aab scripts/deploy.sh distribute` sends an app bundle instead, which Firebase takes only when the app is linked to Google Play. Run it in Git Bash:
+
+```
+scripts/deploy.sh              # web and Android (on a Mac also the iPhone)
+scripts/deploy.sh web          # only Vercel
+scripts/deploy.sh distribute   # only Firebase App Distribution
+```
+
+Each run raises the version in `pubspec.yaml`. Commit that yourself: the script stages and commits nothing. Settings that differ go into `scripts/deploy.env`, see `scripts/deploy.env.example`.
+
+Once, before the first run:
+
+1. **Vercel:** in this folder, run `vercel project add fefu`, then `vercel link --project fefu`. The link is kept in `.vercel`, which Git ignores. Do not connect a Git repository in Vercel: it cannot build Flutter by itself.
+2. **Firebase:** in the [console](https://console.firebase.google.com/project/fefu-37eaf/appdistribution), open App Distribution, choose the Android app and press **Get started**. Under Testers & Groups, make a group with the alias `fefu` and add the testers.
+3. **Android:** make the signing key, as above.
+
+The web address is public. No lungs are sold on the web, so they are free there ([ADR-0035](docs/adr/0035-paying-for-a-lung.md)).
 
 ## Privacy policy
 
