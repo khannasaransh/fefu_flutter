@@ -2,6 +2,7 @@ import 'package:airapp_flutter/data/milestones.dart';
 import 'package:airapp_flutter/data/notices.dart';
 import 'package:airapp_flutter/ui/words.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lung_model/lung_model.dart';
 
 void main() {
   test('time lost reads as months below a year, and as years above', () {
@@ -28,6 +29,19 @@ void main() {
     for (var y = 0.0; y < 20; y += 0.013) {
       expect(timeSpan(roundedYears(y)), timeSpan(y), reason: '$y');
     }
+  });
+
+  test('a span of days says the month and the year only once', () {
+    String span(DateTime from, DateTime to) => dateSpan(dayOf(from), dayOf(to));
+    expect(span(DateTime(2026, 3), DateTime(2026, 3, 7)), '1 to 7 Mar 2026');
+    expect(
+      span(DateTime(2026, 2, 26), DateTime(2026, 3, 4)),
+      '26 Feb to 4 Mar 2026',
+    );
+    expect(
+      span(DateTime(2026, 12, 29), DateTime(2027, 1, 4)),
+      '29 Dec 2026 to 4 Jan 2027',
+    );
   });
 
   Milestone milestone(MilestoneKind kind, int amount) => Milestone(

@@ -9,10 +9,11 @@ const appName = 'FeFu';
 
 /// "≈ 4.2 cigarettes". Rounded like [count], so that a dose reads the same
 /// everywhere.
-String cigarettes(double dose) {
-  final n = count(dose);
-  return '≈ $n ${n == '1' ? 'cigarette' : 'cigarettes'}';
-}
+String cigarettes(double dose) => '≈ ${cigaretteCount(dose)}';
+
+/// "4.2 cigarettes", for what was counted or is called an estimate anyway.
+String cigaretteCount(double n) =>
+    '${count(n)} ${count(n) == '1' ? 'cigarette' : 'cigarettes'}';
 
 /// "0", "2.5" or "12": no decimals that say nothing.
 String count(double n) {
@@ -38,6 +39,11 @@ String timeSpan(double years) {
   final n = count(months == 0 ? 0 : years);
   return '$n ${n == '1' ? 'year' : 'years'}';
 }
+
+/// "one", "one and two" or "one, two and three".
+String wordList(List<String> words, {String last = 'and'}) => words.length < 2
+    ? words.join()
+    : '${words.sublist(0, words.length - 1).join(', ')} $last ${words.last}';
 
 String moodLine(String name, Mood mood) => switch (mood) {
   Mood.critical => '$name is critical and needs clean air now.',
@@ -221,6 +227,17 @@ String clockTime(DateTime at, {required bool clock24}) {
   if (clock24) return clock(at.hour * 60 + at.minute);
   final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
   return '${clock(hour * 60 + at.minute)} ${at.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// "1 to 7 Mar 2026", or "29 Dec 2026 to 4 Jan 2027": nothing is said twice.
+String dateSpan(int from, int to) {
+  final a = dayStart(from), b = dayStart(to);
+  final start = a.year != b.year
+      ? longDate(from)
+      : a.month != b.month
+      ? shortDate(from)
+      : '${a.day}';
+  return '$start to ${longDate(to)}';
 }
 
 String longDate(int day) => '${shortDate(day)} ${dayStart(day).year}';

@@ -55,7 +55,7 @@ If you switch the alerts off, the address is deleted, here and at Google. All ot
 
 ## Pictures you share
 
-You can share a picture of your progress or of a milestone. It is made on your device. You see it first, and your city, your cigarettes and your lung’s name are on it only if you turn them on. It goes only to the app or person you pick, and what they do with it is up to them. Where the share menu does not open, as in some browsers, it is saved as a file instead. FeFu does not send it anywhere, and does not note that you shared it. The last picture stays in FeFu’s temporary files until you share another one or delete your data.
+You can share a picture of your progress, a milestone, your week or a comparison. It is made on your device. You see it first, and your city, your cigarettes and your lung’s name are on it only if you turn them on. A comparison also says what it is about, for example “What if I smoked less?”. It goes only to the app or person you pick, and what they do with it is up to them. Where the share menu does not open, as in some browsers, it is saved as a file instead. FeFu does not send it anywhere, and does not note that you shared it. The last picture stays in FeFu’s temporary files until you share another one or delete your data.
 
 ## Who receives data
 

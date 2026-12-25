@@ -279,6 +279,8 @@ void main() {
     now = end;
     if (life.today case final count?) await store.setTodayTotal(count);
     await store.refreshAir();
+    // The pictures show the lung, not what is new this week.
+    await store.closeWeek(life.days ~/ 7);
 
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);

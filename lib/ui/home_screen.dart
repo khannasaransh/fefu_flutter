@@ -19,6 +19,7 @@ import 'open_sky.dart';
 import 'place_sheet.dart';
 import 'share_card.dart';
 import 'share_screen.dart';
+import 'week_summary_screen.dart';
 import 'words.dart';
 
 /// The lung standing in the air it breathes. On phones the details slide up
@@ -186,7 +187,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final view = _LungView(lung: lung, look: app.look, coughs: _coughs);
     // One at a time. Questions first: the lung goes by their answers, and what
     // happened with a craving can answer the one about the day.
-    final unanswered = app.unansweredCraving;
+    final unanswered = app.unansweredCraving, week = app.newWeek;
     Widget? cardIn(double width) => unanswered != null
         ? _CravingCard(
             craving: unanswered,
@@ -200,16 +201,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           )
         : app.news.isNotEmpty
         ? _NewsCard(
-            news: app.news,
+            icon: Icons.flag,
+            title: milestoneTitle(app.news.first),
+            text: app.news.length > 1
+                ? app.news.skip(1).map(milestoneTitle).join('\n')
+                : 'All milestones are in Trends',
             // Where the words would have no room beside it, Trends has it.
-            canShare:
+            share:
                 MediaQuery.textScalerOf(context).scale(310) <= width &&
-                milestoneCard(app, app.news.first) != null,
+                    milestoneCard(app, app.news.first) != null
+                ? ShareMilestone(app.news.first)
+                : null,
             onOpen: () {
               context.go('/trends');
               _run((s) => s.closeNews());
             },
             onClose: () => _run((s) => s.closeNews()),
+          )
+        : week != null
+        ? _NewsCard(
+            icon: Icons.calendar_today,
+            title: 'Your week is over',
+            text: weekLine(week),
+            // The screen puts it away.
+            onOpen: () => context.push('/week'),
+            onClose: () => _run((s) => s.closeWeek(week.number)),
           )
         : null;
     final actions = _Actions(
@@ -920,18 +936,20 @@ class _CravingCard extends StatelessWidget {
   );
 }
 
-/// Good news, in plain words and without a party.
+/// A milestone or the summary of a week, in plain words and without a party.
 class _NewsCard extends StatelessWidget {
   const _NewsCard({
-    required this.news,
-    required this.canShare,
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.share,
     required this.onOpen,
     required this.onClose,
   });
-  final List<Milestone> news;
-
-  /// Whether the first of them can be shared.
-  final bool canShare;
+  final IconData icon;
+  final String title;
+  final String text;
+  final Widget? share;
   final VoidCallback onOpen;
   final VoidCallback onClose;
 
@@ -948,18 +966,14 @@ class _NewsCard extends StatelessWidget {
         titleTextStyle: Theme.of(
           context,
         ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-        leading: Icon(Icons.flag, color: Theme.of(context).colorScheme.primary),
-        title: Text(milestoneTitle(news.first)),
-        subtitle: Text(
-          news.length > 1
-              ? news.skip(1).map(milestoneTitle).join('\n')
-              : 'All milestones are in Trends',
-        ),
+        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        title: Text(title),
+        subtitle: Text(text),
         onTap: onOpen,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (canShare) ShareMilestone(news.first),
+            ?share,
             IconButton(
               tooltip: 'Close',
               onPressed: onClose,

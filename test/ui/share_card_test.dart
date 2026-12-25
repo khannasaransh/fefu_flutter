@@ -9,8 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lung_model/lung_model.dart';
 
 import '../fakes.dart';
+
+typedef _Card = (String, String, String?, List<CardLung>);
 
 void main() {
   // The test font is far wider than the one on phones.
@@ -34,6 +37,9 @@ void main() {
     expect(title(1.2, 0.67), 'From 1.2 years to 8 months lost');
     expect(title(0.67, 0.08), 'From 8 to 1 month lost');
     expect(title(0.67, 0.01), 'From 8 months lost to none');
+    // A comparison can also go the other way.
+    expect(title(2.4, 6.1), 'From 2.4 to 6.1 years lost');
+    expect(title(0, 6.1), 'From 0 to 6.1 years lost');
   });
 
   for (final shape in CardShape.values) {
@@ -53,10 +59,26 @@ void main() {
         place: delhi,
       );
       final app = await store.load();
-      for (final title in [
-        '3650 smoke-free days in a row',
-        yearsLostTitle(11.4, 10.4),
-        yearsLostTitle(1.9, 0.9),
+      const good = (health: 90.0, mood: Mood.happy, caption: 'What if');
+      const bad = (health: 20.0, mood: Mood.sad, caption: 'If nothing changes');
+      const question =
+          'What if I did not smoke, lived elsewhere, wore an N95 outside and '
+          'had an air purifier?';
+      for (final (title, date, note, lungs) in <_Card>[
+        ('3650 smoke-free days in a row', '30 Sep 2026', null, []),
+        (yearsLostTitle(11.4, 10.4), '30 Sep 2026', null, []),
+        (
+          yearsLostTitle(1.9, 0.9),
+          '29 Dec 2026 to 4 Jan 2027',
+          'at this rate, because the air was better',
+          [],
+        ),
+        (
+          yearsLostTitle(1.9, 0.9),
+          question,
+          'in 30 days, at this rate',
+          [bad, good],
+        ),
       ]) {
         await tester.pumpWidget(
           MaterialApp(
@@ -65,9 +87,10 @@ void main() {
                 app: app,
                 shape: shape,
                 words: CardWords(
-                  when: '30 Sep 2026',
+                  when: date,
                   title: title,
-                  note: 'at this rate',
+                  note: note ?? 'at this rate',
+                  lungs: lungs,
                   cigarettes: 'From about 9.5 to 8.5 cigarettes a day',
                   name: 'WWWWWWWWWWWWWWWWWWWW', // As long as one can be.
                 ),
@@ -79,12 +102,21 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
-        final lung = tester.getRect(find.byType(LungCharacter));
-        expect(lung.height, greaterThan(80));
+        final drawn = find.byType(LungCharacter);
+        final lungsAt = [
+          for (var i = 0; i < drawn.evaluate().length; i++)
+            tester.getRect(drawn.at(i)),
+        ];
+        expect(lungsAt, hasLength(lungs.isEmpty ? 1 : 2));
+        for (final lung in lungsAt) {
+          expect(lung.height, greaterThan(lungs.isEmpty ? 80 : 60));
+        }
         for (final text in find.byType(Text).evaluate()) {
           final words = (text.widget as Text).data!;
           final at = tester.getRect(find.byWidget(text.widget));
-          expect(lung.deflate(1).overlaps(at), isFalse, reason: words);
+          for (final lung in lungsAt) {
+            expect(lung.deflate(1).overlaps(at), isFalse, reason: words);
+          }
           if (words.startsWith('W')) continue; // This one may be cut short.
           final paragraph = find.descendant(
             of: find.byWidget(text.widget),

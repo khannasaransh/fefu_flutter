@@ -5,6 +5,7 @@ import 'craving.dart';
 import 'milestones.dart';
 import 'notices.dart';
 import 'plan.dart';
+import 'week_summary.dart';
 
 /// Days without the app after which it asks about them (ADR-0018).
 const absenceDays = 3;
@@ -174,6 +175,7 @@ class AppSnapshot {
     this.notices = const [],
     this.milestones = const [],
     this.news = const [],
+    this.newWeek,
     this.smokeFreeDays,
     this.oldAirAt,
     this.isPrimary = true,
@@ -220,6 +222,10 @@ class AppSnapshot {
   /// The latest ones that the user has not put away yet. None while a cigarette
   /// is logged today, because logging one is never celebrated.
   final List<Milestone> news;
+
+  /// The week that ended in the last days, until the user has seen its summary.
+  /// Null when too little is known about it.
+  final WeekSummary? newWeek;
 
   /// Null for someone who has never said that they smoke.
   final SmokeFreeDays? smokeFreeDays;

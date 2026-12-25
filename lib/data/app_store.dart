@@ -18,6 +18,7 @@ import 'plan.dart';
 import 'record_cloud.dart';
 import 'sign_in.dart';
 import 'steps.dart';
+import 'week_summary.dart';
 
 export 'air_source.dart';
 export 'app_state.dart';
@@ -33,6 +34,9 @@ export 'usual_day.dart' show planDays;
 
 /// How long a milestone waits on the home screen for a user who was not there.
 const _newsDays = 7;
+
+/// How long the summary of a week waits there. It stays in Trends.
+const _weekNewsDays = 3;
 
 /// The provider keeps about three months of past data.
 const _backfillDays = 90;
@@ -298,6 +302,9 @@ class AppStore {
 
   /// Puts away [AppSnapshot.news]. The milestones themselves are kept.
   Future<void> closeNews() => _add('milestonesSeen', {});
+
+  /// Puts away [AppSnapshot.newWeek]. The week can still be looked at.
+  Future<void> closeWeek(int number) => _add('weekSeen', {'week': number});
 
   /// Remembers what this device will tell, so that the daily limit can count
   /// what arrived while the app was closed. Not a record: other devices have
@@ -1114,6 +1121,14 @@ class AppStore {
       memorials: memorials,
       milestones: latestFirst(recorded.milestones),
       news: news,
+      newWeek: switch (weekSummaries(lung).lastOrNull) {
+        final week?
+            when week.isKnown &&
+                week.number > recorded.weekSeen &&
+                today - week.to <= _weekNewsDays =>
+          week,
+        _ => null,
+      },
       smokeFreeDays: recorded.smokedSince == null
           ? null
           : SmokeFreeDays.of(
@@ -1221,6 +1236,7 @@ class _RecordState {
         case 'born':
           recorded.born = r;
           recorded.steps = StepLog();
+          recorded.weekSeen = 0;
           recorded.births[r.id] = r;
           recorded.usualAtBirth = recorded.habits.baseline;
           recorded.unseen.removeWhere((m) => m.kind == MilestoneKind.wonBack);
@@ -1344,6 +1360,8 @@ class _RecordState {
           }
         case 'milestonesSeen':
           recorded.unseen.clear();
+        case 'weekSeen':
+          recorded.weekSeen = p['week'] as int;
         case 'breathStep':
           recorded.breathingSince = p['on'] == true ? r.day : null;
         case 'breath':
@@ -1403,6 +1421,9 @@ class _RecordState {
 
   /// Those of [milestones] that the user has not put away.
   final unseen = <Milestone>[];
+
+  /// The number of the last week that the user has looked at or put away.
+  var weekSeen = 0;
 
   /// The first day with a number of cigarettes on a typical day.
   int? smokedSince;

@@ -7,12 +7,14 @@ import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import '../data/week_summary.dart';
 import 'craving_screen.dart';
 import 'memorial_screen.dart';
 import 'motion.dart';
 import 'share_card.dart';
 import 'share_screen.dart';
 import 'theme.dart';
+import 'week_summary_screen.dart';
 import 'words.dart';
 
 const _shownDays = 30;
@@ -72,6 +74,22 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             'Today is not over yet.',
           ),
           const SizedBox(height: 20),
+          Card(
+            child: Builder(
+              builder: (context) => ListTile(
+                leading: const Icon(Icons.calendar_today_outlined),
+                title: const Text('Your week'),
+                subtitle: Text(switch (weekSummaries(lung).lastOrNull) {
+                  null => firstWeekLine(lung),
+                  final week =>
+                    '${dateSpan(week.from, week.to)}. ${weekLine(week)}',
+                }),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/week', extra: openFrom(context)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Card(
             child: Builder(
               builder: (context) => ListTile(

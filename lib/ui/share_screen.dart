@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import '../data/comparison.dart';
+import '../data/week_summary.dart';
 import '../services/picture_sharer.dart';
 import 'city_picker.dart';
 import 'motion.dart';
@@ -16,22 +18,58 @@ import 'share_card.dart';
 import 'theme.dart';
 import 'words.dart';
 
-/// Opens the card for this [milestone], or for the user's progress.
-void openShare(BuildContext context, [Milestone? milestone]) => context.push(
-  Uri(
-    path: '/share',
-    queryParameters: milestone == null ? null : {'milestone': milestone.id},
-  ).toString(),
-  extra: openFrom(context),
+/// Opens the card for this [milestone], this [week] or the [sharedComparison],
+/// or else for the user's progress.
+void openShare(
+  BuildContext context, {
+  Milestone? milestone,
+  WeekSummary? week,
+  bool comparison = false,
+}) {
+  final of = {
+    'milestone': ?milestone?.id,
+    if (week != null) 'week': '${week.number}',
+    if (comparison) 'comparison': 'last',
+  };
+  context.push(
+    Uri(path: '/share', queryParameters: of.isEmpty ? null : of).toString(),
+    extra: openFrom(context),
+  );
+}
+
+/// The comparison to share. It is only a question, so it is nowhere else
+/// (ADR-0032).
+final sharedComparison = NotifierProvider<SharedComparison, Comparison?>(
+  SharedComparison.new,
 );
+
+class SharedComparison extends Notifier<Comparison?> {
+  @override
+  Comparison? build() {
+    // It goes with its lung, also when everything is deleted.
+    ref.watch(appProvider.select((app) => app.value?.lung?.id));
+    return null;
+  }
+
+  void choose(Comparison comparison) => state = comparison;
+}
 
 /// Shows the picture exactly as others will get it, and what may be on it. It
 /// is made here and goes only where the user sends it (ADR-0047).
 class ShareScreen extends ConsumerStatefulWidget {
-  const ShareScreen({super.key, this.milestoneId});
+  const ShareScreen({
+    super.key,
+    this.milestoneId,
+    this.week,
+    this.comparison = false,
+  });
 
-  /// Null for the user's progress.
+  /// At most one of these three is given. None is for the user's progress.
   final String? milestoneId;
+
+  /// The number of a week.
+  final String? week;
+  final bool comparison;
 
   @override
   ConsumerState<ShareScreen> createState() => _ShareScreenState();
@@ -96,18 +134,29 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider).value;
-    if (app?.lung == null) return const Scaffold();
-    final id = widget.milestoneId;
-    final milestone = app!.milestones.where((m) => m.id == id).firstOrNull;
-    final progress = id == null
+    if (app == null || app.lung == null) return const Scaffold();
+    final ShareScreen(:milestoneId, week: number, comparison: compared) =
+        widget;
+    final progress = milestoneId == null && number == null && !compared
         ? progressCards(app)
         : const <({int? days, CardWords words})>[];
     final chosen =
         progress.where((p) => p.days == _days).firstOrNull ??
         progress.firstOrNull;
-    final words = milestone == null
-        ? chosen?.words
-        : milestoneCard(app, milestone);
+    final milestone = app.milestones
+        .where((m) => m.id == milestoneId)
+        .firstOrNull;
+    final week = weekSummaries(
+      app.lung!,
+    ).where((w) => '${w.number}' == number).firstOrNull;
+    final comparison = compared ? ref.watch(sharedComparison) : null;
+    final words = milestone != null
+        ? milestoneCard(app, milestone)
+        : week != null
+        ? weekSummaryCard(app, week)
+        : comparison != null
+        ? comparisonCard(app, comparison)
+        : chosen?.words;
 
     final bar = AppBar(
       // The phone's own icons above it take their colour from this one.
@@ -323,7 +372,7 @@ class ShareMilestone extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Share',
-    onPressed: () => openShare(context, milestone),
+    onPressed: () => openShare(context, milestone: milestone),
     icon: const Icon(Icons.share_outlined),
   );
 }

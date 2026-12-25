@@ -234,6 +234,8 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
       );
     case 'milestonesSeen':
       return ('Milestones', 'Closed on the home screen');
+    case 'weekSeen':
+      return ('Weekly summary', 'Week ${p['week']}, seen or closed');
     default:
       return (r.kind, '');
   }

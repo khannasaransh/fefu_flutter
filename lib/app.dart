@@ -24,6 +24,7 @@ import 'ui/share_screen.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/trends_screen.dart';
+import 'ui/week_summary_screen.dart';
 import 'ui/words.dart';
 
 export 'app_controller.dart' show Services;
@@ -99,6 +100,10 @@ class _AppState extends ConsumerState<_App> {
         pageBuilder: (_, state) => circlePage(state, const CompareScreen()),
       ),
       GoRoute(
+        path: '/week',
+        pageBuilder: (_, state) => circlePage(state, const WeekSummaryScreen()),
+      ),
+      GoRoute(
         path: '/breathe',
         pageBuilder: (_, state) => circlePage(state, const BreatheScreen()),
       ),
@@ -113,7 +118,11 @@ class _AppState extends ConsumerState<_App> {
         path: '/share',
         pageBuilder: (_, state) => circlePage(
           state,
-          ShareScreen(milestoneId: state.uri.queryParameters['milestone']),
+          ShareScreen(
+            milestoneId: state.uri.queryParameters['milestone'],
+            week: state.uri.queryParameters['week'],
+            comparison: state.uri.queryParameters.containsKey('comparison'),
+          ),
         ),
       ),
       StatefulShellRoute(

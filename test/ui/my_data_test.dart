@@ -144,6 +144,7 @@ void main() {
     );
     await store.setPlace(goa.asManual());
     await store.closeNews();
+    await store.closeWeek(3);
     now = DateTime(2026, 3, 5, 10);
     await store.answerCatchUp(2);
 
@@ -180,6 +181,7 @@ void main() {
           'Background: Coast',
       'Location: Goa (15.3, 74.1), picked by hand',
       'Milestones: Closed on the home screen',
+      'Weekly summary: Week 3, seen or closed',
       'Days away: 2 Mar 2026 to 4 Mar 2026, 2 cigarettes a day',
     ]);
   });

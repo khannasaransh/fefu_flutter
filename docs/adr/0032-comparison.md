@@ -1,6 +1,6 @@
 # ADR-0032: “What if?”, the comparison
 
-**Status:** Proposed · 2026-12-23 · Adds a screen to ADR-0021 · Follows ADR-0026 on infections
+**Status:** Proposed · 2026-12-23 · Adds a screen to ADR-0021 · Follows ADR-0026 on infections · It can be shared since ADR-0048
 
 ## Context
 The owner asked for a way to see how the lung would be with other habits: a different number of cigarettes, another city, an N95 or a purifier. The number of cigarettes came first, then the city, then the protection.
@@ -25,5 +25,5 @@ The owner asked for a way to see how the lung would be with other habits: a diff
 - The lung model can now run without infections. The living lung always has them, so no numbers change and the model version stays 1.
 - Without infections there is no crisis, so a “what if” lung can only die by reaching its lifespan. A dose that would really kill within weeks shows as low health instead.
 - The replay is worked out on the screen, in `lib/data/comparison.dart`, from the lung that is already loaded.
-- The city’s air is downloaded once and kept in the air cache, which is not a record and is never backed up. The city itself is not kept, so the choice is gone when the screen closes.
+- The city’s air is downloaded once and kept in the air cache, which is not a record and is never backed up. The city itself is not kept, so the choice is gone when the screen closes. A comparison that was put on a share card stays in memory until the next one, a new lung or the end of the app (ADR-0048).
 - Ahead, today counts as far as it has come, as on Plan. A death there can come out a day later than under “So far”.

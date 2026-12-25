@@ -13,6 +13,8 @@ import 'health_chart.dart';
 import 'lung_character.dart';
 import 'motion.dart';
 import 'number_dialog.dart';
+import 'share_card.dart';
+import 'share_screen.dart';
 import 'theme.dart';
 import 'trends_screen.dart' show ChartCard, labelsThatFit, seriesColours;
 import 'words.dart';
@@ -198,6 +200,19 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),
+            if (comparisonCard(app, comparison) != null)
+              Center(
+                child: Builder(
+                  builder: (button) => TextButton.icon(
+                    onPressed: () {
+                      ref.read(sharedComparison.notifier).choose(comparison);
+                      openShare(button, comparison: true);
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Share'),
+                  ),
+                ),
+              ),
             if (comparison.air case final air?
                 when air.from > comparison.bornDay)
               Padding(
@@ -231,12 +246,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   }
 }
 
-/// "one", "one and two" or "one, two and three".
-String _list(List<String> words, {String last = 'and'}) => words.length < 2
-    ? words.join()
-    : '${words.sublist(0, words.length - 1).join(', ')} $last ${words.last}';
-
-String _changed(Comparison c) => _list([
+String _changed(Comparison c) => wordList([
   if (c.air != null) 'air',
   if (c.perDay != null) 'cigarettes',
   if (c.n95.picked != null) 'N95',
@@ -286,8 +296,8 @@ String _with(Comparison c) {
   final words = [
     if (c.air case final air?) 'in ${air.city.shortLabel}',
     [
-      if (used.isNotEmpty) 'with ${_list(used)}',
-      if (not.isNotEmpty) 'without ${_list(not, last: 'or')}',
+      if (used.isNotEmpty) 'with ${wordList(used)}',
+      if (not.isNotEmpty) 'without ${wordList(not, last: 'or')}',
     ].join(used.length > 1 ? ', and ' : ' and '),
   ].where((w) => w.isNotEmpty).join(' ');
   return words[0].toUpperCase() + words.substring(1);

@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:lung_model/lung_model.dart' show Mood;
 
 import '../data/app_store.dart';
+import '../data/comparison.dart';
 import '../data/progress.dart';
+import '../data/week_summary.dart';
 import 'lung_character.dart';
 import 'open_sky.dart';
 import 'words.dart';
 
-/// What a card can say. The last three are private, and stay off it until the
-/// user turns them on (ADR-0047).
+/// A lung to draw on a card, with a few words below it where there are two.
+typedef CardLung = ({double health, Mood mood, String? caption});
+
+/// What a card can say, and which lungs it shows. The cigarettes, the city and
+/// the name are private, and stay off it until the user turns them on
+/// (ADR-0047).
 class CardWords {
   const CardWords({
     required this.when,
@@ -16,9 +23,11 @@ class CardWords {
     this.cigarettes,
     this.city,
     required this.name,
+    this.lungs = const [],
+    this.pm25,
   });
 
-  /// "Day 21", "In 7 days" or a date.
+  /// "Day 21", "In 7 days", a date or a question.
   final String when;
   final String title;
   final String? note;
@@ -29,6 +38,12 @@ class CardWords {
 
   /// The lung's.
   final String name;
+
+  /// None for the lung as it is now.
+  final List<CardLung> lungs;
+
+  /// What is in the air, in µg/m³, or null for the air of today.
+  final double? pm25;
 }
 
 const _atThisRate = 'at this rate';
@@ -38,8 +53,8 @@ String yearsLostTitle(double before, double now) {
   final from = timeSpan(before), to = timeSpan(now);
   if (to == timeSpan(0)) return 'From $from lost to none';
   bool inMonths(double years) => roundedYears(years) < 1;
-  // The unit is said once if it is the same.
-  final start = inMonths(before) == inMonths(now)
+  // The unit is said once if it is the same. Nothing at all has none.
+  final start = roundedYears(before) == 0 || inMonths(before) == inMonths(now)
       ? from.split(' ').first
       : from;
   // Kept together, so that no line is only "lost".
@@ -49,8 +64,7 @@ String yearsLostTitle(double before, double now) {
 String? _named(String? place) =>
     place == Place.unnamed || place == '' ? null : place;
 
-String _aDay(double n) =>
-    '${count(n)} ${count(n) == '1' ? 'cigarette' : 'cigarettes'} a day';
+String _aDay(double n) => '${cigaretteCount(n)} a day';
 
 /// "From 10 to 4 cigarettes a day", or null when that is not fewer.
 String? _fewerCigarettes(
@@ -139,6 +153,99 @@ CardWords? milestoneCard(AppSnapshot app, Milestone milestone) {
   }
 }
 
+/// What a card says about this [week], or null when it is not for sharing: too
+/// little is known, or more was smoked than in the week before.
+CardWords? weekSummaryCard(AppSnapshot app, WeekSummary week) {
+  final lung = app.lung, before = week.before;
+  if (lung == null ||
+      !week.isKnown ||
+      before != null && smokesMore(before: before.smoked, now: week.smoked)) {
+    return null;
+  }
+  final now = week.yearsLost, then = before?.yearsLost;
+  final isSame = then == null || roundedYears(then) == roundedYears(now);
+  final first = week.from - lung.days.first.day;
+  final places = placesByDays(
+    lung.places.sublist(first, first + week.to - week.from + 1),
+  );
+  return CardWords(
+    when: dateSpan(week.from, week.to),
+    title: isSame ? '${timeSpan(now)}\u00A0lost' : yearsLostTitle(then, now),
+    note: switch (week.causes) {
+      // Smoking is private, so then the card gives no reason.
+      (more: [WeekCause.air], less: _) when !isSame && now > then =>
+        '$_atThisRate, because the air was worse',
+      (more: _, less: [WeekCause.air]) when !isSame && now < then =>
+        '$_atThisRate, because the air was better',
+      _ => _atThisRate,
+    },
+    cigarettes:
+        (before == null
+            ? null
+            : _fewerCigarettes(
+                before.smoked,
+                week.smoked,
+                guessedBefore: before.guessed,
+                guessedNow: week.guessed,
+              )) ??
+        '${week.guessed ? 'About ' : ''}${_aDay(week.smoked)}',
+    city: _named(places.first),
+    name: lung.name,
+    lungs: [(health: week.end.health, mood: week.end.mood, caption: null)],
+    pm25: week.pm25,
+  );
+}
+
+/// What a card says about this [comparison], or null when one of the two lungs
+/// dies: that is no picture to send around.
+CardWords? comparisonCard(AppSnapshot app, Comparison comparison) {
+  final Comparison(:real, :other, :perDay, :air, :n95, :purifier, :ahead) =
+      comparison;
+  final lung = app.lung;
+  if (lung == null || real.diedDay != null || other.diedDay != null) {
+    return null;
+  }
+  final smoked = count(real.smoked);
+  final sameAmount = perDay == null || '$perDay' == smoked;
+  final changes = [
+    if (!sameAmount)
+      perDay == 0
+          ? 'did not smoke'
+          // Someone who does not smoke must not look as if they did.
+          : smoked == '0'
+          ? 'smoked'
+          : 'smoked ${perDay < real.smoked ? 'less' : 'more'}',
+    if (air != null) 'lived elsewhere',
+    if (n95.picked case final on?) 'wore ${on ? 'an' : 'no'} N95 outside',
+    if (purifier.picked case final on?) 'had ${on ? 'an' : 'no'} air purifier',
+  ];
+  if (changes.isEmpty) return null;
+  final from = real.yearsLost.last, to = other.yearsLost.last;
+  final own = _named(air?.ownPlaces.firstOrNull);
+  return CardWords(
+    when: 'What if I ${wordList(changes)}?',
+    title: roundedYears(from) == roundedYears(to)
+        ? '${timeSpan(to)}\u00A0lost either way'
+        : yearsLostTitle(from, to),
+    note: ahead ? 'in $planDays days, $_atThisRate' : _atThisRate,
+    cigarettes: sameAmount
+        ? null
+        : '${_aDay(perDay.toDouble())} instead of $smoked',
+    city: air == null
+        ? _named(app.place?.shortLabel)
+        // Alone, it would pass for the one the user lives in.
+        : '${air.city.shortLabel} instead of ${own ?? 'where I live'}',
+    name: lung.name,
+    lungs: [
+      for (final (it, caption) in [
+        (real, ahead ? 'If nothing changes' : 'As it was'),
+        (other, 'What if'),
+      ])
+        (health: it.health.last, mood: it.end.mood, caption: caption),
+    ],
+  );
+}
+
 /// How large a card is, in the app's own units. A picture of it has three times
 /// as many pixels each way: the size that stories and posts are shown in.
 enum CardShape {
@@ -219,22 +326,43 @@ class ShareCard extends StatelessWidget {
           ),
       ],
     );
+    final lungs = words.lungs.isNotEmpty
+        ? words.lungs
+        : [(health: lung.state.health, mood: lung.state.mood, caption: null)];
+    final drawn = [
+      for (final (:health, :mood, :caption) in lungs)
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: AspectRatio(
+                aspectRatio: lungShape,
+                child: Semantics(
+                  image: true,
+                  label: caption ?? 'Your lung',
+                  child: LungCharacter(
+                    look: app.look,
+                    health: health,
+                    mood: mood,
+                    playful: false,
+                  ),
+                ),
+              ),
+            ),
+            if (caption != null)
+              Text(caption, style: style(14, FontWeight.w500)),
+          ],
+        ),
+    ];
     final figure = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Flexible(
-          child: AspectRatio(
-            aspectRatio: lungShape,
-            child: Semantics(
-              image: true,
-              label: 'Your lung',
-              child: LungCharacter(
-                look: app.look,
-                health: lung.state.health,
-                mood: lung.state.mood,
-                playful: false,
-              ),
-            ),
+          child: Flex(
+            // Two have no room side by side next to the words.
+            direction: tall ? Axis.horizontal : Axis.vertical,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [for (final lung in drawn) Flexible(child: lung)],
           ),
         ),
         if (showName)
@@ -249,7 +377,7 @@ class ShareCard extends StatelessWidget {
     final details = [
       if (city case final city?) (Icons.place, city),
       if (showCigarettes)
-        if (words.cigarettes case final smoked?) (Icons.trending_down, smoked),
+        if (words.cigarettes case final smoked?) (Icons.smoking_rooms, smoked),
     ];
 
     return MediaQuery(
@@ -260,7 +388,7 @@ class ShareCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             OpenSky(
-              pm25: lung.today.pm25,
+              pm25: words.pm25 ?? lung.today.pm25,
               backdrop: app.backdrop,
               hasSun: false,
             ),

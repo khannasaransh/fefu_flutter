@@ -44,7 +44,8 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Final goal** | Where the user wants to get to in the end. For smokers: smoke-free, from a chosen day or one step at a time, or “no more than 3 a day” as a step on the way. For others: an N95 on every bad-air day, or a purifier. ([ADR-0036](docs/adr/0036-final-goal-and-milestone.md)) |
 | **30-day milestone** | The years lost 30 days from now if every weekly step and the plan are kept, beside “if nothing changes”. Worked out again every day. ([ADR-0036](docs/adr/0036-final-goal-and-milestone.md)) |
 | **Milestone** | Good news that was reached: smoke-free days in a row, smoke-free days in all, or years won back. Told once and kept in Trends, also after a slip. Not the 30-day milestone. ([ADR-0038](docs/adr/0038-reached-milestones.md)) |
-| **Share card** | A picture of progress (“From 6.1 to 2.4 years lost”) or of a milestone, for other people. City, cigarettes and the lung’s name are on it only when turned on. ([ADR-0047](docs/adr/0047-share-card.md)) |
+| **Share card** | A picture of progress (“From 6.1 to 2.4 years lost”), a milestone, a weekly summary or a comparison, for other people. City, cigarettes and the lung’s name are on it only when turned on. A comparison also shows its question. ([ADR-0047](docs/adr/0047-share-card.md)) |
+| **Weekly summary** | A look back at seven finished days, counted from the lung’s first day: the change in years lost and its cause, the cigarettes, the dose from the air, what helped most and the best day. Not the weekly step. ([ADR-0048](docs/adr/0048-weekly-summary.md)) |
 | **Smoke-free day** | A finished day without a cigarette, as the user answered. A day without an answer is not one, unless the usual amount is none. |
 | **Stop day** | A day picked up to 14 days ahead to stop smoking. |
 | **Bad-air day** | A day with a mean PM2.5 above 35.4 µg/m³. Only these count for the N95 step. |
@@ -82,7 +83,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
 - **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
 - **Plan:** actions ranked by what the lung model says they would do for this user, one small step a week, a final goal and a 30-day milestone. ([ADR-0026](docs/adr/0026-personal-plan.md), [ADR-0034](docs/adr/0034-weekly-steps.md), [ADR-0036](docs/adr/0036-final-goal-and-milestone.md))
-- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer, the comparison, help with a craving and the share card. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md), [ADR-0046](docs/adr/0046-help-with-a-craving.md), [ADR-0047](docs/adr/0047-share-card.md))
+- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer, the comparison, the weekly summary, help with a craving and the share card. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md), [ADR-0046](docs/adr/0046-help-with-a-craving.md), [ADR-0047](docs/adr/0047-share-card.md), [ADR-0048](docs/adr/0048-weekly-summary.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
 - **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
 

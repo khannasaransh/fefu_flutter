@@ -3168,6 +3168,282 @@ void main() {
     }
   });
 
+  group('the weekly summary', () {
+    /// Lives from 1 March on with these totals, or no log where one is null,
+    /// and [pm25] in the air of each week. It is the morning after them.
+    Future<void> lived(
+      List<int?> totals, {
+      List<double> pm25 = const [22],
+      double baseline = 10,
+    }) async {
+      air
+        ..levels = {delhi.cell: 1}
+        ..shape = (hour) {
+          final at = DateTime.fromMillisecondsSinceEpoch(hour * 3600000);
+          final week = (dayOf(at) - dayOf(DateTime(2026, 3))) ~/ 7;
+          return pm25[week.clamp(0, pm25.length - 1)];
+        };
+      now = DateTime(2026, 3);
+      await live(baseline: baseline);
+      for (final (i, total) in totals.indexed) {
+        now = DateTime(2026, 3, 1 + i, 21);
+        if (total != null) await store.setTodayTotal(total);
+      }
+      now = DateTime(2026, 3, 1 + totals.length, 9);
+      await store.refreshAir();
+      await store.closeNews();
+    }
+
+    List<int> weeksOf(List<int> perDay) => [
+      for (final n in perDay) ...List.filled(7, n),
+    ];
+
+    Future<void> openWeek(WidgetTester tester) async {
+      await open(tester);
+      await go(tester, 'Trends');
+      await tap(tester, 'Your week');
+    }
+
+    Finder onCard(Pattern text) => find.descendant(
+      of: find.byType(ShareCard),
+      matching: find.textContaining(text),
+    );
+
+    testWidgets('of a better week says what helped', (tester) async {
+      await lived(weeksOf([10, 4]));
+      await openWeek(tester);
+      final states = (await store.load()).lung!.states;
+      final [then, today] = [
+        for (final i in [6, 13])
+          (states[i].projectedYearsLost * 10).round() / 10,
+      ];
+      expect(find.text('Week 2'), findsOneWidget);
+      expect(find.text('8 to 14 Mar 2026'), findsOneWidget);
+      expect(find.text('$today years lost'), findsOneWidget);
+      expect(
+        find.text(
+          '${(then - today).toStringAsFixed(1)} years less lost than the week '
+          'before.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('You smoked less.'), findsOneWidget);
+      expect(find.text('28 cigarettes'), findsOneWidget);
+      expect(find.text('4 a day, 10 the week before'), findsOneWidget);
+      expect(find.text('Like 7 cigarettes'), findsOneWidget);
+      expect(find.text('Smoking less'), findsOneWidget);
+      expect(find.text('4 a day instead of 10'), findsOneWidget);
+      expect(find.text('4 smoked and 1 from the air'), findsOneWidget);
+      expect(find.textContaining('not medical advice'), findsOneWidget);
+      expect(find.text('The next one comes on 22 Mar.'), findsOneWidget);
+    });
+
+    testWidgets('does not put a week of bad air down to the user', (
+      tester,
+    ) async {
+      await lived(weeksOf([5, 5]), pm25: [22, 110]);
+      await openWeek(tester);
+      expect(find.textContaining('more lost than'), findsOneWidget);
+      expect(
+        find.text('The air was worse. Bad air is not your doing.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('names both, when less smoke met worse air', (tester) async {
+      await lived(weeksOf([8, 6]), pm25: [22, 154]);
+      await openWeek(tester);
+      expect(
+        find.text(
+          'You smoked less, but the air was worse. Bad air is not your doing.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says plainly that more was smoked, and offers no card', (
+      tester,
+    ) async {
+      await lived(weeksOf([5, 9]));
+      await openWeek(tester);
+      expect(find.text('You smoked more.'), findsOneWidget);
+      expect(find.text('Helped most'), findsNothing);
+      expect(find.text('Share this week'), findsNothing);
+    });
+
+    testWidgets('does not let the air hide a cigarette more', (tester) async {
+      await lived(weeksOf([5, 6]), pm25: [22, 154]);
+      await openWeek(tester);
+      expect(
+        find.text('The air was worse and you smoked more.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('not your doing'), findsNothing);
+      expect(find.text('Share this week'), findsNothing);
+    });
+
+    testWidgets('comes when the first week is over', (tester) async {
+      await lived(weeksOf([5]).sublist(1));
+      await open(tester);
+      expect(find.text('Your week is over'), findsNothing);
+      await go(tester, 'Trends');
+      expect(find.text('The first summary comes on 8 Mar'), findsOneWidget);
+      await tap(tester, 'Your week');
+      expect(find.textContaining('It says how Puff changed'), findsOneWidget);
+      expect(find.text('Share this week'), findsNothing);
+    });
+
+    testWidgets('of the first week has nothing to compare with', (
+      tester,
+    ) async {
+      await lived(weeksOf([5]));
+      await openWeek(tester);
+      expect(find.textContaining('This was the first week'), findsOneWidget);
+      expect(find.text('5 a day'), findsOneWidget);
+      expect(find.text('5 a day instead of your usual 10'), findsOneWidget);
+    });
+
+    testWidgets('says so when too little is known', (tester) async {
+      await lived([5, 5, 5, null, null, null, null]);
+      await open(tester);
+      expect(find.text('Your week is over'), findsNothing);
+      await go(tester, 'Trends');
+      await tap(tester, 'Your week');
+      expect(
+        find.text(
+          'Cigarettes were logged on 3 of these 7 days. That is too little to '
+          'say how the week went.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('years lost'), findsNothing);
+      expect(find.text('Share this week'), findsNothing);
+    });
+
+    testWidgets('marks a number that is partly the usual one', (tester) async {
+      await lived([5, 5, 5, null, 5, 5, 5]);
+      await openWeek(tester);
+      expect(find.text('About 40 cigarettes'), findsOneWidget);
+      expect(find.text('about 5.7 a day'), findsOneWidget);
+      expect(
+        find.textContaining('Nothing was logged on 1 day'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('can look back on earlier weeks', (tester) async {
+      await lived(weeksOf([10, 7, 4]));
+      await openWeek(tester);
+      expect(find.text('Week 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('The week before'));
+      await tester.pumpAndSettle();
+      expect(find.text('49 cigarettes'), findsOneWidget);
+      expect(find.textContaining('The next one comes'), findsNothing);
+      await tester.tap(find.byTooltip('The week before'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 to 7 Mar 2026'), findsOneWidget);
+      await tester.tap(find.byTooltip('The week before'));
+      await tester.pumpAndSettle();
+      expect(find.text('Week 1'), findsOneWidget);
+      await tester.tap(find.byTooltip('The week after'));
+      await tester.pumpAndSettle();
+      expect(find.text('Week 2'), findsOneWidget);
+    });
+
+    testWidgets('is told on Home until it is seen', (tester) async {
+      await lived(weeksOf([5, 5]), pm25: [22, 110]);
+      await open(tester);
+      expect(
+        find.textContaining(
+          'lost than before, at this rate. The air was worse.',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, 'Your week is over');
+      expect(find.text('Week 2'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LungCharacter), findsOneWidget);
+      expect(find.text('Your week is over'), findsNothing);
+    });
+
+    testWidgets('can be closed on Home and still be found', (tester) async {
+      await lived(weeksOf([5, 5]), pm25: [22, 110]);
+      await open(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your week is over'), findsNothing);
+      await go(tester, 'Trends');
+      await tap(tester, 'Your week');
+      expect(find.text('Week 2'), findsOneWidget);
+    });
+
+    testWidgets('can be shared, with the private things off at first', (
+      tester,
+    ) async {
+      await lived(weeksOf([10, 4]));
+      await openWeek(tester);
+      await tap(tester, 'Share this week');
+      expect(onCard('8 to 14 Mar 2026'), findsOneWidget);
+      expect(onCard(RegExp('^From .* years\u00A0lost\$')), findsOneWidget);
+      expect(onCard('at this rate'), findsOneWidget);
+      expect(onCard(RegExp('igarette|moke|Delhi|Puff')), findsNothing);
+      for (final (title, words) in [
+        ('City', 'Delhi'),
+        ('Cigarettes', 'From 10 to 4 cigarettes a day'),
+        ('Your lung’s name', 'Puff'),
+      ]) {
+        await tap(tester, title);
+        expect(onCard(words), findsOneWidget);
+      }
+      // It is the lung and the air of that week, not of today.
+      final lung = (await store.load()).lung!;
+      expect(
+        tester.widget<LungCharacter>(find.byType(LungCharacter)).health,
+        lung.states[13].health,
+      );
+    });
+
+    testWidgets('of bad air can be shared, with the reason', (tester) async {
+      await lived(weeksOf([5, 5]), pm25: [22, 110]);
+      await openWeek(tester);
+      await tap(tester, 'Share this week');
+      expect(onCard('at this rate, because the air was worse'), findsOneWidget);
+    });
+
+    for (final (size, text) in const [
+      (Size(320, 568), 1.0),
+      (Size(360, 640), 2.0),
+      (Size(851, 393), 1.0),
+      (Size(1200, 900), 1.0),
+    ]) {
+      testWidgets(
+        'fits ${size.width.round()} by ${size.height.round()} at text size '
+        '$text, and so does its card on Home',
+        (tester) async {
+          await lived(weeksOf([8, 6]), pm25: [22, 154]);
+          tester.platformDispatcher.textScaleFactorTestValue = text;
+          await open(tester);
+          // Anything that does not fit throws, and fails the test.
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          expect(
+            tester.getSize(find.byType(LungCharacter)).height,
+            greaterThan(60),
+          );
+          await tester.ensureVisible(find.text('Your week is over'));
+          await tester.pumpAndSettle();
+          await tap(tester, 'Your week is over');
+          expect(find.text('Week 2'), findsOneWidget);
+          await tester.ensureVisible(find.text('Share this week'));
+          await tester.pumpAndSettle();
+          await tap(tester, 'Share this week');
+          await tap(tester, 'Square');
+        },
+      );
+    }
+  });
+
   group('the comparison', () {
     /// Lives ten days at [perDay] and opens the comparison on the 11th.
     Future<void> compare(WidgetTester tester, {required int perDay}) async {
@@ -3210,6 +3486,62 @@ void main() {
       );
       expect(find.textContaining('not medical advice'), findsOneWidget);
       expect(find.textContaining('can differ'), findsOneWidget);
+    });
+
+    Finder onCard(Pattern text) => find.descendant(
+      of: find.byType(ShareCard),
+      matching: find.textContaining(text),
+    );
+
+    testWidgets('can be shared with both lungs, and private things off', (
+      tester,
+    ) async {
+      air.levels = {delhi.cell: 22, goa.cell: 11};
+      await compare(tester, perDay: 10);
+      await tap(tester, 'Pick a city');
+      await type(tester, 'Goa');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Goa');
+      final less = find.byTooltip('One less a day');
+      await tester.ensureVisible(less);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(less);
+        await tester.pumpAndSettle();
+      }
+      await tap(tester, 'N95 outside');
+      final [real, other] = health(tester);
+      await tap(tester, 'Share');
+      expect(
+        onCard('What if I smoked less, lived elsewhere and wore an N95'),
+        findsOneWidget,
+      );
+      expect(onCard(RegExp('^From .* years\u00A0lost\$')), findsOneWidget);
+      expect(onCard('As it was'), findsOneWidget);
+      expect(health(tester), [real, other]);
+      expect(onCard(RegExp('igarette|Goa|Delhi|Puff')), findsNothing);
+      for (final (title, words) in [
+        ('City', 'Goa instead of Delhi'),
+        ('Cigarettes', '5 cigarettes a day instead of 10'),
+        ('Your lung’s name', 'Puff'),
+      ]) {
+        await tap(tester, title);
+        expect(onCard(words), findsOneWidget);
+      }
+      await tap(tester, 'Square');
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      // Back where it was, with everything that was picked.
+      expect(find.text('Goa'), findsWidgets);
+    });
+
+    testWidgets('does not make a smoker of someone on their card', (
+      tester,
+    ) async {
+      await compare(tester, perDay: 0);
+      await tap(tester, 'Share');
+      expect(onCard('What if I smoked?'), findsOneWidget);
     });
 
     testWidgets('changes with the amount, and adds no records', (tester) async {
@@ -3410,6 +3742,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      // That is no picture to send around.
+      expect(find.text('Share'), findsNothing);
     });
 
     Future<void> flip(WidgetTester tester, String protection) async {

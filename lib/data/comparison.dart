@@ -286,7 +286,7 @@ Comparison? compare(
         : ComparedAir(
             city: city!.place,
             from: from,
-            ownPlaces: _byDays(lung.places.sublist(first, past.length)),
+            ownPlaces: placesByDays(lung.places.sublist(first, past.length)),
             own: ahead ? usual.pm25 : mean(past.skip(first).map((d) => d.pm25)),
             other: otherPm25,
           ),
@@ -294,7 +294,7 @@ Comparison? compare(
 }
 
 /// Each place once, the one with the most days first.
-List<String> _byDays(List<String> places) {
+List<String> placesByDays(List<String> places) {
   final count = <String, int>{};
   for (final p in places) {
     count[p] = (count[p] ?? 0) + 1;

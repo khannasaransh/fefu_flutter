@@ -4,11 +4,13 @@
 
 **Blocked by:** [03: What if I smoked a different amount?](03-compare-smoking.md), [32: Share card for progress and achievements](32-share-card.md)
 
-**Status:** ready-for-agent
+**Decided:** [ADR-0048](../adr/0048-weekly-summary.md)
 
-- [ ] The summary shows the change in years lost (ADR-0033), cigarettes smoked, the dose from the air, and the best day
-- [ ] It says fairly what caused a change, so a week of bad air is not blamed on the user
-- [ ] A week with too little data says so instead of guessing
-- [ ] Earlier weeks can be looked back on
-- [ ] The summary and a comparison can both be shared, with the same privacy switches as other cards
-- [ ] Tests cover a better week, a worse week and a first, incomplete week
+**Status:** done (2026-12-25)
+
+- [x] The summary shows the change in years lost (ADR-0033), cigarettes smoked, the dose from the air, and the best day
+- [x] It says fairly what caused a change, so a week of bad air is not blamed on the user
+- [x] A week with too little data says so instead of guessing
+- [x] Earlier weeks can be looked back on
+- [x] The summary and a comparison can both be shared, with the same privacy switches as other cards
+- [x] Tests cover a better week, a worse week and a first, incomplete week

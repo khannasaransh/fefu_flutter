@@ -1,6 +1,6 @@
 # ADR-0047: A card to share
 
-**Status:** Proposed · 2026-12-25 · Extends ADR-0021 and ADR-0038 · Ticket [32](../tickets/32-share-card.md)
+**Status:** Proposed · 2026-12-25 · Extends ADR-0021 and ADR-0038 · Two more kinds of card in ADR-0048 · Ticket [32](../tickets/32-share-card.md)
 
 ## Context
 People who cut down, or win back years, may want to show it. But how much someone smokes, and where they live, is private, and a picture that was sent cannot be taken back.
@@ -36,4 +36,4 @@ People who cut down, or win back years, may want to show it. But how much someon
 - A new package, `share_plus`, for the share menu, and `path_provider` for the place of the file.
 - The share menu needs the picture as a file. The last one stays in the app's temporary folder until the next one, or until the system or "Delete my data" removes it. What was sent already stays with whoever got it.
 - Progress since the start begins with the first day, like the chart. Who really cut down, but smoked far more than usual on that day, sees a bigger step than ADR-0038 would count.
-- Tickets [33](../tickets/33-weekly-summary.md) (weekly summary and a comparison) and [21](../tickets/21-usage-analytics.md) (counting which kind was shared) build on it.
+- Ticket [21](../tickets/21-usage-analytics.md) (counting which kind was shared) builds on it. A week and a comparison can be shared since [ADR-0048](0048-weekly-summary.md).
