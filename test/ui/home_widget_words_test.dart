@@ -42,6 +42,7 @@ void main() {
     expect(w.now.title, 'Puff today');
     // 2 smoked, and the air of a whole day at 22 µg/m³ is 1 more.
     expect(w.now.text, '≈ 3 cigarettes');
+    expect(w.now.oneRow, '≈ 3 cigarettes');
     expect(w.now.note, 'Updated 14:20');
     expect((await words(clock24: false)).now.note, 'Updated 2:20 PM');
   });
@@ -96,6 +97,17 @@ void main() {
     expect((await words()).now.note, 'Updated 21:00');
   });
 
+  test('says from when the air is after a move without a connection', () async {
+    await born();
+    await store.refreshAir();
+    air.offline = true;
+    // So late that the first place counts for the whole day.
+    now = DateTime(2026, 3, 1, 21);
+    await store.setPlace(goa);
+    await store.refreshAir();
+    expect((await words()).now.note, 'Air from 9:05 · Updated 21:00');
+  });
+
   test('never calls the air of an earlier day today’s', () async {
     await born();
     now = DateTime(2026, 3, 1, 23);
@@ -145,6 +157,8 @@ void main() {
     final w = await words();
     expect(w.now.title, 'Puff is critical');
     expect(w.now.text, startsWith('≈ '));
+    // One row has no title, and no room for a long name.
+    expect(w.now.oneRow, 'Lung is critical\n${w.now.text}');
     // By tomorrow that may have changed.
     expect(w.after!.page.title, 'A new day');
   });

@@ -15,7 +15,7 @@ The user wants to see the lung and today's dose without opening the app. The app
 - **The lung's last picture stays** after midnight, because the date is beside it.
 - **After a death** it says so, without a lung or a dose. The memorial is in the app.
 - **It only shows.** Every touch opens Home. ADR-0003 had one-tap logging in mind here; a cigarette logged by accident would harm the lung.
-- **A critical lung is said in words** in place of "today", as everywhere (ADR-0033).
+- **A critical lung is said in words** in place of "today", as everywhere (ADR-0033). One row has no such line, so there it is said above the dose, without the name.
 - **No "estimate, not medical advice":** there is no room for it. The ≈ stays, and the label is on Home, one touch away.
 - **Three layouts:** the lung above its words, beside them, or small in one row.
 - **Not on the lock screen,** where others could read it. Android 16 and later respect this.

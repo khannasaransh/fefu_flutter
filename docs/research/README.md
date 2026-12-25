@@ -7,6 +7,7 @@
 | [craving-support.md](craving-support.md) | What to do when someone opens the app because they want to smoke now |
 | [quit-plan.md](quit-plan.md) | How to build a plan for each user: questions, rules, phases, slips |
 | [lung-pricing.md](lung-pricing.md) | Paying once for a lung: first price by country, and what the next one costs (2026-12-24) |
+| [air-data-providers.md](air-data-providers.md) | Free air data for an app that earns money: what is allowed, and what it costs otherwise (2026-12-25) |
 
 ## The main points
 

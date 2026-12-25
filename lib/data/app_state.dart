@@ -229,7 +229,8 @@ class AppSnapshot {
   /// Whether [place] follows this phone, and not another one of the user's.
   final bool isPrimary;
 
-  /// When the air was last fetched for [place], if newer data is overdue.
+  /// When the air was last fetched, if newer data is overdue: for [place], or
+  /// for the one before it if there is none for [place] yet.
   final DateTime? oldAirAt;
   final Habits habits;
 }

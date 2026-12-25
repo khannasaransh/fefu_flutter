@@ -96,13 +96,16 @@ class LungWidget : AppWidgetProvider() {
                     .let { BitmapFactory.decodeByteArray(it, 0, it.size) }
             }
             // Sets everything each time: the home screen keeps what is not mentioned.
-            fun views(width: Int, height: Int) =
-                RemoteViews(context.packageName, layoutFor(width, height)).apply {
+            fun views(width: Int, height: Int): RemoteViews {
+                val layout = layoutFor(width, height)
+                // One row has no title. An older version of the app sent no words for it.
+                val oneRow = layout == R.layout.lung_widget_low && page?.has("oneRow") == true
+                return RemoteViews(context.packageName, layout).apply {
                     setOnClickPendingIntent(android.R.id.background, openHome(context))
                     fun say(view: Int, key: String, otherwise: Int) =
                         setTextViewText(view, page?.getString(key) ?: context.getString(otherwise))
                     say(R.id.title, "title", R.string.widget_title)
-                    say(R.id.text, "text", R.string.widget_text)
+                    say(R.id.text, if (oneRow) "oneRow" else "text", R.string.widget_text)
                     say(R.id.note, "note", R.string.widget_note)
                     if (page == null) {
                         setImageViewResource(R.id.lung, R.drawable.launch_lung)
@@ -116,6 +119,7 @@ class LungWidget : AppWidgetProvider() {
                     val hasLung = page == null || image != null
                     setViewVisibility(R.id.lung, if (hasLung) View.VISIBLE else View.GONE)
                 }
+            }
             for (id in ids) {
                 val size = manager.getAppWidgetOptions(id)
                 fun dp(key: String) = size.getInt(key)

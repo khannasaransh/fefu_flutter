@@ -53,11 +53,13 @@ String lungInWords(Lung lung) =>
     '${lung.name}: ${lung.state.mood.name}, '
     'health ${lung.state.health.round()} of 100';
 
-/// What the widget on the phone's home screen says. [picture] describes the
-/// lung, and is null when none is shown.
+/// What the widget on the phone's home screen says. [oneRow] stands in for
+/// [title] and [text] in its lowest size. [picture] describes the lung, and is
+/// null when none is shown.
 typedef HomeWidgetPage = ({
   String title,
   String text,
+  String oneRow,
   String note,
   String? picture,
 });
@@ -77,10 +79,12 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
     case AppPhase.onboarding || AppPhase.catchUp:
       return null;
     case AppPhase.dead:
+      final died = '${app.memorials.first.name} has died';
       return (
         now: (
           title: appName,
-          text: '${app.memorials.first.name} has died',
+          text: died,
+          oneRow: died,
           note: 'Open to see its life',
           picture: null,
         ),
@@ -91,13 +95,16 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
       String clock(DateTime at) => clockTime(at, clock24: clock24);
       final time = clock(app.at), oldAir = app.oldAirAt;
       final date = shortDate(today.day);
+      final dose = cigarettes(lung.breathedToday);
+      // Said in words, wherever the lung is seen (ADR-0033).
+      final critical = lung.state.isCritical;
+      final question = 'How is ${lung.name} today?';
       return (
         now: (
-          // Said in words, wherever the lung is seen (ADR-0033).
-          title: lung.state.isCritical
-              ? '${lung.name} is critical'
-              : '${lung.name} today',
-          text: cigarettes(lung.breathedToday),
+          title: critical ? '${lung.name} is critical' : '${lung.name} today',
+          text: dose,
+          // Without the name, which can be long and push out the dose.
+          oneRow: critical ? 'Lung is critical\n$dose' : dose,
           note: [
             if (today.hasNoAir)
               'No air data yet'
@@ -114,7 +121,8 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
           day: today.day,
           page: (
             title: 'A new day',
-            text: 'How is ${lung.name} today?',
+            text: question,
+            oneRow: question,
             note: 'Updated $date, $time',
             picture: '${lung.name} on $date',
           ),

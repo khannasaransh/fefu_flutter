@@ -44,6 +44,7 @@ class DeviceHomeWidget implements HomeWidget {
   Map<String, String?> _page(HomeWidgetPage page) => {
     'title': page.title,
     'text': page.text,
+    'oneRow': page.oneRow,
     'note': page.note,
     'picture': page.picture,
   };

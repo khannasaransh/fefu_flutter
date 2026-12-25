@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row high: only what matters most, as large as it fits (from Android 8). -->
+<!-- One row high: only what matters most, as large as it fits (from Android 8). The
+     smallest text is in dp, so that nothing is cut off with the largest text. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
@@ -42,7 +43,7 @@
             android:layout_height="0dp"
             android:layout_weight="3"
             android:autoSizeMaxTextSize="17sp"
-            android:autoSizeMinTextSize="9sp"
+            android:autoSizeMinTextSize="9dp"
             android:autoSizeStepGranularity="0.5sp"
             android:autoSizeTextType="uniform"
             android:ellipsize="end"
@@ -60,7 +61,7 @@
             android:layout_height="0dp"
             android:layout_weight="2"
             android:autoSizeMaxTextSize="11sp"
-            android:autoSizeMinTextSize="7sp"
+            android:autoSizeMinTextSize="7dp"
             android:autoSizeStepGranularity="0.5sp"
             android:autoSizeTextType="uniform"
             android:ellipsize="end"

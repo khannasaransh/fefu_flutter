@@ -828,6 +828,17 @@ class AppStore {
     return result;
   }
 
+  /// When air was last fetched, for any place.
+  Future<DateTime?> _lastAirAt() async {
+    final rows = await (_db.select(
+      _db.meta,
+    )..where((m) => m.key.like('air:%'))).get();
+    if (rows.isEmpty) return null;
+    return DateTime.fromMillisecondsSinceEpoch(
+      rows.map((r) => int.parse(r.value)).reduce(max),
+    );
+  }
+
   Future<String?> _meta(String key) async => (await (_db.select(
     _db.meta,
   )..where((m) => m.key.equals(key))).getSingleOrNull())?.value;
@@ -1016,11 +1027,13 @@ class AppStore {
     );
 
     final arrived = await _arrivedToday();
+    // After a move without a connection, today still has the last place's air.
+    final airAt = fetchedAt ?? await _lastAirAt();
 
     return AppSnapshot(
       at: now,
-      oldAirAt: fetchedAt != null && now.difference(fetchedAt) > _airMaxAge
-          ? fetchedAt
+      oldAirAt: airAt != null && now.difference(airAt) > _airMaxAge
+          ? airAt
           : null,
       phase: wasAway ? AppPhase.catchUp : AppPhase.alive,
       aqiScale: recorded.pickedScale ?? AqiScale.forCountry(place?.country),

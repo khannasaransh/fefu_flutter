@@ -6,7 +6,7 @@
 
 **Decisions:** [ADR-0040](../adr/0040-home-screen-widget.md). Tried on Android 14 and 11 emulators, not on a real phone.
 
-**Status:** Android done (2026-12-24). iPhone: with ticket [27](27-iphone-build.md)
+**Status:** Android done (2026-12-24), checked again on 2026-12-25 on Android 14: one row now says when the lung is critical, and shows the whole dose with the largest text. Air from before a move without a connection is no longer passed off as new. In 2 × 2 with the largest text, a long lung name still cuts off “is critical”. iPhone: with ticket [27](27-iphone-build.md)
 
 - [x] The widget shows the lung in the user's look and mood, with today's dose in cigarettes
 - [x] It shows when it was last updated, and never shows old air as if it were new
