@@ -23,7 +23,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
 | **Daily dose** | Total CE for one real day = cigarettes smoked + CE from air breathed. |
 | **Smoking baseline** | The user's typical cigarettes/day, entered at onboarding. Used for days with no logged data. ([ADR-0003](docs/adr/0003-smoking-input.md)) |
-| **Smoke log** | A record of each cigarette, made by holding the button on the home screen, plus an optional "I smoked N today" catch-up. |
+| **Smoke log** | A record of each cigarette, made by holding the button on the home screen or by the answer “I smoked” during help with a craving, plus an optional "I smoked N today" catch-up. |
 | **Exposure** | Hourly PM2.5 at the user's location, from location samples + an air-quality API. ([ADR-0004](docs/adr/0004-exposure-acquisition.md)) |
 | **Location sample** | A coarse (city-level) position, taken only while the app is open. Manual city if location is denied. ([ADR-0043](docs/adr/0043-no-background-location.md)) |
 | **Sim time / Lung age** | The lung's simulated clock. 1 real day = 10 sim days, using that real day's dose. Starts at the user's real age ([ADR-0020](docs/adr/0020-starting-age.md)). ([ADR-0005](docs/adr/0005-time-scale.md)) |
@@ -49,6 +49,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 | **Bad-air day** | A day with a mean PM2.5 above 35.4 µg/m³. Only these count for the N95 step. |
 | **Bad-air alert** | A morning message from the server on a bad-air day that is also at least half worse than the 7 days before. It names the place. ([ADR-0045](docs/adr/0045-bad-air-alerts.md)) |
 | **Slow breathing** | An extra habit beside the weekly step: 5 minutes on 5 of 7 days. It never changes the lung’s health. ([ADR-0034](docs/adr/0034-weekly-steps.md)) |
+| **Craving** | One time that the user tapped “I want to smoke”: when it began, the help on the screen, and how it ended (passed, smoked, no answer). It never changes the lung’s health; a cigarette does. ([ADR-0046](docs/adr/0046-help-with-a-craving.md)) |
 | **Daily limit** | The most cigarettes for a day under the smoking goal. |
 | **Usual day** | How the lung lives now: the mean of its last 7 finished days, with the current hours outside and purifier. Plan and the comparison look ahead with it. |
 | **Comparison** | “What if?”: the lung’s own days lived again with a different number of cigarettes, in another city’s air, with an N95 or a purifier, or any of these together, beside the days as they were. It can also look 30 days ahead. No infections, and today is left out until it is over. It is never stored. ([ADR-0032](docs/adr/0032-comparison.md)) |
@@ -80,7 +81,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
 - **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
 - **Plan:** actions ranked by what the lung model says they would do for this user, one small step a week, a final goal and a 30-day milestone. ([ADR-0026](docs/adr/0026-personal-plan.md), [ADR-0034](docs/adr/0034-weekly-steps.md), [ADR-0036](docs/adr/0036-final-goal-and-milestone.md))
-- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer and the comparison. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md))
+- **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer, the comparison and help with a craving. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0032](docs/adr/0032-comparison.md), [ADR-0046](docs/adr/0046-help-with-a-craving.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))
 - **First test build:** Android and web. ([ADR-0024](docs/adr/0024-first-test-build.md))
 

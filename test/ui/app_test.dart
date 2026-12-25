@@ -853,6 +853,283 @@ void main() {
     });
   });
 
+  group('a craving', () {
+    Finder lung() => find.byType(LungCharacter).last;
+
+    /// Lets time pass while the screen is open.
+    Future<void> wait(WidgetTester tester, Duration time) async {
+      now = now.add(time);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+    }
+
+    Future<void> start(WidgetTester tester, {double baseline = 5}) async {
+      await live(baseline: baseline);
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+    }
+
+    Future<CravingLog> log() async => (await store.load()).cravings;
+
+    testWidgets('gets help with one tap on Home, before anything is stored', (
+      tester,
+    ) async {
+      air.offline = true;
+      await live();
+      await open(tester);
+      await tester.tap(find.text('I want to smoke'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Do'), findsOneWidget);
+      expect(find.text('Think'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect((await log()).all, hasLength(1));
+      expect(find.textContaining('stairs'), findsOneWidget);
+      expect(find.text('How is it now?'), findsNothing);
+    });
+
+    testWidgets('gets help with one tap on the Plan, without a goal', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Plan');
+      await tap(tester, 'I want to smoke');
+      expect(find.text('Glad you’re here.'), findsOneWidget);
+      // The clock of the phone stays readable on the light page.
+      expect(
+        SystemChrome.latestStyle!.statusBarIconBrightness,
+        Brightness.dark,
+      );
+    });
+
+    for (final (name, size, scale) in const [
+      ('a small phone', Size(360, 640), 1.0),
+      ('a phone on its side', Size(800, 380), 1.0),
+      ('large text', Size(390, 844), 2.0),
+    ]) {
+      testWidgets('has its help in sight at once on $name', (tester) async {
+        await live();
+        await open(tester);
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpAndSettle();
+        await tap(tester, 'I want to smoke');
+        Rect todo(String words) => tester.getRect(find.textContaining(words));
+        expect(todo('stairs').bottom, lessThan(size.height));
+        // The button for it can be further down.
+        await tap(tester, 'Something else');
+        expect(todo('Go to another room').top, isPositive);
+        expect(todo('Go to another room').bottom, lessThan(size.height));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('is not offered to someone who does not smoke', (tester) async {
+      await live(baseline: 0);
+      await open(tester);
+      expect(find.text('I want to smoke'), findsNothing);
+      await go(tester, 'Plan');
+      expect(find.text('I want to smoke'), findsNothing);
+    });
+
+    testWidgets('sends nobody out into bad or unknown air', (tester) async {
+      air.levels = {delhi.cell: 90};
+      await start(tester);
+      expect(find.textContaining('Walk around indoors'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      air.levels = {delhi.cell: 10};
+      now = DateTime(2026, 3, 1, 13);
+      await store.refreshAir();
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+      expect(find.textContaining('Take a brisk walk'), findsOneWidget);
+    });
+
+    testWidgets('has a calm and well lung, however ill it is', (tester) async {
+      air.levels = {delhi.cell: 300};
+      await live(baseline: 40);
+      // Not a day longer than needed: an ill lung can die of an infection, which
+      // is left to chance.
+      var health = 100.0;
+      for (var day = 2; health >= 80; day++) {
+        now = DateTime(2026, 3, day, 9);
+        await store.refreshAir();
+        await store.setTodayTotal(40);
+        health = (await store.load()).lung!.state.health;
+      }
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+      final shown = tester.widget<LungCharacter>(lung());
+      expect(shown.health, 100);
+      expect(shown.mood, Mood.content);
+      expect(shown.coughs, 0);
+    });
+
+    testWidgets('that passed is counted, and seen in Trends', (tester) async {
+      await start(tester);
+      await wait(tester, const Duration(minutes: 2));
+      expect(find.text('2 minutes so far'), findsOneWidget);
+      expect(find.text('How is it now?'), findsNothing);
+      await wait(tester, const Duration(minutes: 1));
+      expect(find.text('How is it now?'), findsOneWidget);
+      await tap(tester, 'It passed');
+      expect(find.text('You got through that one.'), findsOneWidget);
+      await tap(tester, 'Done');
+      expect(find.textContaining('How did it go'), findsNothing);
+      await go(tester, 'Trends');
+      expect(find.text('1 craving passed'), findsOneWidget);
+    });
+
+    testWidgets('that is still there brings other help and a person', (
+      tester,
+    ) async {
+      await start(tester);
+      expect(find.textContaining('1800-11-2356'), findsNothing);
+      await wait(tester, const Duration(minutes: 3));
+      await tap(tester, 'Still there');
+      expect(find.textContaining('That’s normal'), findsOneWidget);
+      expect(find.textContaining('Go to another room'), findsOneWidget);
+      expect(find.textContaining('1800-11-2356'), findsOneWidget);
+      expect(find.textContaining('14416'), findsOneWidget);
+      expect(find.text('How is it now?'), findsNothing);
+      await wait(tester, const Duration(minutes: 3));
+      expect(find.text('How is it now?'), findsOneWidget);
+    });
+
+    testWidgets('that ended in a cigarette gets no blame, and an undo', (
+      tester,
+    ) async {
+      await live();
+      await store.confirmSmokeFree();
+      now = DateTime(2026, 3, 2, 9);
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+      // A tap is enough here, and two are still one cigarette.
+      await tester.tap(find.text('I smoked'));
+      await tester.tap(find.text('I smoked'));
+      await tester.pumpAndSettle();
+      expect((await store.load()).lung!.today.logged, 1);
+      expect(find.textContaining('doesn’t erase'), findsOneWidget);
+      expect(find.textContaining('1 smoke-free day this month'), findsOne);
+      expect(find.text('For the rest of today'), findsOneWidget);
+      await tap(tester, 'Undo, I didn’t smoke');
+      expect((await store.load()).lung!.today.logged, isNull);
+      expect(find.text('Something else'), findsOneWidget);
+    });
+
+    testWidgets('does not speak of smoke-free days where there are none', (
+      tester,
+    ) async {
+      await start(tester);
+      await tap(tester, 'I smoked');
+      expect(find.textContaining('smoke-free'), findsNothing);
+      expect(find.textContaining('the rest of your day'), findsOneWidget);
+    });
+
+    testWidgets('goes on where it was after coming back', (tester) async {
+      await start(tester);
+      await tap(tester, 'Something else');
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      now = now.add(const Duration(minutes: 5));
+      // As if the app had been closed.
+      await open(tester);
+      await tap(tester, 'I want to smoke');
+      expect((await log()).all, hasLength(1));
+      expect(find.textContaining('Go to another room'), findsOneWidget);
+      expect(find.text('5 minutes so far'), findsOneWidget);
+      expect(find.text('How is it now?'), findsOneWidget);
+    });
+
+    testWidgets('without an answer is asked about on Home, never counted', (
+      tester,
+    ) async {
+      await start(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('How did it go'), findsNothing);
+      now = DateTime(2026, 3, 1, 19);
+      await open(tester);
+      // One question at a time.
+      expect(find.text('Smoke-free today?'), findsNothing);
+      expect(find.textContaining('How did it go'), findsOneWidget);
+      expect((await log()).passed, 0);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('How did it go'), findsNothing);
+      expect(find.text('Smoke-free today?'), findsOneWidget);
+      expect((await log()).passed, 0);
+    });
+
+    testWidgets('can be answered later, with the same words after it', (
+      tester,
+    ) async {
+      await start(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      now = DateTime(2026, 3, 1, 12);
+      await open(tester);
+      await tap(tester, 'Answer');
+      expect(find.text('How did it go?'), findsOneWidget);
+      // Hours later there is nothing to get through any more.
+      expect(find.text('Do'), findsNothing);
+      expect(find.textContaining('so far'), findsNothing);
+      await tap(tester, 'I smoked');
+      expect((await store.load()).lung!.today.logged, 1);
+      expect(find.text('For the rest of today'), findsOneWidget);
+      await tap(tester, 'Done');
+      expect((await log()).all, hasLength(1));
+      expect(find.textContaining('How did it go'), findsNothing);
+    });
+
+    testWidgets('keeps an answer when the screen is closed at once', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await tester.tap(find.text('I want to smoke'));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('I smoked'));
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect((await store.load()).lung!.today.logged, 1);
+    });
+
+    testWidgets('sends nobody out on the air of hours ago', (tester) async {
+      air.levels = {delhi.cell: 10};
+      await live();
+      await store.refreshAir();
+      air.offline = true;
+      now = now.add(const Duration(hours: 8));
+      await open(tester);
+      expect((await store.load()).oldAirAt, isNotNull);
+      await tap(tester, 'I want to smoke');
+      expect(find.textContaining('Walk around indoors'), findsOneWidget);
+    });
+
+    testWidgets('can be breathed through with the lung, or by words alone', (
+      tester,
+    ) async {
+      await start(tester);
+      await tester.tap(find.text('Breathe with Puff'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Breathe in'), findsOneWidget);
+      expect(find.textContaining('Stop if you feel dizzy'), findsOneWidget);
+      expect(tester.widget<LungCharacter>(lung()).lungful!.value, isPositive);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Breathe out'), findsOneWidget);
+      await tester.tap(find.text('Something else'));
+      await tester.pumpAndSettle();
+      expect(find.text('Breathe out'), findsNothing);
+      expect(tester.widget<LungCharacter>(lung()).lungful, isNull);
+    });
+  });
+
   group('the breathing exercise', () {
     Future<void> openIt(WidgetTester tester) async {
       await live(baseline: 0);

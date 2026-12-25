@@ -10,6 +10,7 @@ import 'package:lung_model/lung_model.dart';
 import '../app_controller.dart';
 import '../data/app_store.dart';
 
+import 'craving_screen.dart';
 import 'hold_to_log.dart';
 import 'lung_character.dart';
 import 'motion.dart';
@@ -111,11 +112,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           final scaler = MediaQuery.textScalerOf(context);
           // What shows of the sheet when it is down: its handle, the years
           // lost and the disclaimer. Only the handle where the lung and
-          // its buttons need the height.
+          // its buttons need the height, of which there is one more for help
+          // with a craving.
           final figures = scaler.scale(72) + 16;
           final roomy =
               box.maxHeight - _handleHeight - figures - inset >
-              370 + scaler.scale(190);
+              370 + scaler.scale(190) + (app.offersCravingHelp ? 44 : 0);
           final peek = _handleHeight + (roomy ? figures : 0) + inset;
           final low = min(peek / box.maxHeight, 0.5);
           final lift = _Lift(_sheet, low);
@@ -180,8 +182,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onUndo: () => _run((s) => s.undoCigarette()),
     );
     final view = _LungView(lung: lung, look: app.look, coughs: _coughs);
-    // One at a time. The question first: the lung goes by its answer.
-    final card = app.askSmokeFree
+    // One at a time. Questions first: the lung goes by their answers, and what
+    // happened with a craving can answer the one about the day.
+    final unanswered = app.unansweredCraving;
+    final card = unanswered != null
+        ? _CravingCard(
+            craving: unanswered,
+            onClose: () =>
+                _run((s) => s.endCraving(unanswered.id, CravingEnd.noAnswer)),
+          )
+        : app.askSmokeFree
         ? _EveningCard(
             onYes: () => _run((s) => s.confirmSmokeFree()),
             onNo: _setTotal,
@@ -204,6 +214,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onShort: _heldTooShort,
       onN95: () => _run((s) => s.setN95(!lung.today.n95)),
     );
+    final craving = app.offersCravingHelp ? const CravingButton() : null;
     return LayoutBuilder(
       builder: (context, box) {
         // Low and wide, such as a phone on its side: the lung goes beside the
@@ -220,6 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       if (!large) top,
                       Expanded(child: view),
+                      ?craving,
                     ],
                   ),
                 ),
@@ -297,7 +309,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Reveal(
                 order: 5,
                 from: const Offset(0, 26),
-                child: actions,
+                child: Column(children: [?craving, actions]),
               ),
             ),
           ],
@@ -851,6 +863,44 @@ class _EveningCard extends StatelessWidget {
                   child: const Text('Yes, smoke-free'),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Asks quietly about a craving that nobody has answered for. The answers are on
+/// its own screen, so that no tap here logs a cigarette.
+class _CravingCard extends StatelessWidget {
+  const _CravingCard({required this.craving, required this.onClose});
+  final Craving craving;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${wantedToSmokeAt(context, craving.startedAt)} '
+                'How did it go?',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            TextButton(
+              onPressed: () => openCraving(context, craving),
+              child: const Text('Answer'),
+            ),
+            IconButton(
+              tooltip: 'Close',
+              onPressed: onClose,
+              icon: const Icon(Icons.close),
             ),
           ],
         ),

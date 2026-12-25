@@ -38,6 +38,7 @@ void main() {
     await store.acceptStep(const WeekStep(StepKind.limit, days: 5, target: 4));
     await store.practiseBreathing(true);
     await store.finishBreathing(BreathingExercise.belly);
+    await store.endCraving(await store.beginCraving(), CravingEnd.passed);
     await store.refreshAir();
     await store.sync(cloud);
     await store.load();

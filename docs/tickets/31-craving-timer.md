@@ -16,19 +16,21 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Decided:** [ADR-0046](../adr/0046-help-with-a-craving.md)
 
-- [ ] A smoker can start it from Home or the Plan with one tap, offline, with or without a plan
-- [ ] Help is on the screen at once, with no menu or question first
-- [ ] In the breathing exercise the lung breathes in and out too, with words for people who turn motion off, and "Stop if you feel dizzy"
-- [ ] The same situation always gives the same first help
-- [ ] It can be stopped at any time, and carries on correctly after leaving the app and coming back
-- [ ] After about 3 minutes the user can say "It passed", "Still there" or "I smoked"
-- [ ] "Still there" is treated as normal, and offers another kind of help and then a person to talk to
-- [ ] No answer is never counted as a success
-- [ ] After "I smoked" the user sees that earlier smoke-free days are kept, and one small thing to do for the rest of the day
-- [ ] The number of cravings that passed can be seen later, written as "12 cravings passed" and never as the app's success
-- [ ] Each craving is stored as a record on the phone (start, help tried, how it ended), is part of export and delete, and is never sent to analytics
-- [ ] The advice shown has a trustworthy source
+**Status:** ready-for-human. Built on 2026-12-25; the words still have to be read by a counsellor or doctor
+
+- [x] A smoker can start it from Home or the Plan with one tap, offline, with or without a plan
+- [x] Help is on the screen at once, with no menu or question first
+- [x] In the breathing exercise the lung breathes in and out too, with words for people who turn motion off, and "Stop if you feel dizzy"
+- [x] The same situation always gives the same first help
+- [x] It can be stopped at any time, and carries on correctly after leaving the app and coming back
+- [x] After about 3 minutes the user can say "It passed", "Still there" or "I smoked"
+- [x] "Still there" is treated as normal, and offers another kind of help and then a person to talk to
+- [x] No answer is never counted as a success
+- [x] After "I smoked" the user sees that earlier smoke-free days are kept, and one small thing to do for the rest of the day
+- [x] The number of cravings that passed can be seen later, written as "12 cravings passed" and never as the app's success
+- [x] Each craving is stored as a record on the phone (start, help tried, how it ended), is part of export and delete, and is never sent to analytics
+- [x] The advice shown has a trustworthy source
 - [ ] A quit-smoking counsellor or doctor has read the words before release
-- [ ] Tests cover each of the three answers, no answer, stopping early, coming back, and undoing the cigarette
+- [x] Tests cover each of the three answers, no answer, stopping early, coming back, and undoing the cigarette

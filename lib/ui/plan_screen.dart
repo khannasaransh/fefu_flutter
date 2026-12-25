@@ -5,6 +5,7 @@ import 'package:lung_model/lung_model.dart';
 import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'breathe_screen.dart';
+import 'craving_screen.dart';
 import 'goal_card.dart';
 import 'health_chart.dart';
 import 'theme.dart';
@@ -120,7 +121,16 @@ class PlanScreen extends ConsumerWidget {
     return Scaffold(
       body: PageBody(
         children: [
-          const PageTitle('Plan'),
+          // Next to the title, so that this week's step stays in sight on a
+          // small phone.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const PageTitle('Plan'),
+              if (app.offersCravingHelp) const CravingButton(),
+            ],
+          ),
           if (plan.withPlan == null) ...[
             const SizedBox(height: 8),
             Text(_situation(lung.name, plan)),

@@ -94,7 +94,7 @@ class _WhatIsLost extends ConsumerWidget {
           ),
           for (final lost in [
             '$lungName and its whole life, and every lung before it',
-            'Every cigarette and N95 you logged',
+            'Every cigarette, craving and N95 you logged',
             'Your plan, weekly steps, breathing sessions and milestones',
             'Your age, habits, places and settings',
             if (account?.google != null)

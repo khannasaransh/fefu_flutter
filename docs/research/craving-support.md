@@ -1,6 +1,6 @@
 # Helping someone at the moment they want to smoke
 
-**Status:** Research, nothing decided · 2026-12-23 · Goes with [quit-plan.md](quit-plan.md) · Affects ticket [31](../tickets/31-craving-timer.md)
+**Status:** Research · 2026-12-23 · Decided and built in [ADR-0046](../adr/0046-help-with-a-craving.md) · Goes with [quit-plan.md](quit-plan.md) · Affects ticket [31](../tickets/31-craving-timer.md)
 
 How to read the marks after each source: **[C]** the number was compared with the study's abstract or the official page. **[R]** a research agent read it, but it was not compared a second time. **[L]** seen only in a search result, so treat it as a lead.
 

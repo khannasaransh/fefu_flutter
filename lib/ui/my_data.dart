@@ -197,6 +197,24 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
           '${p['minutes']} minutes',
         ].join(', '),
       );
+    case 'craving':
+      return ('Craving', 'Began. Help: ${_help(p)}');
+    case 'cravingHelp':
+      return (
+        'Craving',
+        '${p['stillThere'] == true ? 'Still there. ' : ''}'
+            'Next help: ${_help(p)}',
+      );
+    case 'cravingEnd':
+      return (
+        'Craving',
+        switch (CravingEnd.values.asNameMap()[p['end']]) {
+          CravingEnd.passed => 'It passed',
+          CravingEnd.smoked => 'Smoked',
+          CravingEnd.noAnswer => 'No answer',
+          null => 'Smoking taken back',
+        },
+      );
     case 'catchUp':
       return (
         'Days away',
@@ -220,6 +238,15 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
       return (r.kind, '');
   }
 }
+
+String _help(Map<String, dynamic> p) =>
+    switch (CravingHelp.values.asNameMap()[p['help']]) {
+      CravingHelp.move => 'walk or take the stairs',
+      CravingHelp.leave => 'go somewhere else',
+      CravingHelp.breathe => 'breathe slowly',
+      CravingHelp.letPass => 'let it pass',
+      null => '${p['help']}',
+    };
 
 String _prefs(Map<String, dynamic> p) {
   final scale = AqiScale.values.asNameMap()[p['aqiScale']];

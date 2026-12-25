@@ -1,6 +1,7 @@
 import 'package:lung_model/lung_model.dart';
 
 import 'breathing.dart';
+import 'craving.dart';
 import 'milestones.dart';
 import 'notices.dart';
 import 'plan.dart';
@@ -151,6 +152,7 @@ class AppSnapshot {
     this.lung,
     this.plan,
     this.breathing,
+    this.cravings = const CravingLog(),
     this.place,
     this.habits = const Habits(),
     this.askSmokeFree = false,
@@ -223,6 +225,27 @@ class AppSnapshot {
 
   /// Null unless the user added the breathing exercise.
   final BreathingWeek? breathing;
+
+  final CravingLog cravings;
+
+  /// Whether this is someone who may want help with a craving. They go on after
+  /// stopping, so also for whoever once said that they smoke.
+  bool get offersCravingHelp =>
+      smokeFreeDays != null ||
+      (plan?.smoked ?? 0) > 0 ||
+      (lung?.today.logged ?? 0) > 0;
+
+  /// The last one, to ask about it later. Not once a cigarette was logged since,
+  /// which answers it, and only on its own day: a cigarette would be logged for
+  /// today.
+  Craving? get unansweredCraving => switch (cravings.all.lastOrNull) {
+    final last?
+        when last.asksAt(at) &&
+            !last.smokedSince &&
+            dayOf(last.startedAt) == dayOf(at) =>
+      last,
+    _ => null,
+  };
 
   final Place? place;
 

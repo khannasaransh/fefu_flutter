@@ -11,6 +11,7 @@ import 'data/notices.dart';
 import 'ui/breathe_screen.dart';
 import 'ui/catch_up_screen.dart';
 import 'ui/compare_screen.dart';
+import 'ui/craving_screen.dart';
 import 'ui/explore_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/looks_screen.dart';
@@ -99,6 +100,13 @@ class _AppState extends ConsumerState<_App> {
       GoRoute(
         path: '/breathe',
         pageBuilder: (_, state) => circlePage(state, const BreatheScreen()),
+      ),
+      GoRoute(
+        path: '/craving',
+        pageBuilder: (_, state) => circlePage(
+          state,
+          CravingScreen(cravingId: state.uri.queryParameters['id']),
+        ),
       ),
       StatefulShellRoute(
         pageBuilder: (_, state, tabs) => fadePage(state, Shell(tabs: tabs)),

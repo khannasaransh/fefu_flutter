@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import 'craving_screen.dart';
 import 'memorial_screen.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -127,6 +128,11 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: Text(smokeFreeLine(days)),
+            ),
+          if (app.cravings.passed case final passed when passed > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(cravingsPassed(passed)),
             ),
           if (app.milestones.isEmpty)
             Padding(

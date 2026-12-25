@@ -231,6 +231,14 @@ const locationUse =
     'it is open. Phones and Macs ask Google or Apple which country it is in, for '
     'the right AQI scale and quitline.';
 
+/// Where to turn when it is more than a craving. Quitting can bring low mood.
+String someoneForLowMood(String? country) =>
+    // India's health ministry gives this number (pib.gov.in, 2026-12-25).
+    '${country == 'IN' ? 'If you feel very low, call Tele-MANAS for free, day '
+              'or night: 14416.\n\nIf you' : 'If you feel very low or'} '
+    'might hurt yourself, or have sudden chest pain or trouble breathing, call '
+    'your local emergency number.';
+
 /// Who to call for help with stopping smoking, by two-letter country code.
 /// Checked against the health services' own pages on 2026-12-25.
 String quitline(String? country) => switch (country) {

@@ -119,7 +119,7 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
   /// Its value is the number of breaths so far. It keeps its pace when the
   /// device asks for less motion, because the words follow it too.
   late final AnimationController _breaths;
-  late final _lungful = _Lungful(_breaths, () => _exercise);
+  late final _lungful = Lungful(_breaths, () => _exercise);
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -182,7 +182,8 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
     if (app == null || lung == null) return const Scaffold();
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        // The phone's own icons above it take their colour from this one.
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         leading: IconButton(
           tooltip: 'Close',
           onPressed: _close,
@@ -255,29 +256,13 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
       AnimatedBuilder(
         animation: _breaths,
         builder: (context, _) {
-          final at = _exercise.phaseAt(_breaths.value);
           final left = _exercise.breath * (_exercise.breaths - _breaths.value);
           return Column(
             children: [
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  paused
-                      ? 'Paused'
-                      : at.isIn
-                      ? 'Breathe in'
-                      : 'Breathe out',
-                  style: text.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              // Counted, for people who cannot see the lung move.
-              ExcludeSemantics(
-                child: Text(
-                  paused ? '' : '${at.second}',
-                  style: text.headlineMedium,
-                ),
+              BreathingWords(
+                breaths: _breaths,
+                exercise: _exercise,
+                paused: paused,
               ),
               const SizedBox(height: 8),
               Text(_timeLeft(left)),
@@ -315,14 +300,58 @@ class _BreatheScreenState extends ConsumerState<BreatheScreen>
   ];
 }
 
+/// When to breathe in and out, counted, for people who cannot see the lung move.
+class BreathingWords extends StatelessWidget {
+  const BreathingWords({
+    super.key,
+    required this.breaths,
+    required this.exercise,
+    this.paused = false,
+  });
+
+  /// The number of breaths so far.
+  final Animation<double> breaths;
+  final BreathingExercise exercise;
+  final bool paused;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.headlineMedium;
+    return AnimatedBuilder(
+      animation: breaths,
+      builder: (context, _) {
+        final at = exercise.phaseAt(breaths.value);
+        return Column(
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                paused
+                    ? 'Paused'
+                    : at.isIn
+                    ? 'Breathe in'
+                    : 'Breathe out',
+                style: style?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            ExcludeSemantics(
+              child: Text(paused ? '' : '${at.second}', style: style),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 String _timeLeft(Duration left) {
   final seconds = (left.inMilliseconds / 1000).ceil();
   return '${seconds ~/ 60}:${'${seconds % 60}'.padLeft(2, '0')} left';
 }
 
 /// How full of air the lung is, from the number of breaths so far.
-class _Lungful extends Animation<double> with AnimationWithParentMixin<double> {
-  _Lungful(this.parent, this._exercise);
+class Lungful extends Animation<double> with AnimationWithParentMixin<double> {
+  Lungful(this.parent, this._exercise);
   @override
   final Animation<double> parent;
   final BreathingExercise Function() _exercise;

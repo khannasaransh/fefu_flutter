@@ -128,6 +128,14 @@ void main() {
     await store.dropStep();
     await store.practiseBreathing(true);
     await store.finishBreathing(BreathingExercise.belly);
+    final craving = await store.beginCraving();
+    await store.tryHelp(craving, CravingHelp.leave);
+    now = now.add(const Duration(minutes: 3));
+    await store.stillThere(craving);
+    await store.endCraving(craving, CravingEnd.smoked);
+    await store.undoCravingSmoke(craving);
+    await store.tryHelp(craving, CravingHelp.letPass);
+    await store.endCraving(craving, CravingEnd.passed);
     await store.updatePrefs(
       aqiScale: AqiScale.india,
       notices: {NoticeType.milestone: false},
@@ -159,6 +167,15 @@ void main() {
       'Weekly step: Stopped',
       'Slow breathing: Added as a habit',
       'Breathing session: Belly breathing, 5 minutes',
+      'Craving: Began. Help: walk or take the stairs',
+      'Craving: Next help: go somewhere else',
+      'Craving: Still there. Next help: breathe slowly',
+      'Cigarette: 1 logged',
+      'Craving: Smoked',
+      'Cigarettes that day: Back to none logged',
+      'Craving: Smoking taken back',
+      'Craving: Next help: let it pass',
+      'Craving: It passed',
       'Settings: AQI scale: India. Milestones: off. Look: Nova. '
           'Background: Coast',
       'Location: Goa (15.3, 74.1), picked by hand',

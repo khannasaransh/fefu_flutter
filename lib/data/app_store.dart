@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'air_source.dart';
 import 'app_state.dart';
 import 'breathing.dart';
+import 'craving.dart';
 import 'database.dart';
 import 'land.dart';
 import 'milestones.dart';
@@ -21,6 +22,7 @@ import 'steps.dart';
 export 'air_source.dart';
 export 'app_state.dart';
 export 'breathing.dart';
+export 'craving.dart';
 export 'milestones.dart';
 export 'notices.dart';
 export 'plan.dart';
@@ -61,6 +63,9 @@ class AppStore {
   /// lung, asking the server would only make a new hidden account.
   var _deleted = false;
   Future<void>? _lastTurn;
+
+  /// The time that all records go by.
+  DateTime get now => _clock();
 
   /// Waits for what is under way with the server. A deletion in the middle of a
   /// backup would let the backup write the records again.
@@ -183,6 +188,54 @@ class AppStore {
   /// Only for a session that went on to its end.
   Future<void> finishBreathing(BreathingExercise exercise) =>
       _add('breath', {'exercise': exercise.name, 'minutes': breathingMinutes});
+
+  /// Starts help with a craving, or goes on with the one that is under way.
+  /// Gives its id.
+  Future<String> beginCraving() => _db.transaction(() async {
+    final cravings = (await _recorded()).cravings;
+    if (cravings.underWayAt(now) case final last?) return last.id;
+    final id = const Uuid().v4();
+    await _add('craving', {'help': cravings.firstHelp.name}, id: id);
+    return id;
+  });
+
+  Future<void> tryHelp(String craving, CravingHelp help) =>
+      _add('cravingHelp', {'craving': craving, 'help': help.name});
+
+  /// Not a failure: it only brings another kind of help.
+  Future<void> stillThere(String craving) => _db.transaction(() async {
+    final it = (await _recorded()).cravings[craving];
+    // A second tap would skip a kind of help.
+    if (it == null || !it.asksAt(now)) return;
+    await _add('cravingHelp', {
+      'craving': craving,
+      'help': it.nextHelp.name,
+      'stillThere': true,
+    });
+  });
+
+  /// Keeps the user's answer. [CravingEnd.smoked] logs the cigarette, too, but
+  /// never a second one for the same craving, however the first was logged.
+  Future<void> endCraving(String craving, CravingEnd end) =>
+      _db.transaction(() async {
+        final it = (await _recorded()).cravings[craving];
+        if (it == null || it.end != null) return;
+        final logs = end == CravingEnd.smoked && !it.smokedSince;
+        if (logs) await logCigarette();
+        await _add('cravingEnd', {
+          'craving': craving,
+          'end': end.name,
+          if (logs) 'logged': true,
+        });
+      });
+
+  /// Takes back the answer “I smoked”, and the cigarette if it logged one.
+  Future<void> undoCravingSmoke(String craving) => _db.transaction(() async {
+    final it = (await _recorded()).cravings[craving];
+    if (it == null || !it.canUndoAt(now)) return;
+    if (it.loggedOne) await undoCigarette();
+    await _add('cravingEnd', {'craving': craving, 'end': null});
+  });
 
   /// Adds or drops [PlanAction.mask] or [PlanAction.purifier].
   Future<void> planAlso(PlanAction action, bool chosen) =>
@@ -1071,6 +1124,7 @@ class AppStore {
               today: today,
               smokedToday: smokedToday,
             ),
+      cravings: recorded.cravings,
       askSmokeFree: habits.smokes && now.hour >= 18 && !answered,
       lung: lung,
       breathing: recorded.breathingSince == null
@@ -1292,10 +1346,38 @@ class _RecordState {
           recorded.breathingSince = p['on'] == true ? r.day : null;
         case 'breath':
           recorded.breathed.add(r.day);
+        case 'craving':
+          recorded._cravings[r.id] = Craving(
+            id: r.id,
+            startedAt: at,
+            help: CravingHelp.values.asNameMap()[p['help']] ?? CravingHelp.move,
+          );
+          recorded._loggedBefore[r.id] = (
+            day: r.day,
+            count: recorded._loggedFrom(r.day),
+          );
+        case 'cravingHelp':
+          if (recorded._cravings[p['craving']] case final it?) {
+            recorded._cravings[it.id] = it.tried(
+              CravingHelp.values.asNameMap()[p['help']] ?? it.help,
+              at,
+              stillThere: p['stillThere'] == true,
+            );
+          }
+        case 'cravingEnd':
+          if (recorded._cravings[p['craving']] case final it?) {
+            recorded._cravings[it.id] = it.ended(
+              CravingEnd.values.asNameMap()[p['end']],
+              at,
+              loggedOne: p['logged'] == true,
+            );
+          }
         case 'smoke':
           recorded.events.add(Smoked(at, r.day));
+          recorded._logged.update(r.day, (n) => n + 1, ifAbsent: () => 1);
         case 'total':
           recorded.events.add(SmokeTotal(at, r.day, p['count'] as int?));
+          recorded._logged[r.day] = p['count'] as int? ?? 0;
         case 'n95':
           recorded.events.add(N95Worn(at, r.day, p['worn'] as bool));
       }
@@ -1333,5 +1415,21 @@ class _RecordState {
   var steps = StepLog();
   int? breathingSince;
   final breathed = <int>{};
+
+  /// By their ids, oldest first.
+  final _cravings = <String, Craving>{};
+  CravingLog get cravings => CravingLog([
+    for (final c in _cravings.values)
+      c.withSmokedSince(switch (_loggedBefore[c.id]!) {
+        (:final day, :final count) => _loggedFrom(day) > count,
+      }),
+  ]);
+
+  /// Cigarettes logged on each day, and how many there were from its day on when
+  /// a craving began.
+  final _logged = <int, int>{};
+  final _loggedBefore = <String, ({int day, int count})>{};
+  int _loggedFrom(int day) =>
+      _logged.entries.fold(0, (sum, e) => e.key >= day ? sum + e.value : sum);
   final events = <LungEvent>[];
 }
