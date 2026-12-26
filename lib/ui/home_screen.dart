@@ -248,6 +248,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             final low = min(peek / box.maxHeight, 0.5);
             _lowTo(low);
             final lift = _Lift(_sheet, low);
+            String about({required bool up}) =>
+                '${up ? 'Less' : 'More'} about ${lung?.name ?? appName}';
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -270,9 +272,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     handle: ValueListenableBuilder(
                       valueListenable: _up,
                       builder: (_, up, child) => Tooltip(
-                        message:
-                            '${up ? 'Less' : 'More'} about '
-                            '${lung?.name ?? appName}',
+                        // The button says it itself. A tooltip would say it
+                        // beside the button, which then has no name.
+                        excludeFromSemantics: true,
+                        message: about(up: up),
                         child: child,
                       ),
                       child: TextButton.icon(
@@ -286,11 +289,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 : Icons.keyboard_arrow_up,
                           ),
                         ),
-                        // The tooltip says it already.
-                        label: ExcludeSemantics(
-                          child: ListenableBuilder(
-                            listenable: _sheet,
-                            builder: (_, _) => Text(_isUp ? 'Less' : 'More'),
+                        label: ListenableBuilder(
+                          listenable: _sheet,
+                          builder: (_, _) => Text(
+                            _isUp ? 'Less' : 'More',
+                            semanticsLabel: about(up: _isUp),
                           ),
                         ),
                       ),
@@ -467,37 +470,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           const SizedBox(height: 4),
                           Reveal(order: 3, child: tally),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 380),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (card, open) => FadeTransition(
-                              opacity: open,
-                              child: SizeTransition(
-                                sizeFactor: open,
-                                alignment: Alignment.topCenter,
-                                child: card,
+                          _UnderSheet(
+                            up: _up,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 380),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (card, open) => FadeTransition(
+                                opacity: open,
+                                child: SizeTransition(
+                                  sizeFactor: open,
+                                  alignment: Alignment.topCenter,
+                                  child: card,
+                                ),
                               ),
-                            ),
-                            child: card == null
-                                ? const SizedBox(width: double.infinity)
-                                : Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
+                              child: card == null
+                                  ? const SizedBox(width: double.infinity)
+                                  : Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: card,
                                     ),
-                                    child: card,
-                                  ),
+                            ),
                           ),
                           Expanded(
-                            child: view(least: card == null ? 170 : 150),
+                            child: _UnderSheet(
+                              up: _up,
+                              child: view(least: card == null ? 170 : 150),
+                            ),
                           ),
                           // Beside a card the lung keeps its room, and says
                           // less.
                           if (app.lung case final lung?)
-                            _LungWords(
-                              app: app,
-                              lung: lung,
-                              quiet: card != null,
+                            _UnderSheet(
+                              up: _up,
+                              child: _LungWords(
+                                app: app,
+                                lung: lung,
+                                quiet: card != null,
+                              ),
                             ),
                         ],
                       ),
@@ -511,7 +523,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Reveal(
                 order: 5,
                 from: const Offset(0, 26),
-                child: Column(children: [?craving, actions]),
+                child: _UnderSheet(
+                  up: _up,
+                  child: Column(children: [?craving, actions]),
+                ),
               ),
             ),
           ],
@@ -594,6 +609,24 @@ const _handleHeight = 40.0;
 
 /// How much of the screen the sheet covers when it is up.
 const _raised = 0.6;
+
+/// What the sheet covers while it is [up]. Nobody sees it then, so a screen
+/// reader must not read it and a keyboard must not get to it either.
+class _UnderSheet extends StatelessWidget {
+  const _UnderSheet({required this.up, required this.child});
+  final ValueListenable<bool> up;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: up,
+    builder: (_, up, child) => ExcludeFocus(
+      excluding: up,
+      child: ExcludeSemantics(excluding: up, child: child),
+    ),
+    child: child,
+  );
+}
 
 /// How far the sheet has come up from [low], from 0 to 1.
 class _Lift implements ValueListenable<double> {
@@ -765,7 +798,7 @@ class _Tally extends StatelessWidget {
             Text(
               noAir
                   ? 'No air data yet'
-                  : '${count(today.airDose)} from the air',
+                  : '${count(today.airSoFar)} from the air',
             ),
             Tooltip(
               message: 'Set today’s total',

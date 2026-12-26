@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_controller.dart';
 import '../data/app_store.dart';
 import '../data/currencies.dart';
+import 'enter_key.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -141,6 +142,7 @@ class _PackPriceSheetState extends ConsumerState<_PackPriceSheet> {
             errorText: badPack ? 'From 1 to $_mostInPack' : null,
           ),
           onChanged: (_) => setState(() {}),
+          onEditingComplete: stayUntil(typed != null),
           onSubmitted: (_) => _save(),
         ),
         const SizedBox(height: 12),

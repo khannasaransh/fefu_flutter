@@ -26,14 +26,103 @@ HabitsChanged smoker(double perDay) =>
     HabitsChanged(at(0, 0), d(0), baseline: perDay);
 
 void main() {
-  test('logged cigarettes count; days without a log use the baseline', () {
+  test('logged cigarettes count, and other days have a usual amount', () {
     final days = resolve([
       smoker(5),
       Smoked(at(1), d(1)),
       Smoked(at(1, 12), d(1)),
     ]);
-    expect(days.take(3).map((x) => x.cigarettes), [5, 2, 5]);
+    expect(days[0].cigarettes, 5);
+    expect(days[1].cigarettes, 2);
+    expect(days[2].cigarettes, closeTo((5 + 2 + 5 * 5) / 7, 1e-9));
     expect(days.take(3).map((x) => x.logged), [null, 2, null]);
+  });
+
+  group('a day without an answer', () {
+    /// Days with these totals after the birth day, or nothing where one is
+    /// null, seen at noon on the day after the last one.
+    List<ResolvedDay> after(
+      List<int?> totals, {
+      List<LungEvent> more = const [],
+      int hour = 12,
+    }) => resolveDays(
+      bornAt: born,
+      now: at(totals.length, hour),
+      events: [
+        smoker(10),
+        for (final (i, n) in totals.indexed)
+          if (n != null) SmokeTotal(at(i, 21), d(i), n),
+        ...more,
+      ],
+      pm25ByDay: const {},
+    );
+
+    test('counts the mean of the seven days before it', () {
+      final days = after([3, 4, 5, 3, 4, 5, 4, null]);
+      expect(days[7].cigarettes, closeTo(4, 1e-9));
+      expect(days[7].answered, isFalse);
+    });
+
+    test('never counts more than the usual amount that the user gave', () {
+      expect(after([...List.filled(7, 30), null])[7].cigarettes, 10);
+      expect(after([null, null, null])[2].cigarettes, closeTo(10, 1e-9));
+    });
+
+    test('starts over with a new usual amount', () {
+      final days = after(
+        [...List.filled(7, 0), null, null],
+        more: [HabitsChanged(at(8, 9), d(8), baseline: 6)],
+      );
+      expect(days[7].cigarettes, 0);
+      expect(days[8].cigarettes, closeTo(6, 1e-9));
+    });
+
+    test('is not a smoke-free one, even when it counts as none', () {
+      final days = after([...List.filled(7, 0), null, null]);
+      expect(days[6].smokeFree, isTrue);
+      expect(days[7].cigarettes, 0);
+      expect(days[7].smokeFree, isFalse);
+    });
+
+    test('is a smoke-free one for someone who does not smoke', () {
+      expect(resolve([]).first.smokeFree, isTrue);
+    });
+
+    test('counts nothing after a smoke-free day while it lasts', () {
+      expect(after([10, 10, 0], hour: 23).last.cigarettes, 0);
+      // Once it is over, it is one without an answer like any other.
+      expect(
+        after([10, 10, 0, null])[3].cigarettes,
+        closeTo((10 + 10 + 0 + 4 * 10) / 7, 1e-9),
+      );
+      expect(after([10, 10, 1]).last.cigarettes, greaterThan(0));
+    });
+  });
+
+  test('after smoke-free days, the lung does not get worse overnight', () {
+    for (var clean = 3; clean <= 8; clean++) {
+      final days = resolveDays(
+        bornAt: born,
+        now: at(7 + clean),
+        events: [
+          smoker(10),
+          for (var i = 7; i < 7 + clean; i++) SmokeTotal(at(i, 21), d(i), 0),
+        ],
+        pm25ByDay: const {},
+      );
+      final states = simulate(
+        lungId: 'a',
+        startAge: 30,
+        days: [for (final d in days) d.input],
+        infections: false,
+      );
+      expect(
+        states.last.health,
+        greaterThanOrEqualTo(states[states.length - 2].health),
+        reason: 'after $clean days',
+      );
+      expect(states.last.mood, isNot(Mood.sad));
+    }
   });
 
   test('a daily total replaces earlier taps and later taps add to it', () {
@@ -148,6 +237,22 @@ void main() {
       ]);
       expect(days.map((x) => x.hoursOutside), [3, 8, 8, 8]);
       expect(days.map((x) => x.purifier), [false, true, true, true]);
+    });
+
+    test('today has only breathed what its hours so far bring', () {
+      double soFar(DateTime now) => resolveDays(
+        bornAt: born,
+        now: now,
+        events: const [],
+        pm25ByDay: {d(0): 22, d(1): 44},
+      ).last.airSoFar;
+      expect(soFar(at(1, 0)), 0);
+      expect(soFar(at(1, 6)), closeTo(0.5, 1e-9));
+      expect(soFar(DateTime(2026, 3, 2, 23, 59)), closeTo(2, 0.01));
+      // The lung goes by the whole day: its dose is what a day like it brings.
+      final days = resolve([], pm: {0: 22, 3: 44});
+      expect(days.last.airDose, closeTo(2, 1e-9));
+      expect(days.first.airSoFar, days.first.airDose);
     });
 
     test('missing days reuse the last known value and say so', () {

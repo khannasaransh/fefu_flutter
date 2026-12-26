@@ -132,8 +132,7 @@ class WeekSummary {
   }();
 
   /// Whether some of [smoked] was assumed and not logged.
-  late final guessed =
-      startsWithPart || _days.any((d) => d.cigarettes > (d.logged ?? 0));
+  late final guessed = startsWithPart || !_days.every(_isLogged);
 
   /// Cigarette-equivalents a day from the air.
   late final air = mean(_days.map((d) => d.airDose));
@@ -255,7 +254,7 @@ class WeekSummary {
 
 /// "Roughly 5 a day" about days away is no log. "None" is one, and someone who
 /// does not smoke has nothing to log.
-bool _isLogged(ResolvedDay d) => d.logged != null || d.cigarettes == 0;
+bool _isLogged(ResolvedDay d) => d.logged != null || d.smokeFree;
 
 /// Every week of the [lung] that is over, oldest first.
 List<WeekSummary> weekSummaries(Lung lung) {

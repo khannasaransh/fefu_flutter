@@ -17,6 +17,7 @@ import 'package:airapp_flutter/ui/share_card.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -238,6 +239,19 @@ void main() {
       expect(find.text('I understand'), findsOneWidget);
     });
 
+    testWidgets('Enter on a wrong age leaves the field ready to type', (
+      tester,
+    ) async {
+      await toAge(tester);
+      await type(tester, '120');
+      await done(tester);
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(field.widget.focusNode.hasFocus, isTrue);
+      tester.testTextInput.enterText('30');
+      await done(tester);
+      expect(find.text('Yes'), findsOneWidget);
+    });
+
     testWidgets('says why an age is too high', (tester) async {
       await toAge(tester);
       await type(tester, '130');
@@ -405,8 +419,8 @@ void main() {
       await live();
       await open(tester);
       expect(find.text('Today Puff has breathed'), findsOneWidget);
-      expect(find.text('≈ 1 cigarette'), findsOneWidget);
-      expect(find.text('1 from the air'), findsOneWidget);
+      expect(find.text('≈ 0.4 cigarettes'), findsOneWidget);
+      expect(find.text('0.4 from the air'), findsOneWidget);
       expect(find.text('0 smoked'), findsOneWidget);
       expect(find.textContaining('AQI 37'), findsOneWidget); // NAQI at 22 µg/m³
       expect(find.textContaining('Delhi'), findsOneWidget);
@@ -429,12 +443,28 @@ void main() {
       ) async {
         air.levels = {delhi.cell: pm25};
         await live(baseline: 0);
+        now = DateTime(2026, 3, 1, 23, 59);
         await open(tester);
         final word = dose == '1' ? 'cigarette' : 'cigarettes';
         expect(find.text('≈ $dose $word'), findsOneWidget);
         expect(find.text('$dose from the air'), findsOneWidget);
       });
     }
+
+    testWidgets('the air of today adds up by the hour', (tester) async {
+      air.levels = {delhi.cell: 88};
+      await live(baseline: 0);
+      for (final (hour, minute, dose) in const [
+        (0, 1, '0'),
+        (6, 0, '1'),
+        (18, 0, '3'),
+      ]) {
+        now = DateTime(2026, 3, 2, hour, minute);
+        await open(tester);
+        expect(find.text('$dose from the air'), findsOneWidget);
+        expect(homeWidget.shown!.breathedToday, closeTo(int.parse(dose), 0.01));
+      }
+    });
 
     testWidgets('shows FeFu, and the 3D lung behind the 3D button', (
       tester,
@@ -469,23 +499,23 @@ void main() {
       final undo = find.byTooltip('Undo the last one');
       expect(undo, findsNothing);
       await hold(tester);
-      expect(find.text('≈ 2 cigarettes'), findsOneWidget);
+      expect(find.text('≈ 1.4 cigarettes'), findsOneWidget);
       await tester.tap(undo);
       await tester.pumpAndSettle();
-      expect(find.text('≈ 1 cigarette'), findsOneWidget);
+      expect(find.text('≈ 0.4 cigarettes'), findsOneWidget);
     });
 
     testWidgets('a short tap logs nothing', (tester) async {
       await live();
       await open(tester);
       await hold(tester, const Duration(milliseconds: 200));
-      expect(find.text('≈ 1 cigarette'), findsOneWidget);
+      expect(find.text('≈ 0.4 cigarettes'), findsOneWidget);
       // So quick that no frame is drawn between down and up.
       await tester.tap(find.bySemanticsLabel('Log one cigarette'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Keep holding'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
-      expect(find.text('≈ 1 cigarette'), findsOneWidget);
+      expect(find.text('≈ 0.4 cigarettes'), findsOneWidget);
     });
 
     testWidgets('scrolling from the button logs nothing, a wobble does', (
@@ -526,7 +556,7 @@ void main() {
       await tester.pumpAndSettle();
       await type(tester, '9');
       await tap(tester, 'Save');
-      expect(find.text('≈ 10 cigarettes'), findsOneWidget);
+      expect(find.text('≈ 9.4 cigarettes'), findsOneWidget);
     });
 
     testWidgets('the total starts from what is logged, and steps by one', (
@@ -556,6 +586,52 @@ void main() {
       expect(find.textContaining('7 smoked'), findsOneWidget);
     });
 
+    testWidgets('Enter without a number leaves the field ready to type', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await tester.tap(find.byTooltip('Set today’s total'));
+      await tester.pumpAndSettle();
+      await type(tester, '');
+      await done(tester);
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(field.widget.focusNode.hasFocus, isTrue);
+      tester.testTextInput.enterText('6');
+      await done(tester);
+      expect((await store.load()).lung!.today.logged, 6);
+    });
+
+    for (final text in const [1.0, 1.3, 2.0]) {
+      testWidgets(
+        'a number can be seen and saved above the keyboard of a phone '
+        'on its side, at text size $text',
+        (tester) async {
+          await live();
+          await open(tester);
+          await tester.tap(find.byTooltip('Set today’s total'));
+          await tester.pumpAndSettle();
+          tester.view.physicalSize = const Size(851, 393);
+          tester.platformDispatcher.textScaleFactorTestValue = text;
+          const keyboard = FakeViewPadding(bottom: 211);
+          tester.view.viewInsets = keyboard;
+          await tester.pumpAndSettle();
+          await type(tester, '7');
+          final number = tester.getRect(find.byType(EditableText));
+          final save = tester.getRect(
+            find.widgetWithText(FilledButton, 'Save'),
+          );
+          expect(number.top, greaterThanOrEqualTo(0));
+          expect(number.bottom, lessThanOrEqualTo(save.top));
+          expect(save.bottom, lessThanOrEqualTo(393 - keyboard.bottom));
+          expect(find.byType(EditableText).hitTestable(), findsOneWidget);
+          await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+          await tester.pumpAndSettle();
+          expect((await store.load()).lung!.today.logged, 7);
+        },
+      );
+    }
+
     testWidgets('Enter right after the last key saves what was typed', (
       tester,
     ) async {
@@ -575,7 +651,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.masks));
       await tester.pumpAndSettle();
       expect(find.text('N95 on'), findsOneWidget);
-      expect(find.textContaining('0.9 from the air'), findsOneWidget);
+      expect(find.textContaining('0.3 from the air'), findsOneWidget);
     });
 
     testWidgets('shows only the years lost, and the rest on a tap', (
@@ -720,7 +796,7 @@ void main() {
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.text('≈ 2 cigarettes'), findsOneWidget);
+      expect(find.text('≈ 1.4 cigarettes'), findsOneWidget);
     });
 
     for (final (size, text) in const [
@@ -2886,6 +2962,35 @@ void main() {
       expect(top(), low);
     });
 
+    testWidgets('a screen reader hears the sheet and not what it covers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await live();
+      await open(tester);
+      SemanticsFinder button(String name) => find.semantics.byPredicate(
+        (node) =>
+            node.label == name &&
+            node.getSemanticsData().hasAction(SemanticsAction.tap),
+        describeMatch: (_) => 'button "$name"',
+      );
+      expect(button('Log one cigarette'), findsOne);
+      expect(button('More about Puff'), findsOne);
+      await tester.tap(find.byTooltip('More about Puff'));
+      await tester.pumpAndSettle();
+      expect(button('Less about Puff'), findsOne);
+      for (final covered in const ['Log one cigarette', 'Plan']) {
+        expect(button(covered), findsNothing);
+      }
+      // Nor does the keyboard get there.
+      final log = Focus.of(tester.element(find.byIcon(Icons.smoking_rooms)));
+      expect(log.canRequestFocus, isFalse);
+      await tester.tap(find.byTooltip('Less about Puff'));
+      await tester.pumpAndSettle();
+      expect(button('Log one cigarette'), findsOne);
+      semantics.dispose();
+    });
+
     testWidgets('back leaves the app after turning with the sheet up', (
       tester,
     ) async {
@@ -2991,7 +3096,7 @@ void main() {
       await open(tester);
       await go(tester, 'Trends');
       expect(
-        find.text('Today so far: 0 smoked and 1 from the air'),
+        find.text('Today so far: 0 smoked and 0.4 from the air'),
         findsOneWidget,
       );
     });
@@ -4722,8 +4827,8 @@ void main() {
     testWidgets('marks a number that is partly the usual one', (tester) async {
       await lived([5, 5, 5, null, 5, 5, 5]);
       await openWeek(tester);
-      expect(find.text('About 40 cigarettes'), findsOneWidget);
-      expect(find.text('about 5.7 a day'), findsOneWidget);
+      expect(find.text('About 38 cigarettes'), findsOneWidget);
+      expect(find.text('about 5.4 a day'), findsOneWidget);
       expect(
         find.textContaining('Nothing was logged on 1 day'),
         findsOneWidget,

@@ -6,6 +6,7 @@ import 'package:lung_model/lung_model.dart';
 import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'city_picker.dart';
+import 'enter_key.dart';
 import 'lung_character.dart';
 import 'lung_shop_parts.dart';
 import 'privacy_screen.dart';
@@ -241,7 +242,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             _Step.age => _question(
               title: 'How old are you?',
               detail: 'Your lung starts healthy, at your age.',
-              field: (done) => _field(
+              field: (done, ready) => _field(
+                ready: ready,
                 onDone: done,
                 label: 'Age',
                 value: _age,
@@ -280,7 +282,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ..._question(
                         title: 'How many cigarettes on a typical day?',
                         detail: 'Used for days when you log nothing.',
-                        field: (done) => _field(
+                        field: (done, ready) => _field(
+                          ready: ready,
                           onDone: done,
                           label: 'Cigarettes a day',
                           value: _perDay,
@@ -453,7 +456,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   List<Widget> _question({
     required String title,
     String? detail,
-    required Widget Function(VoidCallback onDone) field,
+    required Widget Function(VoidCallback onDone, bool ready) field,
     String? problem,
     required bool Function() ready,
     required VoidCallback next,
@@ -463,7 +466,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     const SizedBox(height: 24),
     field(() {
       if (ready()) next();
-    }),
+    }, ready()),
     if (problem != null)
       Padding(
         padding: const EdgeInsets.only(top: 12),
@@ -483,12 +486,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required String label,
     required String value,
     required ValueChanged<String> onChanged,
+    required bool ready,
     required VoidCallback onDone,
     required int digits,
   }) => TextFormField(
     initialValue: value,
     autofocus: true,
     onChanged: (v) => setState(() => onChanged(v)),
+    onEditingComplete: stayUntil(ready),
     onFieldSubmitted: (_) => onDone(),
     keyboardType: TextInputType.number,
     inputFormatters: [

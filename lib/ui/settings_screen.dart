@@ -164,7 +164,9 @@ class SettingsScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.smoking_rooms),
                 title: const Text('Cigarettes on a typical day'),
-                subtitle: const Text('Used for days when you log nothing'),
+                subtitle: const Text(
+                  'The most that a day counts when you log nothing',
+                ),
                 trailing: value('${habits.baseline.round()}'),
                 onTap: () => number(
                   'Cigarettes on a typical day',

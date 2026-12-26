@@ -90,6 +90,13 @@ void main() {
       expect(await reached(), isEmpty);
     });
 
+    test('do not come from an evening without an answer after many', () async {
+      await born();
+      await days(1, [...clean(9), null, null]);
+      final found = (await store.load()).smokeFreeDays!;
+      expect((found.inAll, found.inARow), (9, 0));
+    });
+
     test('are not news to someone who never smoked', () async {
       await born(baseline: 0);
       await days(1, List.filled(8, null));

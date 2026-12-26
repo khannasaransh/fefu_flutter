@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import 'enter_key.dart';
 import 'lung_shop_parts.dart';
 import 'theme.dart';
 
@@ -131,6 +132,7 @@ class _UseCodeScreenState extends ConsumerState<UseCodeScreen> {
         hintText: 'XXXX-XXXX-XXXX',
       ),
       onChanged: (_) => setState(() {}),
+      onEditingComplete: stayUntil(_code.text.trim().isNotEmpty),
       onSubmitted: (_) => _use(),
     ),
     if (_outcome case final outcome?)

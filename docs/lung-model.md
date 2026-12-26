@@ -39,11 +39,11 @@ Use the first that applies:
 1. Logged cigarettes or an "I smoked N today" entry.
 2. A smoke-free confirmation: 0.
 3. The catch-up answer after an absence.
-4. The baseline.
+4. The mean of the seven days before it, with the baseline for those before the user gave it. Never more than the baseline. ([ADR-0055](adr/0055-usual-day-and-air-so-far.md))
 
 ### Part days
 
-- **Today** runs only the sim days that have passed (noon = 5 of 10). It uses the count logged so far or, if nothing is logged, the share of the baseline that fits the hour.
+- **Today** runs only the sim days that have passed (noon = 5 of 10). It uses the count logged so far or, if nothing is logged, the share of amount 4 above that fits the hour. After a smoke-free day that is 0. The app shows the share of the day's air that fits the hour, but the model gets all of it, because it already runs only part of the day.
 - **The birth day** starts at the hour of birth.
 - At midnight the day is recalculated in full under the rules above.
 

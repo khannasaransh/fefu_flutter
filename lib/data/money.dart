@@ -67,7 +67,7 @@ class MoneySaved {
       if (d.day <= start) continue;
       // Whoever has stopped is not asked every evening, so for them no answer
       // means none, as for smoke-free days.
-      if (!d.answered && d.cigarettes > 0) continue;
+      if (!d.answered && !d.smokeFree) continue;
       final PackPrice(:currency, :perCigarette) = priceOn(d.day);
       fewer += usual - d.cigarettes;
       // Taken out first, so that the latest is at the end.

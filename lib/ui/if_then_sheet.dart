@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import 'enter_key.dart';
 import 'theme.dart';
 import 'trigger_words.dart';
 
@@ -77,6 +78,7 @@ class _IfThenSheetState extends ConsumerState<_IfThenSheet> {
             prefixText: 'I ',
           ),
           onChanged: (_) => setState(() {}),
+          onEditingComplete: stayUntil(_typed.isNotEmpty),
           onSubmitted: (_) => _save(),
         ),
         const SizedBox(height: 16),

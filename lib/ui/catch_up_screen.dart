@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
+import 'enter_key.dart';
 import 'theme.dart';
 
 class CatchUpScreen extends ConsumerStatefulWidget {
@@ -48,6 +49,7 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
             ],
             decoration: const InputDecoration(labelText: 'Cigarettes a day'),
             onChanged: (v) => setState(() => _perDay = int.tryParse(v)),
+            onEditingComplete: stayUntil(_perDay != null),
             onSubmitted: (_) => _answer(),
           ),
           const SizedBox(height: 24),

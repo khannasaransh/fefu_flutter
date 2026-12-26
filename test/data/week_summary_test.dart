@@ -229,17 +229,23 @@ void main() {
     expect(third.causes.more, isEmpty);
   });
 
-  test('two days without a log are the usual amount, and it says so', () async {
+  test('two days without a log count as the days before them', () async {
     await born();
     await days([5, 5, null, 5, 5, null, 5]);
     final week = (await weeks()).single;
     expect((week.isKnown, week.guessed), (true, true));
-    expect(week.smoked, closeTo((5 * 5 + 2 * 10) / 7, 0.001));
+    // With the usual 10 for the days before the first one.
+    const third = (2 * 5 + 5 * 10) / 7;
+    const sixth = (4 * 5 + third + 2 * 10) / 7;
+    expect(week.smoked, closeTo((5 * 5 + third + sixth) / 7, 0.001));
   });
 
   test('days without an answer are not put down as smoking more', () async {
     await born();
-    await days([...List.filled(7, 5), 5, 5, null, 5, 5, null, 5]);
+    await days([
+      ...[0, 0, 0, 0, 0, 10, 10],
+      ...[3, 3, 3, 3, 2, null, null],
+    ]);
     final [_, second] = await weeks();
     expect(second.causes.more, {WeekCause.smoking});
     expect(second.onlyAssumedMore, isTrue);

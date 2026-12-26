@@ -1,6 +1,6 @@
 # ADR-0016: Cigarette-equivalents as the headline, local AQI shown smaller
 
-**Status:** Accepted · 2026-12-22
+**Status:** Accepted · 2026-12-22 · Today's air adds up by the hour since [ADR-0055](0055-usual-day-and-air-so-far.md)
 
 ## Decision
 - The headline is **cigarette-equivalents**: "≈ 4 cigarettes today".

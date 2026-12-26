@@ -61,8 +61,8 @@ void main() {
     expect(sent['day'], 20513);
     expect(sent['now'], {
       'title': 'Puff today',
-      'text': '≈ 1 cigarette',
-      'oneRow': '≈ 1 cigarette',
+      'text': '≈ 0.6 cigarettes',
+      'oneRow': '≈ 0.6 cigarettes',
       'note': 'Updated 14:20',
       'picture': 'Puff: uneasy, health 100 of 100',
     });

@@ -40,9 +40,10 @@ void main() {
     await store.refreshAir();
     final w = await words();
     expect(w.now.title, 'Puff today');
-    // 2 smoked, and the air of a whole day at 22 µg/m³ is 1 more.
-    expect(w.now.text, '≈ 3 cigarettes');
-    expect(w.now.oneRow, '≈ 3 cigarettes');
+    // 2 smoked, and 1 more from the air of a whole day at 22 µg/m³. By now,
+    // 0.6 of that.
+    expect(w.now.text, '≈ 2.6 cigarettes');
+    expect(w.now.oneRow, '≈ 2.6 cigarettes');
     expect(w.now.note, 'Updated 14:20');
     expect((await words(clock24: false)).now.note, 'Updated 2:20 PM');
   });

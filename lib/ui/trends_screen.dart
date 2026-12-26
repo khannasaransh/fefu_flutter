@@ -316,9 +316,16 @@ List<_Day> _daysOf(Lung lung) => [
   for (final (i, s) in lung.states.indexed)
     (
       day: lung.days[i].day,
-      air: lung.days[i].airDose,
+      air: lung.days[i].airSoFar,
       smoked: lung.days[i].cigarettes,
-      guessed: lung.days[i].logged == null && lung.days[i].cigarettes > 0,
+      // Today says 0 until something counts. A day that is over and has no
+      // answer stays a guess, even if that is none.
+      guessed: switch (lung.days[i]) {
+        final d when d.logged != null => false,
+        final d =>
+          d.cigarettes > 0 ||
+              i < lung.days.length - 1 && !d.answered && !d.smokeFree,
+      },
       yearsLost: s.projectedYearsLost,
       health: s.health,
     ),

@@ -1441,7 +1441,7 @@ class AppStore {
     if (since == null) return const [];
     return [
       for (final d in _daysOver(recorded, until: until))
-        if (d.day >= since && d.cigarettes == 0) d.day,
+        if (d.day >= since && d.smokeFree) d.day,
     ];
   }
 

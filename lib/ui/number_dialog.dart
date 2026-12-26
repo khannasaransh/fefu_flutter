@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'enter_key.dart';
+
 /// Asks for a whole number, starting from [initial]. Returns null when
 /// cancelled.
 Future<int?> askNumber(
@@ -69,8 +71,24 @@ class _NumberDialogState extends State<_NumberDialog> {
   Widget build(BuildContext context) {
     final value = _value;
     final tooHigh = value != null && value > widget.max;
+    // A phone on its side leaves little above its keyboard. The number has to
+    // show there, and without a scroll it would end up behind the buttons.
+    final isLow =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        320;
+    // Large text leaves no height for a title there, so the field says it.
+    final isTight = isLow && MediaQuery.textScalerOf(context).scale(10) > 13;
     return AlertDialog(
-      title: Text(widget.title),
+      scrollable: true,
+      insetPadding: isLow
+          ? const EdgeInsets.symmetric(horizontal: 40, vertical: 4)
+          : null,
+      titlePadding: isLow ? const EdgeInsets.fromLTRB(24, 10, 24, 0) : null,
+      contentPadding: isLow ? const EdgeInsets.fromLTRB(24, 8, 24, 0) : null,
+      actionsPadding: isLow ? const EdgeInsets.fromLTRB(24, 4, 24, 4) : null,
+      titleTextStyle: isLow ? Theme.of(context).textTheme.titleMedium : null,
+      title: isTight ? null : Text(widget.title),
       content: Row(
         spacing: 8,
         children: [
@@ -91,10 +109,11 @@ class _NumberDialogState extends State<_NumberDialog> {
                 LengthLimitingTextInputFormatter(3),
               ],
               decoration: InputDecoration(
-                labelText: widget.label,
+                labelText: isTight ? widget.title : widget.label,
                 errorText: tooHigh ? 'At most ${widget.max}' : null,
               ),
               onChanged: (v) => setState(() => _value = int.tryParse(v)),
+              onEditingComplete: stayUntil(_ready),
               onSubmitted: (_) => _save(),
             ),
           ),

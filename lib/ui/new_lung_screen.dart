@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
+import 'enter_key.dart';
 import 'lung_shop_parts.dart';
 import 'theme.dart';
 
@@ -215,6 +216,7 @@ class _NewLungScreenState extends ConsumerState<NewLungScreen> {
       maxLength: 20,
       decoration: const InputDecoration(labelText: 'Name it'),
       onChanged: (v) => setState(() => _name = v.trim()),
+      onEditingComplete: stayUntil(_name.isNotEmpty),
       onSubmitted: (_) => _start(),
     ),
     const SizedBox(height: 12),

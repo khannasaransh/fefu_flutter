@@ -12,6 +12,10 @@ int dayOf(DateTime local) =>
 int _stepsPassed(DateTime local) =>
     (local.hour * 60 + local.minute) * stepsPerDay ~/ (24 * 60);
 
+/// How much of the day is over at this time of it, 0 to 1.
+double _partPassed(DateTime local) =>
+    (local.hour * 60 + local.minute) / (24 * 60);
+
 /// Local midnight at the start of [day]. The reverse of [dayOf].
 DateTime dayStart(int day) {
   final d = DateTime.fromMillisecondsSinceEpoch(
@@ -83,11 +87,13 @@ class ResolvedDay {
     required this.day,
     required this.logged,
     required this.answered,
+    required this.smokeFree,
     required this.smokedAt,
     required this.cigarettes,
     required this.wholeDay,
     required this.pm25,
     required this.airDose,
+    required this.airSoFar,
     required this.airEstimated,
     required this.n95,
     required this.hoursOutside,
@@ -104,6 +110,10 @@ class ResolvedDay {
   /// when asked about days away.
   final bool answered;
 
+  /// Whether the user said that they smoked nothing, or never does. A day that
+  /// only counts as none, for want of an answer, is not one.
+  final bool smokeFree;
+
   /// When each of them was smoked, or null when nothing is logged or the time
   /// of any of them is not known.
   final List<DateTime>? smokedAt;
@@ -115,7 +125,13 @@ class ResolvedDay {
 
   /// The day's mean, in µg/m³.
   final double pm25;
+
+  /// Cigarette-equivalents from the air over the whole day, also for today.
   final double airDose;
+
+  /// The part of [airDose] that was breathed by now. All of it once the day is
+  /// over.
+  final double airSoFar;
 
   /// Nothing was measured for this day, so an earlier value stands in.
   final bool airEstimated;
@@ -151,6 +167,8 @@ double airDose(
   return pm25 / 22 * exposure / 0.5625;
 }
 
+const _week = 7;
+
 /// Turns events and daily mean PM2.5 into one entry per day, from the lung's
 /// birth to [now]. The last entry is today and is provisional.
 ///
@@ -168,10 +186,25 @@ List<ResolvedDay> resolveDays({
   final catchUps = <CatchUp>[];
   var baseline = 0.0, hoursOutside = 3.0, purifier = false;
 
+  /// What the days since the user gave the baseline came to, oldest first.
+  final since = <double>[];
+
   void adopt(HabitsChanged h) {
-    baseline = h.baseline ?? baseline;
+    if (h.baseline case final said?) {
+      baseline = said;
+      since.clear();
+    }
     hoursOutside = h.hoursOutside ?? hoursOutside;
     purifier = h.purifier ?? purifier;
+  }
+
+  /// What a day without an answer counts: the mean of the seven before it, with
+  /// the baseline for those that the user has not lived yet since giving it.
+  /// Never more than the baseline (ADR-0055).
+  double usual() {
+    final week = since.skip(max(0, since.length - _week));
+    final sum = week.fold(baseline * (_week - week.length), (a, b) => a + b);
+    return min(baseline, sum / _week);
   }
 
   for (final e in events.toList()..sort((a, b) => a.at.compareTo(b.at))) {
@@ -231,26 +264,37 @@ List<ResolvedDay> resolveDays({
       0,
       (sum, p) => sum + stepsAt(p.to ?? now) - stepsAt(p.from),
     );
-    final assumed = baseline * end / stepsPerDay;
+    // Nobody who has just had a smoke-free day should wake up to a lung that
+    // smokes. The evening question comes before this day is over.
+    final goesOn =
+        day == today &&
+        result.isNotEmpty &&
+        result.last.answered &&
+        result.last.smokeFree;
+    final assumed = goesOn ? 0.0 : usual() * end / stepsPerDay;
+    final answered = logged != null || caughtUp != null;
     final cigarettes = logged?.toDouble() ?? caughtUp ?? assumed;
     final isPart = day == birthDay && (start > 0 || day == today);
     final measured = pm25ByDay[day];
     pm25 = measured ?? pm25;
+    final air = airDose(
+      pm25,
+      hoursOutside: hoursOutside,
+      n95: n95,
+      purifier: purifier,
+    );
     result.add(
       ResolvedDay(
         day: day,
         logged: logged,
-        answered: logged != null || caughtUp != null,
+        answered: answered,
+        smokeFree: answered ? cigarettes == 0 : baseline == 0,
         smokedAt: logged == null ? null : smokedAt,
         cigarettes: cigarettes,
         wholeDay: isPart ? max(cigarettes, caughtUp ?? baseline) : cigarettes,
         pm25: pm25,
-        airDose: airDose(
-          pm25,
-          hoursOutside: hoursOutside,
-          n95: n95,
-          purifier: purifier,
-        ),
+        airDose: air,
+        airSoFar: day == today ? air * _partPassed(now) : air,
         airEstimated: measured == null,
         n95: n95,
         hoursOutside: hoursOutside,
@@ -261,6 +305,7 @@ List<ResolvedDay> resolveDays({
         ),
       ),
     );
+    since.add(result.last.wholeDay);
   }
   return result;
 }

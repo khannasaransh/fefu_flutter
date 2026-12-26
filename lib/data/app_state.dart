@@ -262,7 +262,7 @@ class AppSnapshot {
   /// usual only once it is over.
   double get breathedToday => switch (today) {
     null => 0,
-    final today => (today.logged ?? 0) + today.airDose,
+    final today => (today.logged ?? 0) + today.airSoFar,
   };
 
   final Ownership owned;

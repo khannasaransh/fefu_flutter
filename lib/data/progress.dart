@@ -47,7 +47,9 @@ Standing _standing(Lung lung, int i) {
     yearsLost: lung.states[i].projectedYearsLost,
     smoked: mean(week.map((d) => d.wholeDay)),
     // Also for a first day that was only a part, whatever was logged on it.
-    guessed: week.any((d) => d.wholeDay > (d.logged ?? 0)),
+    guessed: week.any(
+      (d) => d.wholeDay > (d.logged ?? 0) || !(d.answered || d.smokeFree),
+    ),
   );
 }
 
