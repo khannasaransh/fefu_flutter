@@ -61,6 +61,11 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     });
     final app = ref.read(appProvider.notifier);
     Lung? lung() => ref.read(appProvider).value?.lung;
+    // The lung can die in the meantime, which closes this screen.
+    bool hasOwnAir(CityAir city) => switch (lung()) {
+      null => true,
+      final own => city.startsFor(own) != null,
+    };
     CityAir? city;
     String? problem;
     try {
@@ -70,9 +75,9 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
       );
       if (city.pm25ByDay.isEmpty) {
         problem = 'There is no air data for ${place.shortLabel} in these days.';
-      } else if (mounted && city.startsFor(lung()!) == null) {
+      } else if (mounted && !hasOwnAir(city)) {
         await app.refresh();
-        if (mounted && city.startsFor(lung()!) == null) {
+        if (mounted && !hasOwnAir(city)) {
           problem =
               'There is no air data yet for ${lung()!.name}’s own days, so '
               '${place.shortLabel} cannot be compared.';
@@ -484,7 +489,8 @@ class _ProtectionSwitch extends StatelessWidget {
           ? null
           : Text(
               !p.always
-                  ? 'You had it on ${p.daysUsed} of $days days'
+                  ? 'You had it on ${p.daysUsed} of $days '
+                        '${days == 1 ? 'day' : 'days'}'
                   : p.on
                   ? 'You already have it every day, so it makes no difference'
                   : ahead

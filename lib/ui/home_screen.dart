@@ -194,8 +194,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         resizeToAvoidBottomInset: false,
         body: LayoutBuilder(
           builder: (context, box) {
-            // A low window has no height to spare for a sheet.
-            if (box.maxWidth >= (box.maxHeight < 480 ? 560 : 680)) {
+            // A low window has no height to spare for a sheet. The lung and its
+            // words still need room side by side there.
+            if (box.maxWidth >= (box.maxHeight < 480 ? 625 : 680)) {
               // It may have been up when the phone was turned, and is only gone
               // after this frame.
               if (_up.value) {
@@ -387,14 +388,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? CravingButton(color: Theme.of(context).colorScheme.surface)
         : null;
 
-    /// Beside a [card] the lung keeps its room, and says less.
-    Widget view({required bool card}) => switch (app.lung) {
+    Widget view({required double least}) => switch (app.lung) {
       null => const _NoLung(),
       final lung => _LungView(
         app: app,
         lung: lung,
         coughs: _coughs,
-        quiet: card,
+        least: least,
       ),
     };
     return LayoutBuilder(
@@ -413,7 +413,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       if (!large)
                         _TopRow(app: app, today: today, isNarrow: true),
-                      Expanded(child: view(card: false)),
+                      Expanded(child: view(least: 170)),
                       ?craving,
                     ],
                   ),
@@ -430,6 +430,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 if (large) top, tally,
                                 // Half of the row, without its margins.
                                 ?cardIn((box.maxWidth - 44) / 2),
+                                // Not below the lung, which needs that height.
+                                if (app.lung case final lung?)
+                                  _LungWords(app: app, lung: lung),
                               ],
                             ),
                           ),
@@ -485,7 +488,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     child: card,
                                   ),
                           ),
-                          Expanded(child: view(card: card != null)),
+                          Expanded(
+                            child: view(least: card == null ? 170 : 150),
+                          ),
+                          // Beside a card the lung keeps its room, and says
+                          // less.
+                          if (app.lung case final lung?)
+                            _LungWords(
+                              app: app,
+                              lung: lung,
+                              quiet: card != null,
+                            ),
                         ],
                       ),
                     ),
@@ -794,92 +807,104 @@ class _LungView extends StatelessWidget {
     required this.app,
     required this.lung,
     required this.coughs,
-    required this.quiet,
+    required this.least,
   });
   final AppSnapshot app;
   final Lung lung;
   final int coughs;
+
+  /// The height it asks for, at the least.
+  final double least;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final AppSnapshot(:look, :mood) = app;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: least),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            image: true,
+            label: lungInWords(app),
+            child: Reveal(
+              order: 1,
+              from: const Offset(0, 30),
+              scale: 0.82,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (lung, turn) =>
+                    ScaleTransition(scale: turn, child: lung),
+                child: LungCharacter(
+                  key: ValueKey(look),
+                  look: look,
+                  health: lung.state.health,
+                  mood: mood,
+                  coughs: coughs,
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.topRight,
+            child: Builder(
+              builder: (context) => IconButton.filledTonal(
+                tooltip: 'Explore in 3D',
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surface.withValues(alpha: 0.8),
+                  foregroundColor: colors.primary,
+                ),
+                onPressed: () =>
+                    context.push('/explore', extra: openFrom(context)),
+                icon: const Icon(Icons.threed_rotation),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the lung feels, or why it feels nothing.
+class _LungWords extends StatelessWidget {
+  const _LungWords({required this.app, required this.lung, this.quiet = false});
+  final AppSnapshot app;
+  final Lung lung;
 
   /// Leaves out how it feels, unless that is urgent.
   final bool quiet;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final AppSnapshot(:look, :mood) = app;
-    return Column(
-      children: [
-        Expanded(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: quiet ? 150 : 170),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Semantics(
-                  image: true,
-                  label: lungInWords(app),
-                  child: Reveal(
-                    order: 1,
-                    from: const Offset(0, 30),
-                    scale: 0.82,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 500),
-                      switchInCurve: Curves.easeOutBack,
-                      switchOutCurve: Curves.easeIn,
-                      transitionBuilder: (lung, turn) =>
-                          ScaleTransition(scale: turn, child: lung),
-                      child: LungCharacter(
-                        key: ValueKey(look),
-                        look: look,
-                        health: lung.state.health,
-                        mood: mood,
-                        coughs: coughs,
-                      ),
-                    ),
-                  ),
+    final colors = Theme.of(context).colorScheme, mood = app.mood;
+    if (quiet && !app.isPaused && mood != Mood.critical) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: app.isPaused
+          ? _LungCard(
+              title: '${lung.name} is paused',
+              text: 'It does not age, get sick or die. All you log is kept.',
+              button: 'See options',
+            )
+          : mood == Mood.critical
+          ? _Pill(
+              color: colors.errorContainer,
+              child: Text(
+                moodLine(lung.name, mood),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colors.onErrorContainer,
+                  fontWeight: FontWeight.w700,
                 ),
-                Align(
-                  alignment: Alignment.topRight,
-                  child: Builder(
-                    builder: (context) => IconButton.filledTonal(
-                      tooltip: 'Explore in 3D',
-                      style: IconButton.styleFrom(
-                        backgroundColor: colors.surface.withValues(alpha: 0.8),
-                        foregroundColor: colors.primary,
-                      ),
-                      onPressed: () =>
-                          context.push('/explore', extra: openFrom(context)),
-                      icon: const Icon(Icons.threed_rotation),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (app.isPaused || mood == Mood.critical || !quiet)
-          const SizedBox(height: 4),
-        if (app.isPaused)
-          _LungCard(
-            title: '${lung.name} is paused',
-            text: 'It does not age, get sick or die. All you log is kept.',
-            button: 'See options',
-          )
-        else if (mood == Mood.critical)
-          _Pill(
-            color: colors.errorContainer,
-            child: Text(
-              moodLine(lung.name, mood),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.onErrorContainer,
-                fontWeight: FontWeight.w700,
               ),
-            ),
-          )
-        else if (!quiet)
-          Text(moodLine(lung.name, mood), textAlign: TextAlign.center),
-      ],
+            )
+          : Text(moodLine(lung.name, mood), textAlign: TextAlign.center),
     );
   }
 }
@@ -890,10 +915,12 @@ class _NoLung extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Center(
-    child: _LungCard(
-      title: 'No lung for now',
-      text: 'You can still log, see today’s air and get help with a craving.',
-      button: 'New lung',
+    child: SingleChildScrollView(
+      child: _LungCard(
+        title: 'No lung for now',
+        text: 'You can still log, see today’s air and get help with a craving.',
+        button: 'New lung',
+      ),
     ),
   );
 }
@@ -910,38 +937,48 @@ class _LungCard extends StatelessWidget {
   final String button;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 420),
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(text, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/new-lung'),
-              child: Text(button),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Text(text, style: theme.bodySmall),
+      ],
+    );
+    final options = TextButton(
+      onPressed: () => context.push('/new-lung'),
+      child: Text(button),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          // Beside a large button there is no room for the words.
+          child: _grown(context) > 1.2
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    words,
+                    Align(alignment: Alignment.centerRight, child: options),
+                  ],
+                )
+              : Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(child: words),
+                    options,
+                  ],
+                ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Actions extends StatelessWidget {
@@ -1281,36 +1318,55 @@ class _NewsCard extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 420),
-    child: Card(
-      child: ListTile(
-        // Small, to leave the lung as much room as possible.
-        dense: true,
-        horizontalTitleGap: 10,
-        minLeadingWidth: 0,
-        contentPadding: const EdgeInsets.only(left: 14),
-        titleTextStyle: Theme.of(
-          context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-        title: Text(title),
-        subtitle: Text(text),
-        onTap: onOpen,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ?share,
-            IconButton(
-              tooltip: 'Close',
-              onPressed: onClose,
-              icon: const Icon(Icons.close),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Card(
+        // Not a ListTile, which asks for too little height once its words wrap.
+        // The lung would then pay for it.
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 0, 4),
+              child: Row(
+                children: [
+                  Icon(icon, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: words),
+                  ?share,
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The one number that says how the lung is doing (ADR-0033).

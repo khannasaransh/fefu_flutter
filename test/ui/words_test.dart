@@ -31,6 +31,16 @@ void main() {
     }
   });
 
+  test('the hours of a clock with 12 of them', () {
+    expect(
+      [
+        for (final hour in [0, 9, 12, 21, 24])
+          clock(hour * 60 + 5, clock24: false),
+      ],
+      ['12:05 AM', '9:05 AM', '12:05 PM', '9:05 PM', '12:05 AM'],
+    );
+  });
+
   test('money reads as people write it', () {
     expect(
       [

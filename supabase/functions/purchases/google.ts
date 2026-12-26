@@ -33,12 +33,12 @@ export function google(
         token,
         boughtAt: Number(p.purchaseTimeMillis),
         refunded: state === 1,
-        confirmed: (item === MANY ? p.consumptionState : p.acknowledgementState) === 1,
+        confirmed: (MANY.includes(item) ? p.consumptionState : p.acknowledgementState) === 1,
       };
     },
     async confirm(item, token) {
       // Using it up also says that it arrived, and lets it be bought again.
-      const res = await call(item, token, item === MANY ? ":consume" : ":acknowledge");
+      const res = await call(item, token, MANY.includes(item) ? ":consume" : ":acknowledge");
       if (!res.ok) throw new Error(`Google Play replied ${res.status} to a confirmation`);
     },
   };

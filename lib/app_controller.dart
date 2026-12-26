@@ -27,6 +27,7 @@ class Services {
     required this.googleAccounts,
     this.shop = const NoLungShop(),
     this.cloud,
+    this.webAddress = '',
   });
   final AppStore store;
   final PlaceFinder places;
@@ -40,6 +41,10 @@ class Services {
 
   /// Null until a Supabase project is configured.
   final RecordCloud? cloud;
+
+  /// Where our web pages are, without a slash at the end. Empty until the owner
+  /// has put them there.
+  final String webAddress;
 
   /// Whether bad-air alerts can reach this device.
   bool get hasAirAlerts => cloud != null && airAlerts.available;
@@ -110,6 +115,27 @@ enum ShopOutcome {
   changed,
 
   /// The user has to sign in with Google again first.
+  signedOut,
+
+  /// A gift that was paid for earlier turned up, so nothing was paid now.
+  foundGift,
+}
+
+/// How using a code ended.
+enum CodeOutcome {
+  /// The lung goes on, or a new one can start.
+  done,
+  wrong,
+  used,
+  refunded,
+
+  /// The user has paid for a lung or used a gift before.
+  bought,
+  limit,
+
+  /// It was their own, but its lung has died.
+  spent,
+  offline,
   signedOut,
 }
 
@@ -350,6 +376,90 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     }
   }
 
+  /// Buys a lung for someone else, and gives it (ADR-0054). What the user has
+  /// or has paid for themselves makes no difference.
+  Future<(ShopOutcome, GivenGift?)> buyGift() async {
+    final store = _services.store;
+    if (await store.deletionWasCutShort()) return (ShopOutcome.offline, null);
+    final seen = {for (final g in (await store.load()).gifts) g.id};
+    Future<GivenGift?> newOne() async => (await store.load()).gifts
+        .where((g) => g.state == GiftState.unused && !seen.contains(g.id))
+        .lastOrNull;
+    try {
+      final before = await _settle(payingAt: _services.shop.store);
+      // One that the user paid for when the app was closed too early.
+      if (await newOne() case final gift?) return (ShopOutcome.foundGift, gift);
+      if (before?.giftWaiting ?? false) return (ShopOutcome.waiting, null);
+    } on SignedOut {
+      return (ShopOutcome.signedOut, null);
+    } catch (e) {
+      debugPrint('Buying a gift has to wait: $e');
+      return (ShopOutcome.offline, null);
+    }
+    final Payment payment;
+    try {
+      payment = await _services.shop.buy(LungItem.gift);
+    } catch (e) {
+      debugPrint('The store did not sell: $e');
+      return (ShopOutcome.failed, null);
+    }
+    switch (payment) {
+      case Payment.cancelled:
+        return (ShopOutcome.cancelled, null);
+      case Payment.failed:
+        return (ShopOutcome.failed, null);
+      case Payment.waiting:
+        return (ShopOutcome.waiting, null);
+      case Payment.paid:
+        try {
+          final answer = await _settle();
+          if (await newOne() case final gift?) return (ShopOutcome.done, gift);
+          if (answer?.giftWaiting ?? false) return (ShopOutcome.waiting, null);
+        } catch (e) {
+          debugPrint('Paid, but not checked yet: $e');
+        }
+        return (ShopOutcome.unchecked, null);
+    }
+  }
+
+  /// Uses the code of a gift, or the one that brings a gifted lung back.
+  Future<CodeOutcome> useCode(String code) async {
+    if (await _services.store.deletionWasCutShort()) return CodeOutcome.offline;
+    final PurchaseAnswer? answer;
+    try {
+      answer = await _settle(code: code);
+    } on SignedOut {
+      return CodeOutcome.signedOut;
+    } catch (e) {
+      debugPrint('The code could not be checked: $e');
+      return CodeOutcome.offline;
+    }
+    switch (answer?.code) {
+      case null:
+        return CodeOutcome.offline;
+      case CodeResult.wrong:
+        return CodeOutcome.wrong;
+      case CodeResult.used:
+        return CodeOutcome.used;
+      case CodeResult.refunded:
+        return CodeOutcome.refunded;
+      case CodeResult.bought:
+        return CodeOutcome.bought;
+      case CodeResult.limit:
+        return CodeOutcome.limit;
+      case CodeResult.done:
+        if (_isPaidFor(await _services.store.load())) return CodeOutcome.done;
+        final isBack = answer!.purchases.any(
+          (p) => p.isGift && p.state == PurchaseState.refunded,
+        );
+        return isBack ? CodeOutcome.refunded : CodeOutcome.spent;
+    }
+  }
+
+  /// Asks what became of the gifts, for someone who is looking at them.
+  Future<void> checkGifts() async =>
+      _checkPayments(anew: (await _services.store.load()).gifts.isNotEmpty);
+
   static bool _isPaidFor(AppSnapshot app) =>
       app.owned.isBought || app.owned.hasRight;
 
@@ -368,16 +478,21 @@ class AppController extends AsyncNotifier<AppSnapshot> {
     bool take = false,
     bool anew = true,
     String? payingAt,
+    String? code,
   }) async {
     final Services(:store, :shop, :cloud) = _services;
     if (cloud == null) throw StateError('No server');
-    final claims = await shop.payments();
+    // Without the store a gift can still be used: our server knows it.
+    final claims = code == null
+        ? await shop.payments()
+        : await shop.payments().catchError((_) => const <StoreClaim>[]);
     final answer = await store.settlePurchases(
       cloud,
       claims,
       take: take,
       anew: anew,
       payingAt: payingAt,
+      code: code,
     );
     if (anew || answer != null) await _reload();
     // One that the server did not find stays open, to be asked about again.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
+import '../data/purchases.dart';
 import 'lung_shop_parts.dart';
 import 'my_data.dart';
 import 'theme.dart';
@@ -86,6 +87,7 @@ class _WhatIsLost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(accountProvider).value;
+    final app = ref.watch(appProvider).value;
     return AlertDialog(
       title: const Text('Delete my data?'),
       scrollable: true,
@@ -121,12 +123,22 @@ class _WhatIsLost extends ConsumerWidget {
               'there under connected apps, where you can remove it. Another phone '
               'with this lung keeps its copy until you delete it there too.',
             ),
-          if (ref.watch(appProvider).value?.owned.sells ?? false)
+          if (app?.owned.sells ?? false)
             Text(
               'What you have paid stays with $storeName, so “Restore purchase” '
               'still works. For that, our server keeps the number of each '
               'purchase, what it was for, when it was made and whether its '
               'lung has died. It no longer knows that it was you.',
+            ),
+          if (app?.gifts.any((g) => g.state == GiftState.unused) ?? false)
+            const Text(
+              'A gift that nobody has used yet still works, but you can no '
+              'longer see it or send its card. Send it first.',
+            ),
+          if (app?.owned.giftCode case final own?)
+            Text(
+              'Your lung was a gift. Only your own code brings that back: '
+              '${codeInGroups(own)}.',
             ),
           if (account?.signedOut ?? false)
             const Text(

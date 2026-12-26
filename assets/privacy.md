@@ -1,6 +1,6 @@
 # Privacy policy for FeFu
 
-Last changed on 25 December 2026.
+Last changed on 26 December 2026.
 
 FeFu shows a digital lung that breathes your air and shares your smoking habits. For that it needs some data about you. This page says which data, why, where it goes and how you delete it.
 
@@ -62,6 +62,16 @@ Our server asks the store whether a payment is real and whether it was given bac
 
 **This is kept when you delete your data,** but no longer says whose it was. Without it “Restore purchase” could not bring back what you paid for, and a lung that died could come back for free. The purchase itself also stays with the store.
 
+## Giving or getting a lung
+
+If you buy a lung for someone else, our server makes a code for it. With the payment it keeps that code and whether it was used, for as long as the gift can be used, so for good. You do not tell us who it is for. Your message is only on the picture: it is not sent to our server. The picture stays on your phone as said under “Pictures you share”.
+
+If you use a code, our server keeps when that was, what became of the lung, and a second code that is only for you, to bring the lung back on a new phone. Whoever gave you the gift can see that it was used, but not by whom, and nothing about your lung.
+
+**A gift still works after its giver deletes their data.** Then it no longer says whose it was, and the giver cannot see it any more. If the receiver deletes theirs, only the second code can bring the lung back.
+
+The link on a gift opens a page on the web. The code in it stays in the browser, but like every web page it can see your internet address.
+
 ## Pictures you share
 
 You can share a picture of your progress, a milestone, your week or a comparison. It is made on your device. You see it first, and your city, your cigarettes and your lung’s name are on it only if you turn them on. A comparison also says what it is about, for example “What if I smoked less?”. It goes only to the app or person you pick, and what they do with it is up to them. Where the share menu does not open, as in some browsers, it is saved as a file instead. FeFu does not send it anywhere, and does not note that you shared it. The last picture stays in FeFu’s temporary files until you share another one or delete your data.
@@ -83,7 +93,7 @@ Nobody else gets your data. It is never sold and never used for ads.
 - Your data stays until you delete it. FeFu needs all of it, because your lung is worked out from its whole life.
 - How many times you asked for new air is counted each day, to protect the server. The count is deleted on a later day, as soon as anyone asks for air.
 - Supabase keeps technical logs, which can hold your internet address, for about a day.
-- What is kept about a payment stays, because a lung is yours for as long as it lives. So does the store’s own list of what you bought.
+- What is kept about a payment or a gift stays, because a lung is yours for as long as it lives. So does the store’s own list of what you bought.
 - How many payments were checked for you is counted each day, to protect the server, and deleted on a later day.
 - The phone’s address for alerts is deleted when you switch them off. Our server also deletes it after 270 days without opening FeFu. Google can take up to 180 days to remove it from its systems.
 - The air of each square stays on our server. It does not say who asked for it.
@@ -91,7 +101,7 @@ Nobody else gets your data. It is never sold and never used for ads.
 ## Take a copy, or delete everything
 
 - **Copy:** Settings, Your data, Export my data. You get one file that any spreadsheet opens. FeFu keeps no copy of it, so the file stays wherever you put it, until you delete it yourself.
-- **Delete:** Settings, Your data, Delete my data. This deletes everything on this device and on our server, with your account. It cannot be undone. What is left are the technical logs, for about a day, the alert address, until Google has removed it, and payments without your account, as said under “Buying a lung”.
+- **Delete:** Settings, Your data, Delete my data. This deletes everything on this device and on our server, with your account. It cannot be undone. What is left are the technical logs, for about a day, the alert address, until Google has removed it, and payments without your account, as said under “Buying a lung” and “Giving or getting a lung”.
 - **Settings is not always there.** After some days away FeFu first asks how they were. After a lung’s death, Settings comes back once you start a new lung or choose “Not now”.
 - **Other devices** keep their own copy. Delete it on each one.
 - **If this device is signed out of Google** while your lung is saved there, sign in first. Otherwise only the copy on this device is deleted.

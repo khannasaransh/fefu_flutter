@@ -21,6 +21,7 @@ The items, with the same IDs in both stores. The app and the server know them by
 | `lung_3` | 3rd lung | One-time product | Non-consumable |
 | `lung_4` | 4th lung | One-time product | Non-consumable |
 | `lung_more` | Every later lung, at the price of the 4th | One-time product | Consumable |
+| `lung_gift` | A gift, at the price of the 1st lung ([45](45-gift-a-lung.md)) | One-time product | Consumable |
 | `trial_7_days` | “7-day Trial”, free | Not needed | Non-consumable |
 
 **Steps:** [README, Selling](../../README.md#selling)
@@ -32,9 +33,9 @@ The items, with the same IDs in both stores. The app and the server know them by
 - [ ] Payment, bank and tax details are complete in both stores, or it is written down that iPhone sales come later
 - [ ] The lower fee for small developers is applied for in both stores
 - [ ] Four one-time items exist, one for each of the first four lungs, and one item that can be bought again, for every later lung at the price of the fourth
-- [ ] One gift item exists that can be bought again and again, at the price of the first lung ([45](45-gift-a-lung.md)). It can wait until gifts are built
+- [ ] One gift item exists that can be bought again and again, at the price of the first lung ([45](45-gift-a-lung.md)). Lungs are sold without it, too
 - [ ] The free "7-day Trial" item that Apple asks for exists
-- [ ] The countries for the launch are chosen, and each has its own prices for all five items
+- [ ] The countries for the launch are chosen, and each has its own prices for all items, with the gift
 - [ ] For countries not in the table, the first price is 2 packs of the most sold brand, no higher than about US$30. The others are 2, 3.5 and 7.5 times that
 - [ ] Current pack prices are checked for each launch country, because India's changed several times in 2026
 - [ ] Test buyers are set up in both stores

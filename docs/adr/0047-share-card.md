@@ -1,6 +1,6 @@
 # ADR-0047: A card to share
 
-**Status:** Proposed · 2026-12-25 · Extends ADR-0021 and ADR-0038 · Two more kinds of card in ADR-0048 · Ticket [32](../tickets/32-share-card.md)
+**Status:** Proposed · 2026-12-25 · Extends ADR-0021 and ADR-0038 · Two more kinds of card in ADR-0048 · The gift card in ADR-0054 · Ticket [32](../tickets/32-share-card.md)
 
 ## Context
 People who cut down, or win back years, may want to show it. But how much someone smokes, and where they live, is private, and a picture that was sent cannot be taken back.

@@ -28,14 +28,14 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     store = open(db);
-    cloud = FakeCloud(server);
+    cloud = FakeCloud(server, () => now);
   });
 
   /// The app on another phone, or here after it was installed again.
   (AppStore, FakeCloud) anotherPhone() {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    return (open(db), FakeCloud(server));
+    return (open(db), FakeCloud(server, () => now));
   }
 
   Future<void> begin({double baseline = 0, AppStore? on}) =>
@@ -297,6 +297,26 @@ void main() {
       expect((await owned()).paused, isNull);
     });
 
+    test('counts from the same moment on two phones', () async {
+      await begin(baseline: 10);
+      Future<Keep?> choose(_, _) async => Keep.there;
+      await store.signIn(cloud, proofOf('ann'), choose: choose);
+      final (other, otherCloud) = anotherPhone();
+      await other.signIn(otherCloud, proofOf('ann'), choose: choose);
+      days(10);
+      final claim = await buy();
+      // The other one hears of it from the store, before the records arrive.
+      days(2);
+      await other.settlePurchases(otherCloud, [claim]);
+      for (final (phone, cloud) in [(store, cloud), (other, otherCloud)]) {
+        expect(await phone.sync(cloud), isTrue);
+      }
+      Future<List<int>> steps(AppStore phone) async => [
+        for (final d in (await phone.load()).lung!.days) d.steps,
+      ];
+      expect(await steps(other), await steps(store));
+    });
+
     test('signing in with Google takes the purchase along', () async {
       await begin();
       await buy();
@@ -529,6 +549,159 @@ void main() {
       final app = await load();
       expect(app.askSmokeFree, isFalse);
       expect(app.notices.where((n) => n.type.isAboutLung), isEmpty);
+    });
+  });
+
+  group('a gift', () {
+    /// Someone else, who pays for a gift. Gives them and its code.
+    Future<(AppStore, FakeCloud, StoreClaim, String)> giver() async {
+      final (store2, cloud2) = anotherPhone();
+      await begin(on: store2);
+      final claim = server.pay(LungItem.gift, now);
+      await store2.settlePurchases(cloud2, [claim]);
+      final app = await store2.load();
+      return (store2, cloud2, claim, app.gifts.single.code);
+    }
+
+    Future<CodeResult?> use(String code) async =>
+        (await store.settlePurchases(cloud, [], code: code))?.code;
+
+    test('is no lung for whoever pays for it', () async {
+      final (giver2, _, _, _) = await giver();
+      final app = await giver2.load();
+      expect(app.gifts.single.state, GiftState.unused);
+      expect(
+        (app.owned.isBought, app.owned.hasRight, app.owned.next),
+        (false, false, LungItem.first),
+      );
+      expect(app.owned.trialEnd, isNotNull);
+    });
+
+    test('is found when the answer about its payment was lost', () async {
+      await begin();
+      final claim = server.pay(LungItem.gift, now);
+      server.broken.add('answer');
+      await expectLater(store.settlePurchases(cloud, [claim]), throwsException);
+      server.broken.clear();
+      // The store has forgotten it by now, and nobody taps anything.
+      await store.settlePurchases(cloud, [], anew: false);
+      expect((await load()).gifts.single.state, GiftState.unused);
+      // Then there is nothing more to ask.
+      cloud.asked.clear();
+      await store.settlePurchases(cloud, [], anew: false);
+      expect(cloud.asked, isEmpty);
+    });
+
+    test('is not wasted on a lung that is free anyway', () async {
+      final free = AppStore(
+        db: AppDatabase(NativeDatabase.memory()),
+        clock: () => now,
+        air: FakeAir(),
+      );
+      await begin(on: free);
+      expect((await free.load()).owned.isFree, isTrue);
+      await begin();
+      expect((await owned()).isFree, isFalse);
+      expect((await owned()).canUseGift, isTrue);
+    });
+
+    test('lets a paused lung go on, as the first bought one', () async {
+      final (_, _, _, code) = await giver();
+      await begin();
+      days(20);
+      expect((await owned()).canUseGift, isTrue);
+      expect(await use(code), CodeResult.done);
+      final own = await owned();
+      expect((own.paused, own.isBought, own.isGift), (null, true, true));
+      expect((own.next, own.canUseGift), (LungItem.second, false));
+      // Without a connection, too.
+      days(3);
+      expect((await owned()).paused, isNull);
+      expect((await load()).lung!.states.last.death, isNull);
+      // Thirty days from when it was used, and not from when it was paid.
+      days(20);
+      await die(DeathCause.crisis);
+      expect((await owned()).hasRight, isTrue);
+    });
+
+    test('in the free days leaves no pause', () async {
+      final (_, _, _, code) = await giver();
+      await begin();
+      days(2);
+      await use(code);
+      days(30);
+      expect((await owned()).trialEnd, isNull);
+      expect((await owned()).paused, isNull);
+    });
+
+    test('is not for someone who has bought a lung', () async {
+      final (_, _, _, code) = await giver();
+      await begin();
+      await buy();
+      expect((await owned()).canUseGift, isFalse);
+      expect(await use(code), CodeResult.bought);
+      // It can be passed on.
+      final (store3, cloud3) = anotherPhone();
+      await begin(on: store3);
+      final answer = await store3.settlePurchases(cloud3, [], code: code);
+      expect(answer!.code, CodeResult.done);
+    });
+
+    test(
+      'that was given back pauses the lung, and a new one can be used',
+      () async {
+        final (giver2, cloud2, claim, code) = await giver();
+        await begin();
+        await use(code);
+        server.refund(claim);
+        days(9);
+        await store.settlePurchases(cloud, []);
+        final own = await owned();
+        expect((own.paused, own.isGift), (PauseReason.refunded, true));
+        expect((own.next, own.canUseGift), (LungItem.first, true));
+        await giver2.settlePurchases(cloud2, []);
+        expect((await giver2.load()).gifts.single.state, GiftState.refunded);
+      },
+    );
+
+    test('comes back with its own code after a new install', () async {
+      final (_, _, _, code) = await giver();
+      await begin();
+      await use(code);
+      final own = (await owned()).giftCode!;
+      expect(own, isNot(code));
+
+      final (store3, cloud3) = anotherPhone();
+      await begin(on: store3);
+      expect(
+        (await store3.settlePurchases(cloud3, [], code: code))!.code,
+        CodeResult.used,
+      );
+      await store3.settlePurchases(cloud3, [], code: own);
+      expect((await store3.load()).owned.isBought, isTrue);
+      days(8);
+      await store.settlePurchases(cloud, []);
+      expect((await owned()).paused, PauseReason.moved);
+      expect((await owned()).giftCode, isNull, reason: 'it is not theirs now');
+    });
+
+    test('still works after the giver has deleted everything', () async {
+      final (giver2, cloud2, _, code) = await giver();
+      await giver2.deleteEverything(cloud2);
+      expect((await giver2.load()).gifts, isEmpty);
+      await begin();
+      expect(await use(code), CodeResult.done);
+    });
+
+    test('goes along when the giver signs in with Google', () async {
+      final (_, _, _, _) = await giver();
+      final claim = server.pay(LungItem.gift, now);
+      await begin();
+      await store.settlePurchases(cloud, [claim]);
+      server.googles['ann'] = server.add();
+      await store.signIn(cloud, proofOf('ann'), choose: (_, _) async => null);
+      final answer = await store.settlePurchases(cloud, []);
+      expect(answer!.gifts, hasLength(1));
     });
   });
 }

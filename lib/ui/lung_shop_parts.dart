@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
@@ -20,7 +22,7 @@ String freeUntil(BuildContext context, DateTime end) =>
 /// How long the store waits for our server, which only hears of a payment when
 /// the app is open.
 String get _openSoon => defaultTargetPlatform == TargetPlatform.iOS
-    ? 'Your lung goes on the next time the app is open after that.'
+    ? 'The app finds it the next time it is open after that.'
     : 'Once it has arrived, open the app within 3 days, or Google Play gives '
           'the money back.';
 
@@ -44,14 +46,65 @@ String? outcomeWords(ShopOutcome outcome) => switch (outcome) {
     'This store account has already paid for a lung, on another phone or '
         'before the app was installed again. “Restore purchase” brings it here.',
   ShopOutcome.nothing =>
-    'No purchase was found that you can still use for a lung.',
+    'No purchase was found that you can still use for a lung. One that was a '
+        'gift comes back with your own code instead.',
   ShopOutcome.changed =>
     'What you bought before was found, so the price is another one now. '
         'Nothing was paid.',
   ShopOutcome.signedOut =>
     'Your lung is kept with Google, and you are signed out there. Sign in '
         'again in Settings first. Nothing was paid.',
+  ShopOutcome.foundGift =>
+    'The gift you paid for earlier was found. Nothing was paid now.',
 };
+
+/// All that the giver learns about a gift.
+String giftStateWords(GiftState state) => switch (state) {
+  GiftState.unused => 'Not used yet',
+  GiftState.used => 'Used',
+  GiftState.refunded => 'Refunded',
+};
+
+/// For a page that can also be opened directly, with nothing to go back to.
+/// Then it closes to [home].
+AppBar closeBar(BuildContext context, {required String home, String? title}) =>
+    AppBar(
+      title: title == null ? null : Text(title),
+      leading: IconButton(
+        tooltip: 'Close',
+        onPressed: () => context.canPop() ? context.pop() : context.go(home),
+        icon: const Icon(Icons.close),
+      ),
+    );
+
+/// The code that brings a gifted lung back, which "Restore purchase" cannot.
+class OwnGiftCode extends StatelessWidget {
+  const OwnGiftCode(this.code, {super.key});
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      leading: const Icon(Icons.key_outlined),
+      title: Text(codeInGroups(code)),
+      subtitle: const Text(
+        'Your own code. Write it down, and show it to nobody. If you did not '
+        'sign in with Google, only this brings the gift back on a new phone '
+        'or after installing the app again.',
+      ),
+      trailing: const Icon(Icons.copy),
+      onTap: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        await Clipboard.setData(ClipboardData(text: codeInGroups(code)));
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Your own code is copied.')),
+          );
+      },
+    ),
+  );
+}
 
 /// What an item costs, in the store's own words, or what to do without them.
 /// The price is never written in the app (ADR-0035).

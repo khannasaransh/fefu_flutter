@@ -55,6 +55,9 @@ class ExploreScreen extends ConsumerStatefulWidget {
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final _camera = LungCamera();
+
+  /// Moves the lung along when the phone is turned, and does not start it anew.
+  final _view = GlobalKey();
   var _layer = LungLayer.solid;
   LungPart? _part;
 
@@ -103,6 +106,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final wide = !short && window.width >= 840;
 
     final view = Stack(
+      key: _view,
       children: [
         Positioned.fill(
           child: Semantics(

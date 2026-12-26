@@ -91,6 +91,7 @@ class _Life {
     this.today,
     this.step,
     this.elsewhere = const {},
+    this.backdrop = Backdrop.city,
   });
   final Place place;
   final int days;
@@ -105,6 +106,7 @@ class _Life {
 
   /// The air of other places, as a share of that of [place].
   final Map<Place, double> elsewhere;
+  final Backdrop backdrop;
 }
 
 const _delhi = delhi, _goa = goa;
@@ -120,6 +122,7 @@ final _healing = _Life(
   pm: (left) => 10 + _wobble(left, 4),
   smoked: (left) => left > 12 ? 8 + _wobble(left, 2).round() : 0,
   today: 0,
+  backdrop: Backdrop.coast,
 );
 final _smog = _Life(
   place: _delhi,
@@ -143,15 +146,6 @@ final _stepping = _Life(
   step: (left: 4, step: const WeekStep(StepKind.limit, days: 5, target: 8)),
 );
 
-/// No plan yet, so the screen compares what could help. A mask is not among it:
-/// next to this much smoking it gains less than the app thinks worth showing.
-final _undecided = _Life(
-  place: _delhi,
-  days: 34,
-  pm: (left) => 110 + _wobble(left, 15),
-  smoked: (left) => 10 + _wobble(left, 2).round(),
-  today: 2,
-);
 final _recovery = _Life(
   place: _mumbai,
   days: 44,
@@ -204,7 +198,36 @@ void main() {
           ..writeAsBytesSync(data!.buffer.asUint8List());
       });
 
-  /// FeFu alone, without a background.
+  /// A lung alone, without a background.
+  Future<void> alone(
+    WidgetTester tester, {
+    CharacterLook look = CharacterLook.fefu,
+    double health = 100,
+    Mood mood = Mood.happy,
+  }) async {
+    tester.view.physicalSize = const Size(700, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              key: frame,
+              child: SizedBox.square(
+                dimension: 610,
+                child: LungCharacter(look: look, health: health, mood: mood),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   for (final (name, health, mood) in const [
     ('happy', 100.0, Mood.happy),
     ('content', 96.0, Mood.content),
@@ -213,28 +236,15 @@ void main() {
     ('sick', 28.0, Mood.sick),
   ]) {
     testWidgets('fefu $name', (tester) async {
-      tester.view.physicalSize = const Size(700, 700);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: RepaintBoundary(
-                key: frame,
-                child: SizedBox.square(
-                  dimension: 610,
-                  child: LungCharacter(health: health, mood: mood),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await alone(tester, health: health, mood: mood);
       await snap(tester, 'fefu-$name', 6);
+    });
+  }
+
+  for (final look in CharacterLook.values) {
+    testWidgets('fefu as ${look.name}', (tester) async {
+      await alone(tester, look: look);
+      await snap(tester, 'fefu-as-${look.name}', 6);
     });
   }
 
@@ -277,6 +287,7 @@ void main() {
       }
     }
     now = end;
+    await store.updatePrefs(backdrop: life.backdrop);
     if (life.today case final count?) await store.setTodayTotal(count);
     await store.refreshAir();
     // The pictures show the lung, not what is new this week.
@@ -340,7 +351,13 @@ void main() {
       }
     });
 
-    picture('healing', _healing);
+    picture('healing', _healing, (tester) async {
+      // On its side, a tablet needs the room for the lung.
+      if (device.size.height < 1000 && device.size.width > 600) {
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+    });
     picture('smog', _smog);
     picture('city', _moving, (tester) async {
       await go(tester, '/compare');
@@ -351,18 +368,28 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile, 'Goa'));
       await tester.pumpAndSettle();
-      // The picture shows only the upper part of a phone.
-      if (tester.view.physicalSize.width / tester.view.devicePixelRatio < 600) {
+      // The picture shows only the upper part of a phone, and a tablet on its
+      // side is not high enough for all of it.
+      if (device.size.width < 600 || device.size.height < 1000) {
         await Scrollable.ensureVisible(
           tester.element(find.textContaining('In Goa, Puff would')),
-          alignment: 0.74,
+          alignment: device.size.width < 600 ? 0.74 : 1,
         );
         await tester.pumpAndSettle();
       }
     });
+    picture('craving', _stepping, (tester) => go(tester, '/craving'));
     picture('week', _stepping, (tester) => go(tester, '/plan'));
-    picture('plan', _undecided, (tester) => go(tester, '/plan'));
     picture('trends', _recovery, (tester) => go(tester, '/trends'));
+    picture('looks', _healing, (tester) async {
+      await go(tester, '/looks');
+      while (find.text('Nova').evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Next lung'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Aurora'));
+      await tester.pumpAndSettle();
+    });
     picture('inside', _healing, (tester) async {
       await go(tester, '/explore');
       await tester.runAsync(

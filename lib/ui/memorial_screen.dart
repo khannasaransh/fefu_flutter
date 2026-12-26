@@ -32,7 +32,10 @@ class MemorialScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           for (final (label, value) in [
             ('Reached age', m.age.toStringAsFixed(1)),
-            ('With you for', '${m.daysLived} days'),
+            (
+              'With you for',
+              m.daysLived == 1 ? '1 day' : '${m.daysLived} days',
+            ),
             ('Average day', cigarettes(m.averageDose)),
           ])
             Padding(

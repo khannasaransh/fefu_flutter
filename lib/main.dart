@@ -38,6 +38,10 @@ const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 /// off, every new lung is free for life.
 const _sellLungs = bool.fromEnvironment('SELL_LUNGS');
 
+/// Where the web app is, with the page that the link of a gift opens. Empty
+/// until the owner has put it there: cards then only have the code.
+const _webAddress = String.fromEnvironment('WEB_ADDRESS');
+
 /// Lungs are sold on phones only (ADR-0035), and only where our server can
 /// check what was paid.
 LungShop _shop({required bool hasServer}) => switch (defaultTargetPlatform) {
@@ -106,6 +110,7 @@ Future<void> main() async {
         cloud: supabase == null
             ? null
             : SupabaseCloud(supabase, beside: _besideClient),
+        webAddress: _webAddress,
       ),
     ),
   );

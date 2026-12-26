@@ -3,5 +3,6 @@
   "SUPABASE_KEY": "sb_publishable_CJU5MNIFSp7jAk46eBQS4g_nLkipgzw",
   "GOOGLE_CLIENT_ID": "",
   "IPHONE_ALERTS": false,
-  "SELL_LUNGS": false
+  "SELL_LUNGS": false,
+  "WEB_ADDRESS": ""
 }

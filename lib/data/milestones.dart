@@ -208,7 +208,10 @@ List<Milestone> newMilestones({
 
 int _byDay(Milestone a, Milestone b) => a.day != b.day
     ? a.day.compareTo(b.day)
-    : a.kind.index.compareTo(b.kind.index);
+    : a.kind != b.kind
+    ? a.kind.index.compareTo(b.kind.index)
+    // Air that arrives late can add a larger one to the same day.
+    : b.amount.compareTo(a.amount);
 
 /// Latest first, and the most important first within a day.
 List<Milestone> latestFirst(List<Milestone> milestones) =>

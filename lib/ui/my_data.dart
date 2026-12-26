@@ -8,6 +8,7 @@ import '../data/database.dart';
 import 'breathe_screen.dart';
 import 'goal_card.dart';
 import 'looks_screen.dart';
+import 'lung_shop_parts.dart';
 import 'memorial_screen.dart';
 import 'trigger_words.dart';
 import 'week_card.dart';
@@ -160,13 +161,17 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
             ? ''
             : [
                 switch (paid.item) {
+                  _ when paid.isGift => 'A lung as a gift',
                   LungItem.first => 'First lung',
                   LungItem.second => 'Second lung',
                   LungItem.third => 'Third lung',
                   LungItem.fourth => 'Fourth lung',
-                  LungItem.later => 'A later lung',
+                  _ => 'A later lung',
                 },
-                'Paid on ${longDate(dayOf(paid.boughtAt))}',
+                '${paid.isGift ? 'Used' : 'Paid'} on '
+                    '${longDate(dayOf(paid.boughtAt))}',
+                if (paid.code case final code?)
+                  'Your own code, which brings it back: ${codeInGroups(code)}',
                 switch (paid.state) {
                   PurchaseState.active => null,
                   PurchaseState.refunded => 'Given back by the store',
@@ -175,6 +180,18 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
                 if (paid.replaced) 'Its free replacement was used',
                 if (paid.spent) 'Its lung has died',
               ].nonNulls.join('. '),
+      );
+    case 'gift':
+      final gift = GivenGift.fromJson(p);
+      return (
+        'A gift from you',
+        gift == null
+            ? ''
+            : [
+                'Paid on ${longDate(dayOf(gift.boughtAt))}',
+                'Code: ${codeInGroups(gift.code)}',
+                giftStateWords(gift.state),
+              ].join('. '),
       );
     case 'died':
       final cause = DeathCause.values.asNameMap()[p['cause']];
@@ -229,7 +246,7 @@ String _yesNo(Object? yes) => yes == true ? 'yes' : 'no';
         'Weekly step',
         switch (WeekStep.fromJson(p)) {
           null => 'Stopped',
-          final step => stepTitle(step),
+          final step => stepTitle(step, clock24: true),
         },
       );
     case 'breathStep':

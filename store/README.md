@@ -15,6 +15,10 @@ python tool/store/icons.py
 python tool/store/build.py
 ```
 
+For Google Play alone: `python tool/store/build.py play-phone tablet-7 tablet-10 feature`. The help with a craving is left out of the App Store pictures, because Apple wants them to suit a four-year-old.
+
+Google Play’s pictures are from 2026-12-26. The App Store’s are older, and have to be taken again on an iPhone anyway.
+
 Needs Chrome, Pillow, and Cooper Black (it comes with Microsoft Office).
 
 ## Before you upload

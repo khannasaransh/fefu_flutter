@@ -1,6 +1,6 @@
 # Draft answers for the store forms
 
-Drafts for the owner to check and submit. They are made from [the privacy policy](../../assets/privacy.md) and the stores' help pages as of 25 December 2026. The words in quotes are the stores' own. This is not legal advice.
+Drafts for the owner to check and submit. They are made from [the privacy policy](../../assets/privacy.md) and the stores' help pages as of 26 December 2026. The words in quotes are the stores' own. This is not legal advice.
 
 **Change them when the app changes:**
 
@@ -29,7 +29,7 @@ Everything below is **collected**, **not shared**, and **stored** (so not “pro
 | “User IDs” | The number of the hidden account. With Google sign-in, also that of the Google account | Required | “App functionality”, “Account management” |
 | “Device or other IDs” | A random number for each device. With alerts on, also Firebase's address for the phone | Required | “App functionality” |
 | “Name” and “Email address” | Only with Google sign-in | Optional | “Account management” |
-| “Purchase history” | Which lungs were paid for and when. Only once buying is switched on (`SELL_LUNGS`) | Optional | “App functionality” |
+| “Purchase history” | Which lungs and gifts were paid for and when, and which gift was used. Only once buying is switched on (`SELL_LUNGS`) | Optional | “App functionality” |
 | “Other user-generated content” | The names of the lungs, and if-then plans in the user's own words | Optional | “App functionality” |
 
 To decide yourself:
@@ -59,7 +59,7 @@ To decide yourself:
 | “Coarse Location” | The square of about 11 km, or the city picked by hand |
 | “User ID” | The number of the hidden account |
 | “Device ID” | A random number for each device, and the address for alerts once they work on iPhone |
-| “Purchase History” | Which lungs were paid for and when. Only once buying is switched on (`SELL_LUNGS`) |
+| “Purchase History” | Which lungs and gifts were paid for and when, and which gift was used. Only once buying is switched on (`SELL_LUNGS`) |
 | “Other User Content” | The names of the lungs, and if-then plans in the user's own words |
 | “Other Data Types” | Age |
 | “Name”, “Email Address” | Only if signing in is offered on iPhone. Not decided (ticket [27](../../docs/tickets/27-iphone-build.md)) |
@@ -81,7 +81,7 @@ If the result is lower than 18+, set it higher by hand: the policy says the app 
 FeFu is a digital lung for adults. It shows air pollution and smoking as an estimate, and does not measure the user’s body. No sign-in is needed.
 It does not encourage smoking: logging a cigarette harms the lung, and the Plan helps people stop or cut down. The Plan shows quitline numbers to people who smoke: enter some cigarettes a day at the start to see them.
 All data can be exported and deleted in Settings, Your data. Health data is never used for ads.
-The first 7 days are free (“7-day Trial”). Then the lung pauses until it is bought. A lung can die of a crisis after heavy exposure, and a new one costs more then; after old age it is free. “Restore purchase” is in Settings, Your lung. Help with quitting is always free.
+The first 7 days are free (“7-day Trial”). Then the lung pauses until it is bought. A lung can die of a crisis after heavy exposure, and a new one costs more then; after old age it is free. “Restore purchase” is in Settings, Your lung. A first lung can also be bought as a gift there (Settings, Your lung, Gift a lung), always through in-app purchase. The buyer gets a card with a code to send, and only the buyer can get a refund. Help with quitting is always free.
 The lung is a few minutes old at first, so Trends and the comparison fill up from the next day on.
 ```
 

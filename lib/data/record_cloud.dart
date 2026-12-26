@@ -38,12 +38,14 @@ abstract interface class RecordCloud {
 
   /// Has the server check with the stores what the user paid for, and remember
   /// what became of it. [take] also brings back what counts for another
-  /// account, which then loses it.
+  /// account, which then loses it. [code] is that of a gift, or the one that
+  /// brings a gifted lung back.
   Future<PurchaseAnswer> settlePurchases(
     List<StoreClaim> claims,
     List<HeldPurchase> held, {
     required bool take,
     String? payingAt,
+    String? code,
   });
 
   /// Lets this Google account open the hidden one, whose id stays the same.

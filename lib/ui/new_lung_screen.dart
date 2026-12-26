@@ -133,6 +133,14 @@ class _NewLungScreenState extends ConsumerState<NewLungScreen> {
     PauseReason.notBought =>
       'It does not age, get sick or die. Once you buy it, the same lung goes '
           'on with all its records.',
+    PauseReason.refunded when app.owned.isGift =>
+      'The gift was paid back to whoever gave it, so ${app.lung!.name} stands '
+          'still. You did nothing wrong. It does not age, get sick or die, and '
+          'its records stay.',
+    PauseReason.moved when app.owned.isGift =>
+      'Your own code for it was used on another phone, so it stands still '
+          'here. It does not age, get sick or die, and its records stay. To use '
+          'it here again, enter that code.',
     PauseReason.refunded =>
       'The payment for it was given back, so it stands still. It does not age, '
           'get sick or die, and its records stay.',
@@ -186,6 +194,11 @@ class _NewLungScreenState extends ConsumerState<NewLungScreen> {
         child: const Text('Not now'),
       ),
       const SizedBox(height: 20),
+      if (app.owned.canUseGift || app.owned.isGift)
+        TextButton(
+          onPressed: _busy ? null : () => context.push('/gift'),
+          child: const Text('I have a gift code'),
+        ),
       RestorePurchase(onDone: () => _paid(ShopOutcome.done)),
     ];
   }

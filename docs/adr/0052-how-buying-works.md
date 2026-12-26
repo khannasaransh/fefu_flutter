@@ -1,6 +1,6 @@
 # ADR-0052: How buying a lung works
 
-**Status:** Proposed · 2026-12-25 · Carries out ADR-0035 · Extends ADR-0010, ADR-0018, ADR-0021 and ADR-0042 · Tickets [41](../tickets/41-set-up-selling.md), [42](../tickets/42-buy-first-lung.md) and [43](../tickets/43-buy-next-lung.md)
+**Status:** Proposed · 2026-12-25 · Carries out ADR-0035 · Extends ADR-0010, ADR-0018, ADR-0021 and ADR-0042 · A sixth item, for gifts, in ADR-0054 · Tickets [41](../tickets/41-set-up-selling.md), [42](../tickets/42-buy-first-lung.md) and [43](../tickets/43-buy-next-lung.md)
 
 ## Context
 [ADR-0035](0035-paying-for-a-lung.md) says what a lung costs and when. This is about how the app takes the money, how it knows what was paid, and what the user sees.

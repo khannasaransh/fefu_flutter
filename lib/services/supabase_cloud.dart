@@ -90,6 +90,7 @@ class SupabaseCloud implements RecordCloud {
     List<HeldPurchase> held, {
     required bool take,
     String? payingAt,
+    String? code,
   }) async {
     final response = await _supabase.functions
         .invoke(
@@ -107,6 +108,7 @@ class SupabaseCloud implements RecordCloud {
             ],
             'take': take,
             'payingAt': ?payingAt,
+            'code': ?code,
           },
         )
         .timeout(serverPatience);
@@ -118,8 +120,14 @@ class SupabaseCloud implements RecordCloud {
       ],
       elsewhere: answer['elsewhere'] == true,
       waiting: answer['waiting'] == true,
+      giftWaiting: answer['giftWaiting'] == true,
       unfinished: answer['unfinished'] == true,
       known: {...(answer['known'] as List).cast<String>()},
+      gifts: [
+        for (final g in answer['gifts'] as List? ?? const [])
+          ?GivenGift.fromJson(g as Map<String, dynamic>),
+      ],
+      code: CodeResult.values.asNameMap()[answer['code']],
     );
   }
 

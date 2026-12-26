@@ -407,6 +407,21 @@ void main() {
     });
   });
 
+  test('are in the same order on every phone', () {
+    Milestone years(int amount, {int day = 7}) => Milestone(
+      kind: wonBack,
+      amount: amount,
+      day: day,
+      lungId: 'a',
+      lungName: 'Puff',
+    );
+    // Air that came late can add years to a day that has some already.
+    final some = [years(2), years(5), years(1, day: 6)];
+    for (final all in [some, some.reversed.toList()]) {
+      expect([for (final m in latestFirst(all)) m.amount], [5, 2, 1]);
+    }
+  });
+
   test('the count of smoke-free days never falls back to nothing', () async {
     await born();
     await days(1, clean(11));

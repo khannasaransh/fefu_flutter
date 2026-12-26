@@ -15,10 +15,17 @@ enum LungItem {
   fourth('lung_4'),
 
   /// Every one after that. It can be bought again and again.
-  later('lung_more');
+  later('lung_more'),
+
+  /// A first lung for someone else (ADR-0054). It never counts for whoever pays
+  /// for it, and can be bought again and again.
+  gift('lung_gift');
 
   const LungItem(this.id);
   final String id;
+
+  /// Those for the user's own lungs, by how often one was bought before.
+  static const own = [first, second, third, fourth, later];
 
   static LungItem? byId(Object? id) =>
       values.where((item) => item.id == id).firstOrNull;
@@ -49,13 +56,15 @@ class Purchase {
     this.replaced = false,
     this.spent = false,
     this.rev = 1,
+    this.isGift = false,
+    this.code,
   });
 
   /// Null for an item that only a newer version knows.
   static Purchase? fromJson(Map<String, dynamic> j) {
     final item = LungItem.byId(j['item']);
     final state = PurchaseState.values.asNameMap()[j['state']];
-    if (item == null || state == null) return null;
+    if (item == null || item == LungItem.gift || state == null) return null;
     return Purchase(
       id: j['id'] as String,
       item: item,
@@ -64,6 +73,8 @@ class Purchase {
       replaced: j['replaced'] == true,
       spent: j['spent'] == true,
       rev: j['rev'] as int,
+      isGift: j['gift'] == true,
+      code: j['code'] as String?,
     );
   }
 
@@ -71,7 +82,16 @@ class Purchase {
   final String id;
   final LungItem item;
   final PurchaseState state;
+
+  /// For a gift, when its code was used.
   final DateTime boughtAt;
+
+  /// Whether someone else paid for it.
+  final bool isGift;
+
+  /// What brings a gift back after a new install, where "Restore purchase"
+  /// cannot, because the store does not know this user as its buyer.
+  final String? code;
 
   /// Whether the free replacement was used.
   final bool replaced;
@@ -100,7 +120,82 @@ class Purchase {
     'replaced': replaced,
     'spent': spent,
     'rev': rev,
+    if (isGift) 'gift': true,
+    'code': ?code,
   };
+}
+
+enum GiftState { unused, used, refunded }
+
+/// A lung that this user paid for, for someone else. All that they ever learn
+/// about it is its [state].
+class GivenGift {
+  const GivenGift({
+    required this.id,
+    required this.code,
+    required this.boughtAt,
+    this.state = GiftState.unused,
+    this.rev = 1,
+  });
+
+  static GivenGift? fromJson(Map<String, dynamic> j) {
+    final state = GiftState.values.asNameMap()[j['state']];
+    if (state == null) return null;
+    return GivenGift(
+      id: j['id'] as String,
+      code: j['code'] as String,
+      boughtAt: DateTime.fromMillisecondsSinceEpoch(j['boughtAt'] as int),
+      state: state,
+      rev: j['rev'] as int,
+    );
+  }
+
+  /// Given by the server.
+  final String id;
+
+  /// What the other person types in.
+  final String code;
+  final DateTime boughtAt;
+  final GiftState state;
+
+  /// Goes up each time it moves to another account of the giver.
+  final int rev;
+
+  /// The same on every phone, so that one answer is kept once.
+  String get recordId => 'gift-$id-$rev-${state.name}';
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'code': code,
+    'boughtAt': boughtAt.millisecondsSinceEpoch,
+    'state': state.name,
+    'rev': rev,
+  };
+}
+
+/// A code in groups that are easy to read and type: "K7QD-4MXP-9TRA".
+String codeInGroups(String code) => code
+    .replaceAllMapped(RegExp('.{4}'), (m) => '${m[0]}-')
+    .replaceFirst(RegExp(r'-$'), '');
+
+/// What became of a code that was typed in.
+enum CodeResult {
+  done,
+
+  /// There is no such code.
+  wrong,
+
+  /// Someone else used it.
+  used,
+
+  /// The giver got the money back.
+  refunded,
+
+  /// This user has paid for a lung or used a gift already.
+  bought,
+
+  /// Too many tries today.
+  limit,
 }
 
 /// A payment that the store on this phone knows of, for our server to check.
@@ -140,17 +235,29 @@ class PurchaseAnswer {
     this.purchases = const [],
     this.elsewhere = false,
     this.waiting = false,
+    this.giftWaiting = false,
     this.unfinished = false,
     this.known = const {},
+    this.gifts = const [],
+    this.code,
   });
   final List<Purchase> purchases;
+
+  /// Those that the user paid for.
+  final List<GivenGift> gifts;
+
+  /// Null when no code was typed in.
+  final CodeResult? code;
 
   /// The store knows a payment that counts for another account of ours: on
   /// another phone, or here before the app was installed again.
   final bool elsewhere;
 
-  /// The store still waits for the money of one.
+  /// The store still waits for the money for a lung.
   final bool waiting;
+
+  /// The same for a gift. It does not keep the user from buying a lung.
+  final bool giftWaiting;
 
   /// The store has not taken our confirmation of one yet, so it has to be asked
   /// again soon. Google gives the money back otherwise.
@@ -173,6 +280,9 @@ class Ownership {
     this.hasRight = false,
     this.offersTrial = true,
     this.next = LungItem.first,
+    this.isGift = false,
+    this.giftCode,
+    this.isFree = false,
   });
 
   /// Whether this version of the app sells lungs.
@@ -197,6 +307,22 @@ class Ownership {
 
   /// What the next lung is in the store.
   final LungItem next;
+
+  /// Whether someone else paid for the living lung, also if it was given back.
+  final bool isGift;
+
+  /// What brings the right to a gifted lung back on a new phone. Null without
+  /// one that can still be used.
+  final String? giftCode;
+
+  /// Whether the living lung never has to be paid for, because it was born
+  /// where none were sold.
+  final bool isFree;
+
+  /// Whether the user can use a gift, which is only for a first lung
+  /// (ADR-0051). On a free one it would be wasted.
+  bool get canUseGift =>
+      sells && next == LungItem.first && !isBought && !isFree;
 
   bool get isPaused => paused != null;
 
@@ -306,9 +432,12 @@ class LungRights {
           ? life.freeUntil
           : null,
       isBought: life?.paid != null,
+      isFree: life != null && life.freeUntil == null && life.paid == null,
       hasRight: right != null,
       offersTrial: !hasPaid,
       next: _next,
+      isGift: life?.lastPaid?.last.isGift ?? false,
+      giftCode: (life?.paid ?? _unused.firstOrNull)?.last.code,
     );
   }
 }
@@ -327,13 +456,16 @@ class _Life {
   final DateTime? freeUntil;
   final _times = <Pause>[];
   _Paid? paid;
+
+  /// The one that pays for it, or did until it was stopped.
+  _Paid? lastPaid;
   PurchaseState? stoppedBy;
 
   bool get isUnpaid => freeUntil != null && paid == null;
   DateTime? get paidSince => _times.lastOrNull?.from;
 
   void payWith(_Paid by, DateTime at) {
-    paid = by;
+    paid = lastPaid = by;
     stoppedBy = null;
     _times.add((from: at, to: null));
   }

@@ -54,13 +54,13 @@ const _purchasesMaxAge = Duration(hours: 24);
 /// Hours of data a day needs before its mean counts as measured.
 const _minHours = 16;
 
-/// The only way the screens read or change anything. Every change adds a
-/// record; [load] works everything out from the records (ADR-0010).
 /// The lung is kept with a Google account that this phone is signed out of.
 class SignedOut implements Exception {
   const SignedOut();
 }
 
+/// The only way the screens read or change anything. Every change adds a
+/// record; [load] works everything out from the records (ADR-0010).
 class AppStore {
   AppStore({
     required this._db,
@@ -340,7 +340,7 @@ class AppStore {
     final here = int.tryParse(await _meta('lastOpen') ?? '') ?? today;
     // These are written without the user.
     const byItself = {
-      'place', 'phone', 'away', 'died', 'milestone', 'purchase', //
+      'place', 'phone', 'away', 'died', 'milestone', 'purchase', 'gift', //
     };
     return [
       here,
@@ -385,7 +385,8 @@ class AppStore {
   /// Unless [anew], it only speaks to the server when there is something to
   /// say, or once a day. With [take], payments that count for another account
   /// of ours come here. With [payingAt], the store with that name is about to
-  /// take money, so the server has to be able to ask it. Throws when the server
+  /// take money, so the server has to be able to ask it. [code] is one that the
+  /// user typed in for a gift (ADR-0054). Throws when the server
   /// cannot be asked, and [SignedOut] when that is because of Google.
   Future<PurchaseAnswer?> settlePurchases(
     RecordCloud cloud,
@@ -393,11 +394,17 @@ class AppStore {
     bool take = false,
     bool anew = true,
     String? payingAt,
+    String? code,
   }) => _inTurn(() async {
     // Asking would make a new account, right after everything was deleted.
     if (!take && !await _hasBegun()) return null;
-    final held = (await _recorded()).rights.held;
-    if (claims.isEmpty && held.isEmpty && (take || !anew)) return null;
+    final held = (await _recorded()).held;
+    // The store forgets a gift once our server knows it. When that answer was
+    // lost, only asking again finds it.
+    final wasLost = await _meta('settling') != null;
+    if (claims.isEmpty && held.isEmpty && !wasLost && (take || !anew)) {
+      return null;
+    }
     String news(List<HeldPurchase> held) =>
         '${[for (final c in claims) c.token]..sort()} $held';
     final now = this.now;
@@ -411,20 +418,26 @@ class AppStore {
     if (await _isSignedOut(cloud)) throw const SignedOut();
     // If the answer gets lost, the server may know more than this phone.
     _purchasesTold = null;
+    if (claims.isNotEmpty || code != null) await _setMeta('settling', 'yes');
     final answer = await cloud.settlePurchases(
       claims,
       held,
       take: take,
       payingAt: payingAt,
+      code: code,
     );
     await _db.transaction(() async {
       for (final p in answer.purchases) {
         await _add('purchase', p.toJson(), id: p.recordId);
       }
+      for (final g in answer.gifts) {
+        await _add('gift', g.toJson(), id: g.recordId);
+      }
+      await _dropMeta('settling');
     });
     // One that the store still waits for has to be asked about again.
-    if (!answer.waiting && !answer.unfinished) {
-      _purchasesTold = (news((await _recorded()).rights.held), now);
+    if (!answer.waiting && !answer.giftWaiting && !answer.unfinished) {
+      _purchasesTold = (news((await _recorded()).held), now);
     }
     return answer;
   });
@@ -774,11 +787,13 @@ class AppStore {
     }
   }
 
-  /// Adds the records of the server that are not here yet.
+  /// Adds the records of the server that are not here yet. Two phones can both
+  /// have noted the same payment or death, each at its own time. Then the one
+  /// that the server keeps counts, or their lungs would differ for ever.
   Future<void> _adopt(List<RecordRow> remote) async {
-    final known = {for (final r in await _rows()) r.id};
+    final known = {for (final r in await _rows()) r.id: r.at};
     final oldest = dayOf(now) - _backfillDays;
-    if (remote.any((r) => r.day < oldest && !known.contains(r.id))) {
+    if (remote.any((r) => r.day < oldest && !known.containsKey(r.id))) {
       await _setMeta('oldAir', 'missing');
     }
     // Onboarding writes several in the same millisecond, and the server does
@@ -787,9 +802,10 @@ class AppStore {
         ? a.at.compareTo(b.at)
         : (a.kind == 'born' ? 1 : 0) - (b.kind == 'born' ? 1 : 0);
     await _db.batch(
-      (b) => b.insertAll(_db.records, [
-        for (final r in remote.toList()..sort(order)) r.copyWith(synced: true),
-      ], mode: InsertMode.insertOrIgnore),
+      (b) => b.insertAllOnConflictUpdate(_db.records, [
+        for (final r in remote.toList()..sort(order))
+          if (known[r.id] != r.at) r.copyWith(synced: true),
+      ]),
     );
   }
 
@@ -846,7 +862,7 @@ class AppStore {
   /// Has the server remember which payments belong to dead lungs, before the
   /// records that say so are gone. It must not keep anyone from deleting.
   Future<void> _tellDeaths(RecordCloud cloud) async {
-    final held = (await _recorded()).rights.held;
+    final held = (await _recorded()).held;
     if (held.isEmpty || cloud.accountId == null) return;
     try {
       await cloud.settlePurchases(const [], held, take: false);
@@ -888,6 +904,7 @@ class AppStore {
               throw Exception('Another phone was faster');
             }
             await _belongTo(cloud.accountId!, google: true);
+            await _keepGifts(theirs);
             return SignInOutcome.kept;
           case Keep.there:
             replace = true;
@@ -911,6 +928,7 @@ class AppStore {
         }
         await _belongTo(account, google: true);
         await _adopt(theirs);
+        if (replace) await _keepGifts(mine);
         // Other places or days are needed now than when it was last fetched.
         await (_db.delete(_db.meta)..where((m) => m.key.like('air:%'))).go();
       });
@@ -925,6 +943,18 @@ class AppStore {
       await other.close();
     }
   }
+
+  /// Gifts outlive the lung that the user gave up in [lost]: only these records
+  /// tell the server whose they are, and no store can bring them back.
+  Future<void> _keepGifts(List<RecordRow> lost) => _db.batch(
+    (b) => b.insertAll(_db.records, [
+      for (final r in lost)
+        if (r.kind == 'gift' ||
+            r.kind == 'purchase' &&
+                (jsonDecode(r.payload) as Map)['gift'] == true)
+          r.copyWith(synced: false),
+    ], mode: InsertMode.insertOrIgnore),
+  );
 
   /// Records stay for ever, but for this (ADR-0042) and a lung that the user
   /// gave up for another one when signing in (ADR-0044). Deletes all
@@ -1329,6 +1359,7 @@ class AppStore {
       lung: lung,
       today: lung.today,
       owned: owned,
+      gifts: [...recorded.gifts.values],
       money: _moneySaved(recorded, today: today),
       breathing: _breathing(recorded, today),
       plan: plan,
@@ -1372,6 +1403,7 @@ class AppStore {
           : null,
       today: day,
       owned: recorded.rights.at(now, sells: _sells),
+      gifts: [...recorded.gifts.values],
       aqiScale: recorded.pickedScale ?? AqiScale.forCountry(place?.country),
       aqiScaleIsAuto: recorded.pickedScale == null,
       switchedOff: recorded.switchedOff,
@@ -1516,6 +1548,10 @@ class _RecordState {
         case 'purchase':
           if (Purchase.fromJson(p) case final purchase?) {
             recorded.rights.told(purchase, at);
+          }
+        case 'gift':
+          if (GivenGift.fromJson(p) case final gift?) {
+            recorded.gifts[gift.id] = gift;
           }
         case 'noLung':
           recorded.waits = true;
@@ -1761,6 +1797,16 @@ class _RecordState {
   final packPrices = <int, PackPrice>{};
   final dead = <String>{};
   final rights = LungRights();
+
+  /// Those that the user paid for, by their ids, in the order they came.
+  final gifts = <String, GivenGift>{};
+
+  /// What the server may not know yet, or not whose it is.
+  List<HeldPurchase> get held => [
+    ...rights.held,
+    for (final g in gifts.values)
+      (id: g.id, rev: g.rev, replaced: false, spent: false),
+  ];
 
   /// Whether the user wants no new lung for now.
   var waits = false;

@@ -21,10 +21,15 @@ void main() {
         'GOOGLE_CLIENT_ID',
         'IPHONE_ALERTS',
         'SELL_LUNGS',
+        'WEB_ADDRESS',
       ]),
     );
     expect(settings['IPHONE_ALERTS'], isA<bool>());
     expect(settings['SELL_LUNGS'], isA<bool>());
+  });
+
+  test('the web address can be put in front of a page, or is not known', () {
+    expect(settings['WEB_ADDRESS'], matches(r'^(https://[^/ ]+)?$'));
   });
 
   test('the key is the publishable one, or not filled in yet', () {

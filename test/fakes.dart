@@ -47,6 +47,7 @@ class FakeShop implements LungShop {
   /// How the next payment ends.
   var next = Payment.paid;
   bool offline = false;
+  bool sellsGifts = true;
 
   /// What was asked to be paid, in order.
   final asked = <LungItem>[];
@@ -75,12 +76,13 @@ class FakeShop implements LungShop {
   @override
   Future<Map<LungItem, String>> prices() async {
     _reach();
-    return const {
+    return {
       LungItem.first: '₹200',
       LungItem.second: '₹400',
       LungItem.third: '₹700',
       LungItem.fourth: '₹1,500',
       LungItem.later: '₹1,500',
+      if (sellsGifts) LungItem.gift: '₹200',
     };
   }
 
@@ -165,6 +167,72 @@ class FakeServer {
     return StoreClaim(store: 'google', item: item, token: token);
   }
 
+  /// The gifts by the tokens of their payments, and the tokens under which
+  /// they count for a receiver.
+  final gifts = <String, ({GivenGift gift, String? usedAs})>{};
+
+  void _give(String token) => gifts.putIfAbsent(token, () {
+    final n = '${gifts.length}'.padLeft(4, '0');
+    final (:purchase, account: _) = payments[token]!;
+    return (
+      gift: GivenGift(
+        id: purchase.id,
+        code: 'GAVEAWAY$n',
+        boughtAt: purchase.boughtAt,
+      ),
+      usedAs: null,
+    );
+  });
+
+  CodeResult _use(String typed, String me, DateTime at) {
+    final code = typed.toUpperCase().replaceAll(RegExp('[^0-9A-Z]'), '');
+    for (final MapEntry(key: token, value: (:purchase, :account))
+        in payments.entries.toList()) {
+      if (purchase.code != code) continue;
+      if (account != me) {
+        payments[token] = (
+          purchase: _copy(purchase, rev: purchase.rev + 1),
+          account: me,
+        );
+      }
+      return CodeResult.done;
+    }
+    for (final MapEntry(key: token, value: (:gift, :usedAs))
+        in gifts.entries.toList()) {
+      if (gift.code != code) continue;
+      if (usedAs != null) {
+        return payments[usedAs]!.account == me
+            ? CodeResult.done
+            : CodeResult.used;
+      }
+      if (payments[token]!.purchase.state == PurchaseState.refunded) {
+        return CodeResult.refunded;
+      }
+      if (payments.values.any(
+        (p) =>
+            p.account == me &&
+            p.purchase.item != LungItem.gift &&
+            p.purchase.state != PurchaseState.refunded,
+      )) {
+        return CodeResult.bought;
+      }
+      final own = 'gift$token';
+      payments[own] = (
+        purchase: Purchase(
+          id: 'p$own',
+          item: LungItem.first,
+          boughtAt: at,
+          isGift: true,
+          code: '0WNC0DE0${code.substring(8)}',
+        ),
+        account: me,
+      );
+      gifts[token] = (gift: gift, usedAs: own);
+      return CodeResult.done;
+    }
+    return CodeResult.wrong;
+  }
+
   void refund(StoreClaim claim) =>
       _change(claim.token, (p) => _copy(p, state: PurchaseState.refunded));
 
@@ -188,6 +256,8 @@ class FakeServer {
     item: p.item,
     boughtAt: p.boughtAt,
     state: state ?? p.state,
+    isGift: p.isGift,
+    code: p.code,
     replaced: p.replaced || replaced,
     spent: p.spent || spent,
     rev: rev ?? p.rev,
@@ -217,8 +287,12 @@ GoogleProof proofOf(String google) => (idToken: google, nonce: 'n');
 
 /// What one phone has of the backend.
 class FakeCloud implements RecordCloud {
-  FakeCloud([FakeServer? server]) : server = server ?? FakeServer();
+  FakeCloud([FakeServer? server, this.now = DateTime.now])
+    : server = server ?? FakeServer();
   final FakeServer server;
+
+  /// The time on the server, for when a gift is used.
+  final DateTime Function() now;
   bool offline = false;
 
   /// Null before the first contact and after deleting. Set it to null to make
@@ -316,6 +390,7 @@ class FakeCloud implements RecordCloud {
     List<HeldPurchase> held, {
     required bool take,
     String? payingAt,
+    String? code,
   }) async {
     await _reach('settlePurchases');
     if (payingAt != null && server.broken.contains('store')) {
@@ -330,7 +405,8 @@ class FakeCloud implements RecordCloud {
       final claimed = claims.any((c) => c.token == token);
       if (account != me && (mine != null || claimed)) {
         final free = account == null || mine?.rev == purchase.rev;
-        if (free || take && claimed) {
+        final isUnseen = claimed && purchase.item == LungItem.gift;
+        if (free || take && claimed || isUnseen) {
           server.payments[token] = (
             purchase: FakeServer._copy(
               purchase,
@@ -340,7 +416,7 @@ class FakeCloud implements RecordCloud {
           );
         } else if (mine != null) {
           moved.add(FakeServer._copy(purchase, state: PurchaseState.moved));
-        } else {
+        } else if (purchase.item != LungItem.gift) {
           elsewhere = true;
         }
       }
@@ -352,14 +428,61 @@ class FakeCloud implements RecordCloud {
         );
       }
     }
+    for (final MapEntry(key: token, value: p) in [...server.payments.entries]) {
+      if (p.account == me && p.purchase.item == LungItem.gift) {
+        server._give(token);
+      }
+    }
+    final result = code == null ? null : server._use(code, me, now());
+    // The money for a gift went back to its giver.
+    for (final MapEntry(key: token, value: (gift: _, :usedAs))
+        in server.gifts.entries) {
+      if (usedAs != null &&
+          server.payments[token]!.purchase.state == PurchaseState.refunded) {
+        server._change(
+          usedAs,
+          (p) => FakeServer._copy(p, state: PurchaseState.refunded),
+        );
+      }
+    }
+    // The server has done it all, but the phone does not hear of it.
+    if (server.broken.contains('answer')) throw Exception('no answer');
     return PurchaseAnswer(
       purchases: [
         for (final p in server.payments.values)
-          if (p.account == me) p.purchase,
-        ...moved,
+          if (p.account == me && p.purchase.item != LungItem.gift) p.purchase,
+        for (final p in moved)
+          if (p.item != LungItem.gift) p,
       ],
+      gifts: [
+        for (final MapEntry(key: token, value: (:gift, :usedAs))
+            in server.gifts.entries)
+          if (server.payments[token]! case (
+            :final purchase,
+            :final account,
+          ) when account == me || moved.any((p) => p.id == gift.id))
+            GivenGift(
+              id: gift.id,
+              code: gift.code,
+              boughtAt: gift.boughtAt,
+              rev: account == me
+                  ? purchase.rev
+                  : held.firstWhere((h) => h.id == gift.id).rev,
+              state: purchase.state == PurchaseState.refunded
+                  ? GiftState.refunded
+                  : usedAs == null
+                  ? GiftState.unused
+                  : GiftState.used,
+            ),
+      ],
+      code: result,
       elsewhere: elsewhere,
-      waiting: claims.any((c) => !server.payments.containsKey(c.token)),
+      waiting: claims.any(
+        (c) => c.item != LungItem.gift && !server.payments.containsKey(c.token),
+      ),
+      giftWaiting: claims.any(
+        (c) => c.item == LungItem.gift && !server.payments.containsKey(c.token),
+      ),
       known: {
         for (final c in claims)
           if (server.payments.containsKey(c.token)) c.token,
@@ -380,7 +503,7 @@ class FakeCloud implements RecordCloud {
   Future<RecordCloud> open(GoogleProof proof) async {
     await _reach('open');
     opened++;
-    return FakeCloud(server)
+    return FakeCloud(server, now)
       .._opener = this
       ..accountId = server.googles[proof.idToken] ??= server.add();
   }
@@ -581,13 +704,17 @@ class FakePictureSharer implements PictureSharer {
   /// The pictures that went to the share menu, as PNG files.
   final shared = <Uint8List>[];
 
+  /// The words that went along with each.
+  final texts = <String?>[];
+
   /// Some browsers have none.
   bool hasMenu = true;
   int forgotten = 0;
 
   @override
-  Future<bool> share(Uint8List png, {required Rect from}) async {
+  Future<bool> share(Uint8List png, {required Rect from, String? text}) async {
     if (hasMenu) shared.add(png);
+    if (hasMenu) texts.add(text);
     return hasMenu;
   }
 

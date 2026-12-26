@@ -36,10 +36,13 @@ class AppStoreShop implements LungShop {
     final products = await SK2Product.products([
       for (final item in LungItem.values) item.id,
     ]).timeout(storePatience);
-    if (products.length < LungItem.values.length) {
-      throw Exception('The App Store does not know every item');
+    final prices = {
+      for (final p in products) ?LungItem.byId(p.id): p.displayPrice,
+    };
+    if (!LungItem.own.every(prices.containsKey)) {
+      throw Exception('The App Store does not know every lung');
     }
-    return {for (final p in products) ?LungItem.byId(p.id): p.displayPrice};
+    return prices;
   }
 
   @override

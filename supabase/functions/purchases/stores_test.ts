@@ -53,12 +53,14 @@ test("Google Play says whether a payment is real, slow or given back", async () 
 });
 
 test("Google Play is told that a payment arrived, and may sell the last item again", async () => {
-  const { asked, store } = play([200], [200], [500]);
+  const { asked, store } = play([200], [200], [200], [500]);
   await store.confirm("lung_2", "t");
   await store.confirm("lung_more", "t");
+  await store.confirm("lung_gift", "t");
   assert.deepEqual(asked.map((a) => [a.init.method, a.url]), [
     ["POST", `${TOKENS}/lung_2/tokens/t:acknowledge`],
     ["POST", `${TOKENS}/lung_more/tokens/t:consume`],
+    ["POST", `${TOKENS}/lung_gift/tokens/t:consume`],
   ]);
   await assert.rejects(store.confirm("lung_2", "t"));
 });

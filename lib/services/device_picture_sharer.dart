@@ -20,7 +20,7 @@ class DevicePictureSharer implements PictureSharer {
       );
 
   @override
-  Future<bool> share(Uint8List png, {required Rect from}) async {
+  Future<bool> share(Uint8List png, {required Rect from, String? text}) async {
     try {
       const type = 'image/png';
       final XFile picture;
@@ -35,6 +35,7 @@ class DevicePictureSharer implements PictureSharer {
       await SharePlus.instance.share(
         ShareParams(
           files: [picture],
+          text: text,
           fileNameOverrides: const [pictureName],
           title: appName, // Windows shows no menu without one.
           sharePositionOrigin: from,

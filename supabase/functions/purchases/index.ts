@@ -52,6 +52,7 @@ Deno.serve((req) => {
       return data;
     },
     byToken: (store, tokens) => rows("token", tokens, store),
+    byCode: async (code) => (await rows("code", [code]))[0] ?? null,
     byId: (ids) => rows("id", ids),
     byBuyer: (buyers) => rows("buyer", buyers),
     ofUser: (user) => rows("user_id", [user]),
@@ -64,6 +65,11 @@ Deno.serve((req) => {
       const { error } = await db.from("purchases")
         .update(columns(changes)).eq("id", id).eq("rev", rev);
       if (error) throw error;
+    },
+    async useGift(gift, user, ownCode) {
+      const { data, error } = await db.rpc("use_gift", { gift, receiver: user, own_code: ownCode });
+      if (error) throw error;
+      return data;
     },
   });
 });

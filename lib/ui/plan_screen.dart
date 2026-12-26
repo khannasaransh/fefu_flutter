@@ -33,6 +33,7 @@ class PlanScreen extends ConsumerWidget {
     Future<void> runToday(Future<void> Function(AppStore) change) =>
         ref.read(appProvider.notifier).runToday(change);
 
+    final clock24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final smokes = plan.options.any((o) => o.action.isSmoking);
     final week = plan.week, goal = plan.finalGoal;
     final choices = GoalChoices.of(plan, app.habits);
@@ -102,7 +103,8 @@ class PlanScreen extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.air),
             title: Text(
-              'Cleanest air: ${clock(hour * 60)} to ${clock((hour + 3) * 60)}',
+              'Cleanest air: ${clock(hour * 60, clock24: clock24)} to '
+              '${clock((hour + 3) * 60, clock24: clock24)}',
             ),
             subtitle: const Text(
               'The best time today to go out or open the windows',

@@ -246,16 +246,15 @@ CardWords? comparisonCard(AppSnapshot app, Comparison comparison) {
   );
 }
 
-/// How large a card is, in the app's own units. A picture of it has three times
-/// as many pixels each way: the size that stories and posts are shown in.
+/// How large a card is, in the app's own units. A picture of it has
+/// `picturePixels` as many each way: the size that stories and posts are shown
+/// in.
 enum CardShape {
   tall(Size(360, 640)),
   square(Size(360, 360));
 
   const CardShape(this.size);
   final Size size;
-
-  static const pixels = 3.0;
 }
 
 /// The picture itself: the lung as it is now, in its look and backdrop, with

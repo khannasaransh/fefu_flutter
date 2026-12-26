@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,10 +8,10 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 import '../data/comparison.dart';
 import '../data/week_summary.dart';
-import '../services/picture_sharer.dart';
 import 'city_picker.dart';
 import 'motion.dart';
 import 'share_card.dart';
+import 'share_picture.dart';
 import 'theme.dart';
 import 'words.dart';
 
@@ -95,40 +92,6 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
         known ??
         (await askCity(context, title: 'Which city goes on it?'))?.shortLabel;
     if (mounted) setState(() => _city = city);
-  }
-
-  Future<Uint8List> _png() async {
-    final card = _picture.currentContext!.findRenderObject()!;
-    final image = await (card as RenderRepaintBoundary).toImage(
-      pixelRatio: CardShape.pixels,
-    );
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return png!.buffer.asUint8List();
-  }
-
-  Future<void> _share(BuildContext button) async {
-    final messenger = ScaffoldMessenger.of(context);
-    void say(String text) => messenger
-      ..removeCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-    final Services(:pictures, :files) = ref.read(servicesProvider);
-    final box = button.findRenderObject()! as RenderBox;
-    final from = box.localToGlobal(Offset.zero) & box.size;
-    try {
-      setState(() => _busy = true);
-      final png = await _png();
-      // The menu says nothing on some devices when it is closed.
-      if (mounted) setState(() => _busy = false);
-      if (await pictures.share(png, from: from)) return;
-      if (await files.save(pictureName, png, type: 'image/png')) {
-        say('The share menu did not open, so the picture was saved.');
-      }
-    } catch (e) {
-      debugPrint('Could not share: $e');
-      if (mounted) setState(() => _busy = false);
-      say('The picture could not be shared. Try again.');
-    }
   }
 
   @override
@@ -260,7 +223,21 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
     ];
     final share = Builder(
       builder: (button) => FilledButton.icon(
-        onPressed: _busy ? null : () => _share(button),
+        onPressed: _busy
+            ? null
+            : () {
+                setState(() => _busy = true);
+                unawaited(
+                  sharePicture(
+                    button,
+                    ref,
+                    picture: _picture,
+                    onDrawn: () {
+                      if (mounted) setState(() => _busy = false);
+                    },
+                  ),
+                );
+              },
         icon: const Icon(Icons.share),
         label: const Text('Share'),
       ),

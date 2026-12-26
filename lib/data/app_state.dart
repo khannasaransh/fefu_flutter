@@ -168,6 +168,7 @@ class AppSnapshot {
     this.lung,
     this.today,
     this.owned = const Ownership(),
+    this.gifts = const [],
     this.plan,
     this.breathing,
     this.cravings = const CravingLog(),
@@ -265,6 +266,9 @@ class AppSnapshot {
   };
 
   final Ownership owned;
+
+  /// Lungs that the user paid for, for others, oldest first.
+  final List<GivenGift> gifts;
 
   /// Whether the lung stands still until it is bought.
   bool get isPaused => owned.isPaused;

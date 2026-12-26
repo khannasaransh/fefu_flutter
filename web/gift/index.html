@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- Where the link of a gift leads (docs/adr/0054-how-gifts-work.md). The code
+     is behind the # of the address, which browsers do not send to anyone. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>A lung for you</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <style>
+    :root { color-scheme: light dark; --page: #eef6f3; --panel: #fff; --ink: #17211e; --main: #00695c; --on-main: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #141a18; --panel: #202826; --ink: #e2e9e6; --main: #84d6c7; --on-main: #00382f; }
+    }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--page); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+    main { box-sizing: border-box; width: min(100%, 420px); padding: 32px 24px; text-align: center; }
+    img { width: 112px; height: 112px; border-radius: 26px; }
+    h1 { margin: 20px 0 8px; font-size: 32px; line-height: 1.15; }
+    p { margin: 8px 0; }
+    #code { margin: 24px 0; padding: 14px; border-radius: 16px; background: var(--panel); font-size: 25px; font-weight: 700; letter-spacing: 1px; }
+    a, button { display: block; box-sizing: border-box; width: 100%; margin: 12px 0; padding: 14px; border: 0; border-radius: 28px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    a { background: var(--main); color: var(--on-main); }
+    button { background: none; color: var(--main); }
+    small { font-size: 14px; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../icons/Icon-512.png" alt="">
+    <h1>A lung for you</h1>
+    <p id="about">Someone gave you a digital lung to look after, in the FeFu app.</p>
+    <div id="gift" hidden>
+      <div id="code"></div>
+      <a id="open">Open FeFu</a>
+      <button id="copy" type="button">Copy the code</button>
+      <p id="missing"></p>
+      <a id="store" hidden>Get it in the App Store</a>
+    </div>
+    <p><small>For people aged 18 and over. Everything FeFu shows is an estimate, not medical advice.</small></p>
+  </main>
+  <script>
+    const plain = decodeURIComponent(location.hash.slice(1)).toUpperCase().replace(/[^0-9A-Z]/g, "");
+    const show = (id) => document.getElementById(id);
+    if (/^[0-9A-Z]{12}$/.test(plain)) {
+      const code = plain.replace(/(.{4})(?=.)/g, "$1-");
+      show("code").textContent = code;
+      show("gift").hidden = false;
+      const store = "https://play.google.com/store/apps/details?id=com.app.fefu";
+      // Fill in once FeFu is in the App Store, such as https://apps.apple.com/app/id123.
+      const appStore = "";
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (isAndroid) {
+        // Android opens the store by itself when the app is not there.
+        show("open").href = `intent://app/gift?code=${code}#Intent;scheme=fefu;package=com.app.fefu;` +
+          `S.browser_fallback_url=${encodeURIComponent(store)};end`;
+        show("missing").textContent = "Not installed yet? Install FeFu, set it up, and enter the code in Settings.";
+      } else if (isApple) {
+        show("open").href = `fefu://app/gift?code=${code}`;
+        show("missing").textContent = "Not installed yet? Get FeFu in the App Store, set it up, and enter the code in Settings.";
+        if (appStore) {
+          show("store").href = appStore;
+          show("store").hidden = false;
+        }
+      } else {
+        show("open").hidden = true;
+        show("missing").textContent = "Open this page on your Android phone or iPhone, or enter the code in FeFu there.";
+      }
+      show("copy").onclick = async () => {
+        await navigator.clipboard.writeText(code);
+        show("copy").textContent = "Copied";
+      };
+    } else {
+      show("about").textContent = "This link has no gift code in it. Open it once more from the message you got, or enter the code in FeFu, in Settings.";
+    }
+  </script>
+</body>
+</html>

@@ -8,12 +8,13 @@ import 'words.dart';
 
 String _days(int n) => '$n of 7 days';
 
-String stepTitle(WeekStep step) => switch (step.kind) {
+String stepTitle(WeekStep step, {required bool clock24}) => switch (step.kind) {
   StepKind.limit when step.target == 1 =>
     'At most 1 cigarette on ${_days(step.days)}',
   StepKind.limit => '${step.target} or fewer cigarettes on ${_days(step.days)}',
   StepKind.laterStart =>
-    'No cigarette before ${clock(step.target)} on ${_days(step.days)}',
+    'No cigarette before ${clock(step.target, clock24: clock24)} on '
+        '${_days(step.days)}',
   StepKind.smokeFree when step.days == 1 => '1 day without a cigarette',
   StepKind.smokeFree when step.days == 7 => 'No cigarettes all week',
   StepKind.smokeFree => 'No cigarettes on ${_days(step.days)}',
@@ -28,7 +29,12 @@ String stepTitle(WeekStep step) => switch (step.kind) {
 };
 
 /// Why this step was picked, from the user's own days.
-String _why(WeekStep step, WeekPlan week, String name) {
+String _why(
+  WeekStep step,
+  WeekPlan week,
+  String name, {
+  required bool clock24,
+}) {
   final recent = week.recent;
   final from = switch (step.kind) {
     StepKind.mask =>
@@ -52,7 +58,8 @@ String _why(WeekStep step, WeekPlan week, String name) {
     StepKind.laterStart when recent.firstAt == null =>
       'It counts only cigarettes that you log as you smoke them.',
     StepKind.laterStart =>
-      'Your first one is usually around ${clock(recent.firstAt!)}.',
+      'Your first one is usually around '
+          '${clock(recent.firstAt!, clock24: clock24)}.',
     StepKind.smokeFree =>
       '${recent.days == 1 ? 'Your last day' : 'Your last ${recent.days} days'} '
           'had ${recent.freeDays == 0 ? 'none' : '${recent.freeDays}'} without '
@@ -132,6 +139,7 @@ class _StepOfferState extends State<StepOffer> {
     final kinds = [?week.next, ...week.others];
     final after = kinds.indexWhere(isLike) + 1;
     final other = kinds.isEmpty ? null : kinds[after % kinds.length];
+    final clock24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final easier = week.easier(step), harder = week.harder(step);
     return Card(
       child: Padding(
@@ -139,9 +147,9 @@ class _StepOfferState extends State<StepOffer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(stepTitle(step), style: text.titleMedium),
+            Text(stepTitle(step, clock24: clock24), style: text.titleMedium),
             const SizedBox(height: 4),
-            Text(_why(step, week, widget.name)),
+            Text(_why(step, week, widget.name, clock24: clock24)),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: step == running ? null : () => widget.onStart(step),
@@ -200,6 +208,7 @@ class StepOutcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final clock24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final text = Theme.of(context).textTheme;
     return Card(
       child: Padding(
@@ -216,7 +225,9 @@ class StepOutcome extends StatelessWidget {
               style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
-            Text('${stepTitle(run.step)}: ${_score(run)}, ${_weekOf(run)}.'),
+            Text(
+              '${stepTitle(run.step, clock24: clock24)}: ${_score(run)}, ${_weekOf(run)}.',
+            ),
             if (run.step.kind != StepKind.purifier) ...[
               const SizedBox(height: 12),
               StepDays(startDay: run.startDay, marks: run.marks),
@@ -235,6 +246,7 @@ class EarlierSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final clock24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final scheme = Theme.of(context).colorScheme;
     return Card(
       child: ExpansionTile(
@@ -246,7 +258,7 @@ class EarlierSteps extends StatelessWidget {
               leading: run.isMet
                   ? Icon(Icons.check_circle, color: scheme.primary)
                   : const Icon(Icons.remove_circle_outline),
-              title: Text(stepTitle(run.step)),
+              title: Text(stepTitle(run.step, clock24: clock24)),
               subtitle: Text('${_score(run)}, ${_weekOf(run)}'),
             ),
         ],
@@ -304,6 +316,7 @@ class _StepProgressState extends State<StepProgress> {
       );
     }
     final text = Theme.of(context).textTheme;
+    final clock24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final last = shortDate(run.endDay - 1);
     final today = widget.lung.today, logged = today.logged;
     if (run.step.kind == StepKind.purifier) {
@@ -313,7 +326,10 @@ class _StepProgressState extends State<StepProgress> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(stepTitle(run.step), style: text.titleMedium),
+              Text(
+                stepTitle(run.step, clock24: clock24),
+                style: text.titleMedium,
+              ),
               const SizedBox(height: 4),
               Text('You have until $last.'),
               const SizedBox(height: 12),
@@ -334,7 +350,10 @@ class _StepProgressState extends State<StepProgress> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(stepTitle(run.step), style: text.titleMedium),
+            Text(
+              stepTitle(run.step, clock24: clock24),
+              style: text.titleMedium,
+            ),
             const SizedBox(height: 4),
             Text(
               _score(run),

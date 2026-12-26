@@ -18,15 +18,15 @@ function world() {
     async ask(
       user: string,
       claims: Claim[] = [],
-      { held = [], take = false, payingAt }: {
-        held?: unknown[]; take?: boolean; payingAt?: string;
+      { held = [], take = false, payingAt, code }: {
+        held?: unknown[]; take?: boolean; payingAt?: string; code?: unknown;
       } = {},
     ) {
       const res = await handle(
         new Request("https://x", {
           method: "POST",
           headers: { authorization: `Bearer ${user}` },
-          body: JSON.stringify({ claims, held, take, payingAt }),
+          body: JSON.stringify({ claims, held, take, payingAt, code }),
         }),
         deps,
       );
@@ -54,6 +54,7 @@ function world() {
     spend: async (_, checks) => (w.limit -= checks) >= 0,
     byToken: async (store, tokens) =>
       copy(table.filter((p) => p.store === store && tokens.includes(p.token))),
+    byCode: async (code) => copy(table.filter((p) => p.code === code))[0] ?? null,
     byId: async (ids) => copy(table.filter((p) => ids.includes(p.id))),
     byBuyer: async (buyers) => copy(table.filter((p) => buyers.includes(p.buyer))),
     ofUser: async (user) => copy(table.filter((p) => p.user === user)),
@@ -63,6 +64,20 @@ function world() {
     async change(id, rev, changes) {
       const p = table.find((p) => p.id === id && p.rev === rev);
       if (p) Object.assign(p, changes);
+    },
+    // Like the function in the database.
+    async useGift(gift, user, ownCode) {
+      const isPaid = table.some((p) => p.id === gift && !p.refunded);
+      if (
+        !isPaid || table.some((p) => p.token === gift) ||
+        table.some((p) => p.user === user && p.item !== "lung_gift" && !p.refunded)
+      ) return false;
+      table.push({
+        id: crypto.randomUUID(), store: "gift", token: gift, item: "lung_1",
+        buyer: crypto.randomUUID(), user, boughtAt: w.now, refunded: false, replaced: false,
+        spent: false, rev: 1, confirmed: true, checkedAt: w.now, code: ownCode,
+      });
+      return true;
     },
   };
   return w;
@@ -271,4 +286,166 @@ test("refuses strangers, nonsense, too many questions, and work without keys", a
   w.hasKeys = false;
   assert.equal((await w.ask("ann", [claim("a")])).status, 503);
   assert.equal((await w.ask("ann")).status, 200, "without a claim there is nobody to ask");
+});
+
+/** Ann has paid for a gift. Gives its code. */
+async function gifted(w: ReturnType<typeof world>, token = "g1"): Promise<string> {
+  w.pay(token);
+  const { gifts } = await w.ask("ann", [claim(token, "lung_gift")]);
+  return gifts.at(-1).code;
+}
+
+test("a gift that was paid has a code, and is no lung for the giver", async () => {
+  const w = world();
+  const code = await gifted(w);
+  assert.match(code, /^[0-9A-HJKMNP-TV-Z]{12}$/);
+  assert.deepEqual(w.confirmed, ["lung_gift g1"]);
+  const { purchases, gifts } = await w.ask("ann", [claim("g1", "lung_gift")]);
+  assert.deepEqual(purchases, []);
+  assert.deepEqual(gifts, [{ id: w.table[0].id, code, boughtAt: w.now, rev: 1, state: "unused" }]);
+  assert.notEqual(await gifted(w, "g2"), code);
+  assert.equal((await w.ask("ann")).gifts.length, 2);
+});
+
+test("a gift gives its receiver a first lung from that day on", async () => {
+  const w = world();
+  const code = await gifted(w);
+  w.now += 90 * DAY;
+  const answer = await w.ask("bob", [], { code: ` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()}` });
+  assert.equal(answer.code, "done");
+  const [{ id, code: own, ...rest }] = answer.purchases;
+  assert.deepEqual(rest, {
+    item: "lung_1", state: "active", boughtAt: w.now, replaced: false, spent: false, rev: 1,
+    gift: true,
+  });
+  assert.notEqual(own, code);
+  assert.deepEqual(answer.gifts, []);
+  // The giver sees that it was used, and nothing else.
+  const [gift] = (await w.ask("ann")).gifts;
+  assert.deepEqual(Object.keys(gift).sort(), ["boughtAt", "code", "id", "rev", "state"]);
+  assert.equal(gift.state, "used");
+  assert.ok(!JSON.stringify(await w.ask("ann")).includes(id));
+});
+
+test("a code works once, and again only for whoever used it", async () => {
+  const w = world();
+  const code = await gifted(w);
+  const both = await Promise.all(["bob", "cid"].map((who) => w.ask(who, [], { code })));
+  assert.deepEqual(both.map((a) => a.code).sort(), ["done", "used"]);
+  assert.equal(both.flatMap((a) => a.purchases).length, 1);
+  // The answer got lost.
+  const winner = both[0].code === "done" ? "bob" : "cid";
+  const again = await w.ask(winner, [], { code });
+  assert.deepEqual([again.code, again.purchases.length], ["done", 1]);
+});
+
+test("a gift is only for someone who has not paid for a lung or used one", async () => {
+  const w = world();
+  const first = await gifted(w), second = await gifted(w, "g2");
+  w.pay("t1");
+  assert.equal((await w.ask("bob", [claim("t1")], { code: first })).code, "bought");
+  // The same store account, on a phone where the app is new.
+  const other = await w.ask("bob again", [claim("t1")], { code: first });
+  assert.deepEqual([other.code, other.elsewhere], ["bought", true]);
+  // It can be passed on.
+  assert.equal((await w.ask("cid", [], { code: first })).code, "done");
+  assert.equal((await w.ask("cid", [], { code: second })).code, "bought");
+  // Two at once, too.
+  const third = await gifted(w, "g3");
+  const both = await Promise.all([second, third].map((code) => w.ask("dee", [], { code })));
+  assert.deepEqual(both.map((a) => a.code).sort(), ["bought", "done"]);
+  // Money that was given back does not count.
+  const free = both[0].code === "bought" ? second : third;
+  w.table.find((p) => p.token === "t1")!.refunded = true;
+  assert.equal((await w.ask("bob", [], { code: free })).code, "done");
+});
+
+test("a refund stops an unused gift, and pauses a used one", async () => {
+  const w = world();
+  const first = await gifted(w), second = await gifted(w, "g2");
+  assert.equal((await w.ask("cid", [], { code: second })).code, "done");
+  for (const token of ["g1", "g2"]) w.pay(token, { refunded: true });
+  // The store is asked at once, and not only the next day.
+  assert.equal((await w.ask("bob", [], { code: first })).code, "refunded");
+  // The giver never opens the app again.
+  w.now += DAY;
+  assert.equal((await w.ask("cid")).purchases[0].state, "refunded");
+  assert.deepEqual((await w.ask("ann")).gifts.map((g: { state: string }) => g.state), [
+    "refunded", "refunded",
+  ]);
+});
+
+test("a gift is not used while its store cannot be asked", async () => {
+  const w = world();
+  const code = await gifted(w);
+  w.down = true;
+  assert.equal((await w.ask("bob", [], { code })).status, 502);
+  w.down = false;
+  assert.equal((await w.ask("bob", [], { code })).code, "done");
+});
+
+test("the own code brings a gifted lung back, and the other phone hears of it", async () => {
+  const w = world();
+  const [mine] = (await w.ask("bob", [], { code: await gifted(w) })).purchases;
+  const back = await w.ask("bob again", [], { code: mine.code });
+  assert.equal(back.code, "done");
+  assert.deepEqual([back.purchases[0].id, back.purchases[0].rev], [mine.id, 2]);
+  const lost = (await w.ask("bob", [], { held: [held(mine)] })).purchases[0];
+  assert.deepEqual([lost.state, lost.code], ["moved", undefined]);
+  // Also after all data was deleted, and with what became of the lung.
+  await w.ask("bob again", [], { held: [held(back.purchases[0], { spent: true })] });
+  for (const p of w.table) if (p.user === "bob again") p.user = null;
+  const [later] = (await w.ask("new", [], { code: mine.code })).purchases;
+  assert.deepEqual([later.rev, later.spent], [2, true]);
+});
+
+test("a gift still works after the giver has deleted everything", async () => {
+  const w = world();
+  const code = await gifted(w);
+  const [gift] = (await w.ask("ann")).gifts;
+  w.table[0].user = null;
+  assert.equal((await w.ask("bob", [], { code })).code, "done");
+  // Signing in with Google also makes a new account, whose records name it.
+  assert.equal((await w.ask("ann@google", [], { held: [held(gift)] })).gifts.length, 1);
+});
+
+test("restoring brings a gift along, and the old phone still hears of it", async () => {
+  const w = world();
+  w.pay("t1");
+  await w.ask("ann", [claim("t1")]);
+  const code = await gifted(w);
+  const [gift] = (await w.ask("ann")).gifts;
+  // The store has forgotten the gift by now, but not the lung.
+  const other = await w.ask("ann again", [claim("t1")]);
+  assert.deepEqual([other.elsewhere, other.gifts], [true, []]);
+  assert.equal((await w.ask("ann again", [claim("t1")], { take: true })).gifts.length, 1);
+  await w.ask("bob", [], { code });
+  const old = await w.ask("ann", [], { held: [held(gift)] });
+  assert.deepEqual(old.gifts, [{ ...gift, state: "used" }]);
+  assert.equal((await w.ask("ann again")).gifts.length, 1);
+});
+
+test("a gift is still found when the first answer was lost with its account", async () => {
+  const w = world();
+  await gifted(w);
+  // Installed again. The store still names it, because the app never heard of it.
+  const again = await w.ask("ann again", [claim("g1", "lung_gift")]);
+  assert.deepEqual([again.elsewhere, again.gifts.length], [false, 1]);
+});
+
+test("gifts stay gone for a giver who deleted everything", async () => {
+  const w = world();
+  w.pay("t1");
+  await w.ask("ann", [claim("t1")]);
+  await gifted(w);
+  for (const p of w.table) p.user = null;
+  const { purchases, gifts } = await w.ask("ann again", [claim("t1")], { take: true });
+  assert.deepEqual([purchases.length, gifts.length], [1, 0]);
+});
+
+test("a gift that waits for its money does not hold up a lung", async () => {
+  const w = world();
+  w.paid.set("slow", "waiting");
+  const answer = await w.ask("ann", [claim("slow", "lung_gift")]);
+  assert.deepEqual([answer.waiting, answer.giftWaiting], [false, true]);
 });

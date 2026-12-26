@@ -79,31 +79,34 @@ class SettingsScreen extends ConsumerWidget {
     ];
     final on = noticeTypes.where((t) => !app.switchedOff.contains(t)).length;
 
+    final clock24 = MediaQuery.alwaysUse24HourFormatOf(context);
+    String at(int hour) => clock(hour * 60, clock24: clock24);
+
     Widget noticeSwitch(NoticeType type) {
       final name = app.lung?.name ?? 'your lung';
       final (icon, detail) = switch (type) {
         NoticeType.critical => (
           Icons.warning_amber,
-          'When $name may be close to dying, after 9:00 or 18:00',
+          'When $name may be close to dying, after ${at(9)} or ${at(18)}',
         ),
         NoticeType.infection => (
           Icons.coronavirus_outlined,
-          'When $name may have caught one, after 9:00 or 18:00',
+          'When $name may have caught one, after ${at(9)} or ${at(18)}',
         ),
         NoticeType.step => (
           Icons.checklist,
-          'When the week of a step is over, between 9:00 and 10:00',
+          'When the week of a step is over, between ${at(9)} and ${at(10)}',
         ),
         NoticeType.eveningCheck => (
           Icons.nightlight_outlined,
-          'Asks whether you were smoke-free, between 20:00 and 21:00 on days '
+          'Asks whether you were smoke-free, between ${at(20)} and ${at(21)} on days '
               'you logged nothing',
         ),
         NoticeType.milestone => (
           Icons.flag_outlined,
           'Good news, such as '
               '${app.smokeFreeDays == null ? 'fewer years lost' : '7 smoke-free days'}'
-              ', between 9:00 and 10:00',
+              ', between ${at(9)} and ${at(10)}',
         ),
         NoticeType.air => (
           Icons.masks_outlined,
@@ -260,8 +263,28 @@ class SettingsScreen extends ConsumerWidget {
               _Group([
                 _LungStatus(app),
                 _NextPrice(app),
+                ListTile(
+                  leading: const Icon(Icons.card_giftcard),
+                  title: const Text('Gift a lung'),
+                  subtitle: Text(switch (app.gifts
+                      .where((g) => g.state == GiftState.unused)
+                      .length) {
+                    0 => 'Send someone a lung, as a card with a code',
+                    final waiting => '$waiting not used yet',
+                  }),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/gifts'),
+                ),
+                if (app.owned.canUseGift)
+                  ListTile(
+                    leading: const Icon(Icons.confirmation_number_outlined),
+                    title: const Text('Use a gift code'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/gift'),
+                  ),
                 const RestorePurchase(asTile: true),
               ]),
+              if (app.owned.giftCode case final own?) OwnGiftCode(own),
             ],
             const SectionTitle('Your data'),
             _Group([

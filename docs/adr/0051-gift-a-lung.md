@@ -1,6 +1,6 @@
 # ADR-0051: Gifting a lung
 
-**Status:** Accepted · 2026-12-25 · Extends ADR-0035 · Ticket [45](../tickets/45-gift-a-lung.md)
+**Status:** Accepted · 2026-12-25 · Extends ADR-0035 · How it works in ADR-0054 · Ticket [45](../tickets/45-gift-a-lung.md)
 
 ## Context
 The owner wants people to buy a lung for someone else and send it as a gift card. The price of a lung goes up after each crisis (ADR-0035), so a gift at a fixed price could become a way around that.

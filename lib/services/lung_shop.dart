@@ -24,7 +24,8 @@ abstract interface class LungShop {
   bool get available;
 
   /// In the user's currency, as the store writes them. Throws when the store
-  /// cannot be reached, or does not know one of them.
+  /// cannot be reached, or does not know one of them. Only the gift may be
+  /// missing: lungs are sold without it.
   Future<Map<LungItem, String>> prices();
 
   /// Shows the store's own payment screen.

@@ -196,6 +196,28 @@ Future<void> main(List<String> args) async {
     'DO NOT RELEASE, unless they are only missing. Send the database setup '
         'with: npx supabase db push --remote',
   );
+  // Gifts (ADR-0054).
+  final typed = await ask('POST', 'functions/v1/purchases', ann.token, {
+    ...nothing,
+    'code': 'CHECK-CHECK',
+  });
+  report(
+    'The server knows gift codes, and believes no made-up one',
+    typed.status == 200 && jsonEncode(typed.body).contains('"code":"wrong"'),
+    'It said: ${typed.status} ${typed.body}. Send it with: '
+        'npx supabase db push --remote, then '
+        'npx supabase functions deploy purchases --use-api',
+  );
+  report(
+    'Nobody uses a gift past the server',
+    await refused('POST', 'rest/v1/rpc/use_gift', ann.token, {
+      'gift': ann.id,
+      'receiver': ann.id,
+      'own_code': 'x',
+    }),
+    'DO NOT RELEASE, unless it is only missing. Send the database setup with: '
+        'npx supabase db push --remote',
+  );
   // What the server can only find out by asking a store, with a made-up number.
   for (final (store, item, secret) in [
     ('google', 'Google Play', 'GOOGLE_PLAY_SERVICE_ACCOUNT'),

@@ -260,16 +260,18 @@ String shortDate(int day) {
   return '${d.day} ${_months[d.month - 1]}';
 }
 
-/// "14:20", from the minutes since midnight.
-String clock(int minutes) =>
-    '${minutes ~/ 60}:${'${minutes % 60}'.padLeft(2, '0')}';
-
-/// "14:20", or "2:20 PM" where the device's clock is set that way.
-String clockTime(DateTime at, {required bool clock24}) {
-  if (clock24) return clock(at.hour * 60 + at.minute);
-  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
-  return '${clock(hour * 60 + at.minute)} ${at.hour < 12 ? 'AM' : 'PM'}';
+/// "14:20", or "2:20 PM" where the device's clock is set that way, from the
+/// [minutes] since midnight.
+String clock(int minutes, {required bool clock24}) {
+  final hour = minutes ~/ 60, rest = '${minutes % 60}'.padLeft(2, '0');
+  if (clock24) return '$hour:$rest';
+  return '${hour % 12 == 0 ? 12 : hour % 12}:$rest '
+      '${hour % 24 < 12 ? 'AM' : 'PM'}';
 }
+
+/// The time of day of [at], as [clock] says it.
+String clockTime(DateTime at, {required bool clock24}) =>
+    clock(at.hour * 60 + at.minute, clock24: clock24);
 
 /// "1 to 7 Mar 2026", or "29 Dec 2026 to 4 Jan 2027": nothing is said twice.
 String dateSpan(int from, int to) {

@@ -39,11 +39,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   bool get _sells => ref.read(servicesProvider).shop.available;
 
-  /// Only what this version of the app sells has free days.
+  /// Only what this version of the app sells has free days, and only some
+  /// devices can notify, so that the last question fills the bar everywhere.
   List<_Step> get _steps => [
     for (final step in _Step.values)
-      if (step != _Step.trial || _sells) step,
+      if (switch (step) {
+        _Step.trial => _sells,
+        _Step.reminders => _asksAboutNotices,
+        _ => true,
+      })
+        step,
   ];
+
+  bool get _asksAboutNotices =>
+      ref.read(servicesProvider).reminders.available &&
+      (_smokes != false || _hasAirAlerts);
 
   void _doesNotSmoke() {
     _smokes = false;
@@ -107,8 +117,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _askOrFinish() async {
-    if (ref.read(servicesProvider).reminders.available &&
-        (_smokes! || _hasAirAlerts)) {
+    if (_asksAboutNotices) {
       _go(_Step.reminders);
     } else {
       await _finish();
@@ -427,6 +436,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ? _startTrial
             : _askOrFinish,
         child: Text(free ? 'Start $trialDays free days' : 'Continue'),
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        'Got a lung as a gift? You can enter its code in Settings right after '
+        'this.',
+        textAlign: TextAlign.center,
       ),
       const SizedBox(height: 12),
       RestorePurchase(onDone: () {}),

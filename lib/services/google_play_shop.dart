@@ -60,10 +60,11 @@ class GooglePlayShop implements LungShop {
     final answer = await _play
         .queryProductDetails({for (final item in LungItem.values) item.id})
         .timeout(storePatience);
-    if (answer.error != null || answer.notFoundIDs.isNotEmpty) {
+    final missing = {...answer.notFoundIDs}..remove(LungItem.gift.id);
+    if (answer.error != null || missing.isNotEmpty) {
       throw Exception(
         'Google Play has no prices: '
-        '${answer.error?.message ?? 'it does not know ${answer.notFoundIDs}'}',
+        '${answer.error?.message ?? 'it does not know $missing'}',
       );
     }
     return {
@@ -74,7 +75,8 @@ class GooglePlayShop implements LungShop {
 
   @override
   Future<Payment> buy(LungItem item) async {
-    final product = (await _products())[item]!;
+    final product = (await _products())[item];
+    if (product == null) return Payment.failed;
     final paying = _paying = Completer();
     try {
       final isOpen = await _play.buyConsumable(

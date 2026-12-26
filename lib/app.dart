@@ -14,6 +14,7 @@ import 'ui/catch_up_screen.dart';
 import 'ui/compare_screen.dart';
 import 'ui/craving_screen.dart';
 import 'ui/explore_screen.dart';
+import 'ui/gifts_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/looks_screen.dart';
 import 'ui/memorial_screen.dart';
@@ -27,6 +28,7 @@ import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/trends_screen.dart';
 import 'ui/triggers_screen.dart';
+import 'ui/use_code_screen.dart';
 import 'ui/week_summary_screen.dart';
 import 'ui/words.dart';
 
@@ -61,8 +63,9 @@ class _AppState extends ConsumerState<_App> {
   String? _tapped;
   var _followed = false;
 
-  /// The page of the browser's address when the app was opened there. It waits
-  /// until the lung is loaded.
+  /// The page of the browser's address when the app was opened there, or a link
+  /// to a gift. It waits until the lung is loaded, and a gift until there is
+  /// one.
   String? _opened;
 
   /// Screens that show nothing without a living lung.
@@ -80,15 +83,19 @@ class _AppState extends ConsumerState<_App> {
     redirect: (context, state) {
       final path = state.uri.path;
       const gates = {'/loading', '/welcome', '/catch-up', '/memorial'};
-      if (_phase.value == null && path != '/' && !gates.contains(path)) {
-        _opened = '${state.uri}';
+      if (_phase.value == null && path != '/' && !gates.contains(path) ||
+          path == '/gift' && !_canGoTo(path)) {
+        // Without the app's own name in front, which only links have.
+        _opened = Uri(path: path, query: state.uri.query).toString();
       }
       return switch (_phase.value) {
         null => path == '/loading' ? null : '/loading',
         AppPhase.onboarding => path == '/welcome' ? null : '/welcome',
         AppPhase.catchUp => path == '/catch-up' ? null : '/catch-up',
         AppPhase.dead =>
-          path == '/memorial' || path == '/new-lung' ? null : '/memorial',
+          const {'/memorial', '/new-lung', '/gift'}.contains(path)
+              ? null
+              : '/memorial',
         AppPhase.noLung =>
           gates.contains(path) || _aboutTheLung.contains(path) ? '/' : null,
         AppPhase.alive => gates.contains(path) ? '/' : null,
@@ -118,6 +125,28 @@ class _AppState extends ConsumerState<_App> {
               : null;
         },
         pageBuilder: (_, state) => fadePage(state, const NewLungScreen()),
+      ),
+      GoRoute(
+        path: '/gift',
+        pageBuilder: (_, state) => fadePage(
+          state,
+          UseCodeScreen(
+            // Another link while it is open starts again.
+            key: ValueKey(state.uri.query),
+            code: state.uri.queryParameters['code'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/gifts',
+        pageBuilder: (_, state) => fadePage(state, const GiftsScreen()),
+      ),
+      GoRoute(
+        path: '/gift-card',
+        pageBuilder: (_, state) => fadePage(
+          state,
+          GiftCardScreen(giftId: state.uri.queryParameters['id']),
+        ),
       ),
       GoRoute(
         path: '/explore',
@@ -240,6 +269,10 @@ class _AppState extends ConsumerState<_App> {
   bool get _canFollow =>
       _phase.value == AppPhase.alive || _phase.value == AppPhase.noLung;
 
+  /// Also after a death, when someone may have a gift for them.
+  bool _canGoTo(String path) =>
+      _canFollow || path == '/gift' && _phase.value == AppPhase.dead;
+
   void _followTap() {
     final path = _tapped;
     if (path == null || _followed) return;
@@ -268,9 +301,11 @@ class _AppState extends ConsumerState<_App> {
       _phase.value = next.value?.phase;
       if (_phase.value != null) {
         final opened = _opened;
-        _opened = null;
-        // Questions about the lung come first, and lead home afterwards.
-        if (opened != null && _canFollow) _router.go(opened);
+        final path = opened == null ? null : Uri.parse(opened).path;
+        // Questions about the lung come first, and lead home afterwards. Only
+        // a gift waits for them.
+        if (path != '/gift' || _canGoTo('/gift')) _opened = null;
+        if (path != null && _canGoTo(path)) _router.go(opened!);
       }
       if (!_canFollow) {
         _followed = false;

@@ -8,8 +8,9 @@ const pictureName = 'FeFu.png';
 /// gets it.
 abstract interface class PictureSharer {
   /// False when it does not open: some browsers have none. [from] is the
-  /// button for it, which the menu points at on an iPad.
-  Future<bool> share(Uint8List png, {required Rect from});
+  /// button for it, which the menu points at on an iPad. [text] goes along with
+  /// the picture, where the app that gets it takes both.
+  Future<bool> share(Uint8List png, {required Rect from, String? text});
 
   /// Deletes the copy that the menu needed.
   Future<void> forget();

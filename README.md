@@ -96,7 +96,7 @@ First choose a paid plan for the air data (ticket [29](docs/tickets/29-paid-air-
 
 1. In the [Play Console](https://play.google.com/console/), open Settings, Payments profile, and fill in your bank and tax details. Apply for the 15% service fee.
 2. Upload a signed build to a test track, such as internal testing. Items can only be made after that.
-3. Under Monetize with Play, Products, One-time products, make `lung_1`, `lung_2`, `lung_3`, `lung_4` and `lung_more`. Copy the IDs exactly: they can never be changed. Give each one way to buy it, its price for each country, and activate it. The app shows no price until all five are active.
+3. Under Monetize with Play, Products, One-time products, make `lung_1`, `lung_2`, `lung_3`, `lung_4`, `lung_more` and `lung_gift`, which costs the same as `lung_1`. Copy the IDs exactly: they can never be changed. Give each one way to buy it, its price for each country, and activate it. The app shows no price until the five lungs are active, and sells gifts once the last one is.
 4. Under Settings, License testing, add the Google accounts of your test buyers. They pay nothing.
 5. Make the server's key:
    - In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts?project=fefu-37eaf), turn on the **Google Play Android Developer API** and create a service account named `purchases`, without any role.
@@ -111,7 +111,7 @@ First choose a paid plan for the air data (ticket [29](docs/tickets/29-paid-air-
 ### App Store
 
 1. In [App Store Connect](https://appstoreconnect.apple.com/), under Business, accept the Paid Apps agreement and fill in your bank and tax details. Apply for the [Small Business Program](https://developer.apple.com/app-store/small-business-program/).
-2. In the app, under In-App Purchases, make the same five items: `lung_1` to `lung_4` as **Non-Consumable**, `lung_more` as **Consumable**. Then `trial_7_days` as Non-Consumable, free, with the name **7-day Trial**.
+2. In the app, under In-App Purchases, make the same items: `lung_1` to `lung_4` as **Non-Consumable**, `lung_more` and `lung_gift` as **Consumable**. Then `trial_7_days` as Non-Consumable, free, with the name **7-day Trial**.
 3. Under Users and Access, Integrations, In-App Purchase, make a key. Apple lets you download it only once. In Supabase, add three secrets: `APPLE_PURCHASE_ISSUER_ID`, `APPLE_PURCHASE_KEY_ID`, and `APPLE_PURCHASE_KEY` with the whole content of the `.p8` file. Then delete the file.
 4. Under Users and Access, Sandbox, add test buyers.
 5. On the Mac, add the capability **In-App Purchase** to the app in Xcode.
@@ -123,6 +123,10 @@ First choose a paid plan for the air data (ticket [29](docs/tickets/29-paid-air-
 3. Try it with a test buyer: the list is in ticket [42](docs/tickets/42-buy-first-lung.md).
 
 A lung that starts while selling is off stays free until it dies.
+
+### Links on gift cards
+
+A gift is sent as a card with a code, and with a link if you fill in `WEB_ADDRESS` in `server.json`: where `scripts/deploy.sh web` puts the web app, such as `https://example.com`, without a slash at the end. The page behind the link is `web/gift/index.html` and goes online with the web app. Open the address followed by `/gift/#K7QD-4MXP-9TRA` to see it ([ADR-0054](docs/adr/0054-how-gifts-work.md)).
 
 ## Sign the Android app
 

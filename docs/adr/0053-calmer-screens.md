@@ -14,4 +14,4 @@ Features were added one by one, each with a card of its own. The Plan had up to 
 
 ## Consequences
 - Nothing was taken away, but a few things need one more tap: choosing a goal, the 30-day chart, switching off a type of notification, and the look.
-- The store pictures of Home, the Plan and Trends show the screens from before (`docs/todo.md`).
+- The App Store pictures of Home, the Plan and Trends show the screens from before (`docs/todo.md`).

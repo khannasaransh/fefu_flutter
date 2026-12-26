@@ -224,6 +224,26 @@ void main() {
     expect('$lines', isNot(contains(claim.token)));
   });
 
+  test('says what was given and what was a gift', () async {
+    final server = FakeServer();
+    FakeCloud phone() => FakeCloud(server, () => now);
+    final cloud = phone(), giver = phone();
+    await giver.connect();
+    final paid = [server.pay(LungItem.gift, now)];
+    final gift = (await giver.settlePurchases(paid, [], take: false)).gifts;
+    await store.settlePurchases(cloud, [server.pay(LungItem.gift, now)]);
+    await store.settlePurchases(cloud, [], code: gift.single.code);
+    expect(
+      [for (final l in await exported()) '${l[2]}: ${l[3]}'],
+      containsAll([
+        'A gift from you: Paid on 1 Mar 2026. Code: GAVE-AWAY-0001. '
+            'Not used yet',
+        'Purchase: A lung as a gift. Used on 1 Mar 2026. '
+            'Your own code, which brings it back: 0WNC-0DE0-0000',
+      ]),
+    );
+  });
+
   test('so do the things that happen to the lung', () async {
     final day = dayOf(DateTime(2026, 3, 2));
     RecordRow row(String id, String kind, Map<String, Object?> payload) =>

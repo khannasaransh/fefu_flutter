@@ -29,18 +29,21 @@ SHOTS = [
     ("smog", "Air as bad as 6 cigarettes",
      "Fine-particle pollution as a rough cigarette count.",
      ("#c39d62", "#eedfc2"), "#38260c"),
-    ("city", "What if you lived elsewhere?",
-     "Your own days, in the air of another city.",
-     ("#b9c4f2", "#eceffd"), "#1d2550"),
+    ("craving", "Get through a craving together",
+     "One small thing to do, until it passes.",
+     ("#ffc4b8", "#fff0ea"), "#4a1826"),
     ("week", "One small step a week",
      "Made for your habits, and easy to change.",
-     ("#cdd8d0", "#86a3a0"), "#142c2b"),
-    ("plan", "See what would help most",
-     "Quit, cut down or filter the air: compared for you.",
      ("#9fdcc4", "#e3f6ec"), "#0c3b34"),
     ("trends", "Cut down, and watch it heal",
      "Ten days pass for your lung every real day.",
      ("#ff9d86", "#ffe0cf"), "#4a1826"),
+    ("city", "What if you lived elsewhere?",
+     "Your own days, in the air of another city.",
+     ("#b9c4f2", "#eceffd"), "#1d2550"),
+    ("looks", "Six lungs to choose from",
+     "And six places for them to live in.",
+     ("#ffd66b", "#fff4cf"), "#3d2c05"),
     ("inside", "Look inside, in 3D",
      "Turn it, zoom in, and tap a part to see what it does.",
      ("#0a3a34", "#1c8071"), "#eafff6"),
@@ -54,6 +57,9 @@ FORMATS = {
     "tablet-7": ("google-play/tablet-7", (1920, 1080), "tablet7", (960, 600)),
     "tablet-10": ("google-play/tablet-10", (2560, 1440), "tablet10", (1280, 800)),
 }
+
+# Apple wants store pictures that suit a four-year-old (guideline 2.3.8).
+NOT_FOR_APPLE = {"craving"}
 
 CSS = f"""
 @font-face {{ font-family: R; font-weight: 500; src: url({(FONTS / 'roboto-medium.ttf').as_uri()}) }}
@@ -112,11 +118,19 @@ def specks(w, h, count, colour, seed=3, box=(0, 0, 1, 1), clear=None):
     )
 
 
+def photo(name):
+    """Chrome would show a missing one as an empty screen."""
+    path = RAW / f"{name}.png"
+    if not path.exists():
+        raise SystemExit(f"{path} is missing. Run: flutter test tool/store/capture.dart")
+    return path.as_uri()
+
+
 def fefu(mood, x, floor, size):
     """Standing on [floor], with [x] its middle. It fills 89% of its picture's
     width, and its feet are 85% of the way down."""
     return (
-        f'<img class="a" src="{(RAW / f"fefu-{mood}.png").as_uri()}" '
+        f'<img class="a" src="{photo(f"fefu-{mood}")}" '
         f'style="width:{size:.0f}px;left:{x - size / 2:.0f}px;top:{floor - size * .85:.0f}px">'
     )
 
@@ -140,7 +154,7 @@ def device(shot, kind, units, x, y, width):
         f'height:{height:.1f}px;border-radius:{radius + edge:.1f}px;'
         f'box-shadow:0 {30 * k:.0f}px {70 * k:.0f}px #0a1a1850">'
         f'<div class="screen" style="inset:{edge:.1f}px;border-radius:{radius:.1f}px">'
-        f'<img src="{(RAW / f"{kind}-{shot}.png").as_uri()}">{bar}</div></div>'
+        f'<img src="{photo(f"{kind}-{shot}")}">{bar}</div></div>'
     )
     return html, height
 
@@ -153,15 +167,14 @@ def words(headline, line, ink, x, y, width, size, align="center"):
     )
 
 
-def portrait(i, w, h, kind, units):
-    shot, headline, line, _, ink = SHOTS[i]
+def portrait(shot, headline, line, ink, w, h, kind, units):
     phone = units[0] < 500
     tall = h / w > 2
     size = w * (.098 if phone else .072)
     wide = w * (.84 if tall else .76 if phone else .8)
     left = (w - wide) / 2
     top = h * (.215 if tall else .245 if phone else .24)
-    if shot == "trends":
+    if shot in ("trends", "looks"):
         top += w * (.13 if phone else .115)
     back = front = ""
     text = words(headline, line, ink, w * .07, h * (.052 if tall else .045), w * .86, size)
@@ -175,11 +188,13 @@ def portrait(i, w, h, kind, units):
     elif shot == "trends":
         for mood, at in (("sick", .24), ("uneasy", .5), ("happy", .76)):
             back += fefu(mood, w * at, top + 4, w * (.225 if phone else .17))
+    elif shot == "looks":
+        for look, at in (("fefu", .16), ("sprout", .33), ("duo", .5), ("nova", .67), ("frost", .84)):
+            back += fefu(f"as-{look}", w * at, top + 4, w * (.19 if phone else .15))
     return back + text + device(shot, kind, units, left, top, wide)[0] + front
 
 
-def landscape(i, w, h, kind, units):
-    shot, headline, line, _, ink = SHOTS[i]
+def landscape(shot, headline, line, ink, w, h, kind, units):
     wide, left = w * .635, w * .34
     height = device(shot, kind, units, 0, 0, wide)[1]
     top = (h - height) / 2
@@ -189,8 +204,11 @@ def landscape(i, w, h, kind, units):
         back = clouds(w, h, .64, 9, .5) + clouds(w, h, .8, 5)
     elif shot == "smog":
         back = specks(w, h, 150, "#5f411a", clear=(.02, .16, .34, .56))
-    elif shot == "plan":
+    elif shot == "week":
         front = fefu("content", w * .165, h * .93, w * .22)
+    elif shot == "looks":
+        for look, at in (("fefu", .075), ("sprout", .17), ("frost", .265)):
+            front += fefu(f"as-{look}", w * at, h * .9, w * .1)
     elif shot == "trends":
         for mood, at, size in (("sick", .072, .092), ("uneasy", .165, .1), ("happy", .264, .108)):
             front += fefu(mood, w * at, h * .9, w * size)
@@ -235,12 +253,22 @@ def main(only):
         if only and key not in only:
             continue
         draw = portrait if h > w else landscape
-        for i, shot in enumerate(SHOTS):
-            out = OUT / folder / f"{i + 1}-{shot[0]}.png"
-            add(f"{key}-{shot[0]}", draw(i, w, h, kind, units), w, h, shot[3], out)
+        shots = [
+            s for s in SHOTS
+            if not (folder.startswith("app-store") and s[0] in NOT_FOR_APPLE)
+        ]
+        for i, (shot, headline, line, sky, ink) in enumerate(shots):
+            out = OUT / folder / f"{i + 1}-{shot}.png"
+            body = draw(shot, headline, line, ink, w, h, kind, units)
+            add(f"{key}-{shot}", body, w, h, sky, out)
     if not only or "feature" in only:
         out = OUT / "google-play/feature-graphic-1024x500.png"
         add("feature", feature(), 1024, 500, ("#fff", "#fff"), out)
+    # A picture that is no longer made must not be uploaded by mistake. The
+    # graphic for the top of the page has a folder to itself.
+    for folder in {out.parent for _, out, _, _ in jobs if out.parent != OUT / "google-play"}:
+        for old in folder.glob("*.png"):
+            old.unlink()
     shoot(jobs)
     # Neither store takes transparency here.
     for _, out, w, h in jobs:

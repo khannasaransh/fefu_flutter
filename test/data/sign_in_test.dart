@@ -294,6 +294,22 @@ void main() {
       expect((await phone.store.load()).phase, AppPhase.catchUp);
     });
 
+    test('gifts stay, whichever lung goes', () async {
+      final claim = server.pay(LungItem.gift, DateTime(2026, 3, 9));
+      await phone.store.settlePurchases(phone.cloud, [claim]);
+      await phone.signIn('ann', keep: Keep.there);
+      expect(await phone.lung, 'Old');
+      final kept = (await phone.store.load()).gifts.single;
+      // Another account has it now, and only this phone can tell the server.
+      server.payments[claim.token] = (
+        purchase: server.payments[claim.token]!.purchase,
+        account: null,
+      );
+      await phone.store.settlePurchases(phone.cloud, []);
+      expect(server.payments[claim.token]!.account, phone.cloud.accountId);
+      expect((await phone.store.load()).gifts.single.code, kept.code);
+    });
+
     for (final (step, keep) in [
       ('open', Keep.there),
       ('pull', Keep.there),

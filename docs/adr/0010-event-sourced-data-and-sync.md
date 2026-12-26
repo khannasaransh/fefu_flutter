@@ -6,7 +6,7 @@
 - Only **raw, append-only records** are stored: smoke logs, smoke-free confirmations, catch-up counts, location samples, onboarding/settings changes, lung starts and deaths.
 - **Lung state is never stored as the source of truth.** It is recalculated the same way every time from the records plus air-quality history. It may be cached locally for speed.
 - **Local database: drift** (SQLite; also runs on web).
-- **Sync:** custom push/pull of append-only rows to Supabase Postgres. Rows are never edited, so devices cannot conflict.
+- **Sync:** custom push/pull of append-only rows to Supabase Postgres. Rows are never edited, so devices cannot conflict. Some rows are written by themselves and have the same id on every phone: a payment, a death, a milestone. Two phones can note the same one at different times, before either has sent it. Then the one that reached the server first counts everywhere (2026-12-26).
 - **Location source:** the **phone** is the primary device. Only mobile devices add location samples; desktop and web use the latest synced location.
 
 ## Consequences

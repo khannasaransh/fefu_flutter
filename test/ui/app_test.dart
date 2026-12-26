@@ -38,6 +38,7 @@ void main() {
   late FakeGoogle google;
   late LungShop shop;
   late AppStore store;
+  late String webAddress;
 
   // The map that comes with the app.
   final land = LandMap(
@@ -68,8 +69,9 @@ void main() {
     homeWidget = FakeHomeWidget();
     files = FakeFileSaver();
     pictures = FakePictureSharer();
-    cloud = FakeCloud();
+    cloud = FakeCloud(null, () => now);
     google = FakeGoogle();
+    webAddress = '';
     shop = const NoLungShop();
     store = AppStore(
       db: db,
@@ -105,6 +107,7 @@ void main() {
           googleAccounts: google,
           shop: shop,
           cloud: cloud,
+          webAddress: webAddress,
         ),
       ),
     );
@@ -261,6 +264,9 @@ void main() {
       await tap(tester, 'Yes');
       await type(tester, '5');
       await tap(tester, 'Continue');
+      final bar = find.byType(LinearProgressIndicator);
+      final done = tester.widget<LinearProgressIndicator>(bar).value;
+      expect(done, 1, reason: 'the last question here');
       await tap(tester, 'Use my location');
       expect(find.text('Hold to log one'), findsOneWidget);
       await go(tester, 'Settings');
@@ -871,6 +877,19 @@ void main() {
       await tap(tester, 'All parts');
       await tap(tester, 'Trachea (windpipe)');
       expect(find.textContaining('Smoke and dirty air'), findsOneWidget);
+    });
+
+    testWidgets('turning the phone keeps the part that was picked', (
+      tester,
+    ) async {
+      await explore(tester);
+      await tap(tester, 'All parts');
+      await tap(tester, 'Trachea (windpipe)');
+      final lung = tester.state(find.byType(Lung3D));
+      tester.view.physicalSize = const Size(900, 400);
+      await tester.pumpAndSettle();
+      expect(find.text('Trachea (windpipe)'), findsOneWidget);
+      expect(tester.state(find.byType(Lung3D)), same(lung));
     });
 
     testWidgets('the heart is not left hiding behind the lobes', (
@@ -1823,6 +1842,37 @@ void main() {
       });
     }
 
+    for (final (clock24, step, cleanest, notice) in const [
+      (false, '9:30 AM', '2:00 PM to 5:00 PM', '8:00 PM and 9:00 PM'),
+      (true, '9:30', '14:00 to 17:00', '20:00 and 21:00'),
+    ]) {
+      testWidgets('says every time as a phone with '
+          '${clock24 ? 24 : 12} hours does', (tester) async {
+        tester.platformDispatcher.alwaysUse24HourFormatTestValue = clock24;
+        now = DateTime(2026, 3, 8, 9);
+        air.shape = (h) =>
+            switch (DateTime.fromMillisecondsSinceEpoch(h * 3600000).hour) {
+              14 || 15 || 16 => 0.4,
+              _ => 1.5,
+            };
+        await live(baseline: 10);
+        await store.acceptStep(
+          const WeekStep(StepKind.laterStart, days: 5, target: 570),
+        );
+        await store.refreshAir();
+        await open(tester);
+        await go(tester, 'Plan');
+        expect(
+          find.text('No cigarette before $step on 5 of 7 days'),
+          findsOneWidget,
+        );
+        expect(find.text('Cleanest air: $cleanest'), findsOneWidget);
+        await go(tester, 'Settings');
+        await tap(tester, 'What you are told');
+        expect(find.textContaining('between $notice on days'), findsOneWidget);
+      });
+    }
+
     group('on a small phone the step is there without scrolling', () {
       Future<void> sees(WidgetTester tester, String step) async {
         await open(tester);
@@ -2183,6 +2233,35 @@ void main() {
       expect(find.text('₹400'), findsOneWidget);
     });
 
+    for (final (size, words) in const [
+      (Size(320, 568), 2.0),
+      (Size(568, 320), 1.0),
+      (Size(568, 320), 2.0),
+      (Size(640, 360), 1.3),
+    ]) {
+      testWidgets('home fits in $size with text at $words, with a paused lung '
+          'and with none', (tester) async {
+        Future<void> look(String button) async {
+          tester.platformDispatcher.textScaleFactorTestValue = words;
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text(button));
+          await tester.pumpAndSettle();
+          expect(find.text(button).hitTestable(), findsOneWidget);
+        }
+
+        await pause(tester);
+        await look('See options');
+        await tap(tester, 'See options');
+        await tap(tester, 'Buy for ₹200');
+        await die(DeathCause.crisis);
+        await open(tester);
+        await tap(tester, 'Continue');
+        await tap(tester, 'Not now');
+        await look('New lung');
+      });
+    }
+
     testWidgets('going back from the store costs nothing', (tester) async {
       await pause(tester);
       await tap(tester, 'See options');
@@ -2321,6 +2400,269 @@ void main() {
       await tap(tester, 'Start again');
       expect(find.text('Today Second Wind has breathed'), findsOneWidget);
       expect((await store.load()).owned.isBought, isTrue);
+    });
+
+    /// Someone else has paid for a gift. Gives its payment and its code.
+    Future<(StoreClaim, String)> gift() async {
+      final claim = cloud.server.pay(LungItem.gift, now);
+      final giver = FakeCloud(cloud.server, () => now);
+      await giver.connect();
+      final answer = await giver.settlePurchases([claim], [], take: false);
+      return (claim, answer.gifts.last.code);
+    }
+
+    /// The link on the page of a gift.
+    Future<void> openLink(WidgetTester tester, String code) async {
+      final message = const JSONMethodCodec().encodeMethodCall(
+        MethodCall('pushRouteInformation', {
+          'location': 'fefu://app/gift?code=$code',
+          'state': null,
+        }),
+      );
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        message,
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a gift is bought, made into a card and sent', (tester) async {
+      webAddress = 'https://fefu.example';
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Gift a lung');
+      expect(find.text('₹200, once'), findsOneWidget);
+      expect(find.textContaining('has not bought a lung or used'), findsOne);
+      expect(find.textContaining('A lung can die'), findsOneWidget);
+      await tap(tester, 'Buy for ₹200');
+      expect(till.asked, [LungItem.gift]);
+      expect(till.finished, hasLength(1));
+      expect(find.text('GAVE-AWAY-0000'), findsOneWidget);
+      // Nothing about the giver or their lung.
+      expect(find.textContaining('Puff'), findsNothing);
+
+      await tap(tester, 'Sprout');
+      await type(tester, 'Breathe well, Mia!');
+      expect(find.text('Breathe well, Mia!'), findsNWidgets(2));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Send'));
+        while (pictures.shared.isEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(
+        pictures.texts.single,
+        contains('https://fefu.example/gift/#GAVE-AWAY-0000'),
+      );
+      expect(pictures.texts.single, isNot(contains('Mia')));
+      final kept = [
+        for (final r in await store.records()) r.payload,
+        for (final r in cloud.rows.values) r.payload,
+      ];
+      expect(kept.where((p) => p.contains('Mia')), isEmpty);
+
+      await tapTip(tester, 'Close');
+      expect(find.text('Not used yet'), findsOneWidget);
+      // Paying for others changes nothing for oneself.
+      expect((await store.load()).owned.trialEnd, isNotNull);
+      await tapTip(tester, 'Close');
+      expect(find.text('1 not used yet'), findsOneWidget);
+    });
+
+    testWidgets('a gift that was paid when the app closed is not paid twice', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Gift a lung');
+      till.next = Payment.waiting;
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('do not pay again'), findsOneWidget);
+      till
+        ..claims.add(cloud.server.pay(LungItem.gift, now))
+        ..next = Payment.paid;
+      await tap(tester, 'Buy for ₹200');
+      expect(till.asked, hasLength(1));
+      expect(find.text('Your gift card'), findsOneWidget);
+      await tapTip(tester, 'Close');
+      expect(find.textContaining('Nothing was paid now'), findsOneWidget);
+    });
+
+    testWidgets('no gift is sold without the server, or without its price', (
+      tester,
+    ) async {
+      await live();
+      till.sellsGifts = false;
+      await open(tester);
+      await go(tester, 'Settings');
+      await tap(tester, 'Gift a lung');
+      expect(find.textContaining('cannot be reached now'), findsOneWidget);
+      till.sellsGifts = true;
+      await tap(tester, 'Try again');
+      cloud.offline = true;
+      await tap(tester, 'Buy for ₹200');
+      expect(find.textContaining('This needs a connection'), findsOneWidget);
+      expect(till.asked, isEmpty);
+    });
+
+    testWidgets('the giver sees that a gift was used or refunded', (
+      tester,
+    ) async {
+      await live();
+      final claims = [
+        cloud.server.pay(LungItem.gift, now),
+        cloud.server.pay(LungItem.gift, now),
+      ];
+      till.claims.addAll(claims);
+      await open(tester);
+      final other = FakeCloud(cloud.server, () => now);
+      await other.connect();
+      final code = (await store.load()).gifts.first.code;
+      await other.settlePurchases([], [], take: false, code: code);
+      cloud.server.refund(claims.last);
+      await go(tester, 'Settings');
+      await tap(tester, 'Gift a lung');
+      expect(find.text('Used'), findsOneWidget);
+      expect(find.text('Refunded'), findsOneWidget);
+      expect(find.text('Send'), findsNothing);
+    });
+
+    testWidgets('a paused lung goes on with a gift', (tester) async {
+      final (_, code) = await gift();
+      await pause(tester);
+      await tap(tester, 'See options');
+      await tap(tester, 'I have a gift code');
+      await type(tester, 'nonsense');
+      await tap(tester, 'Use the code');
+      expect(find.textContaining('no such code'), findsOneWidget);
+      cloud.offline = true;
+      await type(tester, code);
+      await tap(tester, 'Use the code');
+      expect(find.textContaining('needs a connection'), findsOneWidget);
+      cloud.offline = false;
+      // It works without the store on this phone.
+      till.offline = true;
+      await tap(tester, 'Use the code');
+      expect(find.text('Puff is yours'), findsOneWidget);
+      expect(find.text('0WNC-0DE0-0000'), findsOneWidget);
+      await tap(tester, 'Done');
+      expect(find.text('Puff is paused'), findsNothing);
+      expect(find.text('Today Puff has breathed'), findsOneWidget);
+      await go(tester, 'Settings');
+      expect(find.text('0WNC-0DE0-0000'), findsOneWidget);
+      expect(find.text('Use a gift code'), findsNothing);
+      await tap(tester, 'Delete my data');
+      expect(find.textContaining('0WNC-0DE0-0000.'), findsOneWidget);
+    });
+
+    testWidgets('the link of a used gift does not call it unused', (
+      tester,
+    ) async {
+      final (_, code) = await gift();
+      await live(baseline: 0);
+      await open(tester);
+      await openLink(tester, code);
+      await tap(tester, 'Use the code');
+      await tap(tester, 'Done');
+      await openLink(tester, code);
+      expect(find.textContaining('Your gift is in use'), findsOneWidget);
+      expect(find.textContaining('still unused'), findsNothing);
+    });
+
+    testWidgets('a gift that waits for its money does not stop a lung', (
+      tester,
+    ) async {
+      await pause(tester);
+      till.claims.add(
+        const StoreClaim(store: 'google', item: LungItem.gift, token: 'slow'),
+      );
+      await tap(tester, 'See options');
+      await tester.tap(find.textContaining('Buy').last);
+      await tester.pumpAndSettle();
+      expect(till.asked, [LungItem.first]);
+    });
+
+    testWidgets('someone who cannot use a gift is told why', (tester) async {
+      final (claim, code) = await gift();
+      await pause(tester);
+      final other = FakeCloud(cloud.server, () => now);
+      await other.connect();
+      await openLink(tester, code);
+      await other.settlePurchases([], [], take: false, code: code);
+      await tap(tester, 'Use the code');
+      expect(find.textContaining('was used already'), findsOneWidget);
+
+      final (back, second) = await gift();
+      cloud.server.refund(back);
+      await type(tester, second);
+      await tap(tester, 'Use the code');
+      expect(find.textContaining('was paid back'), findsOneWidget);
+
+      final (_, third) = await gift();
+      till.claims.add(cloud.server.pay(LungItem.first, now));
+      await type(tester, third);
+      await tap(tester, 'Use the code');
+      expect(find.textContaining('you can pass it on'), findsOneWidget);
+      expect(claim.item, LungItem.gift);
+    });
+
+    testWidgets('a link waits until a new user has set up', (tester) async {
+      final (_, code) = await gift();
+      await open(tester);
+      await openLink(tester, code);
+      expect(find.text('I understand'), findsOneWidget);
+      await tap(tester, 'I understand');
+      await type(tester, '30');
+      await tap(tester, 'Continue');
+      await tap(tester, 'No');
+      await tap(tester, 'Use my location');
+      expect(find.textContaining('Got a lung as a gift?'), findsOneWidget);
+      await tap(tester, 'Start 7 free days');
+      await tap(tester, 'Not now');
+      expect(find.text('Use a gift code'), findsOneWidget);
+      expect(find.text(code), findsOneWidget);
+      await tap(tester, 'Use the code');
+      expect(find.text('FeFu is yours'), findsOneWidget);
+      await tap(tester, 'Done');
+      expect(find.text('Today FeFu has breathed'), findsOneWidget);
+    });
+
+    testWidgets('after a death in the free days, a gift gives a new lung', (
+      tester,
+    ) async {
+      final (_, code) = await gift();
+      await live(baseline: 0);
+      await die(DeathCause.crisis);
+      await open(tester);
+      await openLink(tester, code);
+      await tap(tester, 'Use the code');
+      expect(find.text('A new lung is ready'), findsOneWidget);
+      await tap(tester, 'Name it');
+      await type(tester, 'Second Wind');
+      await tap(tester, 'Start again');
+      expect(find.text('Today Second Wind has breathed'), findsOneWidget);
+      expect((await store.load()).owned.isGift, isTrue);
+    });
+
+    testWidgets('a gift that was given back does not blame its receiver', (
+      tester,
+    ) async {
+      final (claim, code) = await gift();
+      await live(baseline: 0);
+      await open(tester);
+      await openLink(tester, code);
+      await tap(tester, 'Use the code');
+      await tap(tester, 'Done');
+      cloud.server.refund(claim);
+      now = now.add(const Duration(days: 9));
+      await open(tester);
+      await tap(tester, 'See options');
+      expect(find.textContaining('You did nothing wrong'), findsOneWidget);
+      expect(find.text('I have a gift code'), findsOneWidget);
     });
 
     testWidgets('after "Not now" all that is free still works', (tester) async {
@@ -4471,6 +4813,7 @@ void main() {
     for (final (size, text) in const [
       (Size(320, 568), 1.0),
       (Size(360, 640), 2.0),
+      (Size(568, 320), 2.0),
       (Size(851, 393), 1.0),
       (Size(1200, 900), 1.0),
     ]) {
@@ -4486,7 +4829,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(
             tester.getSize(find.byType(LungCharacter)).height,
-            greaterThan(60),
+            greaterThanOrEqualTo(150),
           );
           await tester.ensureVisible(find.text('Your week is over'));
           await tester.pumpAndSettle();

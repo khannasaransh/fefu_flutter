@@ -77,6 +77,10 @@ void main() {
   test('has no prices while an item is missing', () async {
     play.missing = ['lung_3'];
     await expectLater(shop.prices(), throwsException);
+    // Lungs are sold without gifts.
+    play.missing = ['lung_gift'];
+    expect((await shop.prices()).keys, LungItem.own);
+    expect(await shop.buy(LungItem.gift), Payment.failed);
   });
 
   for (final (what, said, payment) in [
