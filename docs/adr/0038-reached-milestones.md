@@ -22,7 +22,7 @@ These milestones are not the 30-day milestone of [ADR-0036](0036-final-goal-and-
 
 **Told once, and kept**
 - A milestone is stored when it is reached, like a death (ADR-0010). Late air data or a changed total never takes it away, and it is never told twice.
-- The home screen shows the latest one, in plain words and without a party, until it is closed or a week has passed. Trends keeps all of them, below "11 smoke-free days this month". It never says "0 days in a row".
+- The home screen shows the latest one, in plain words and without a party, until it is closed or a week has passed. Trends keeps all of them, below "11 smoke-free days this month". It never says "0 days in a row". Years that a lung won back stay there after it has died, but without "at this rate", which is over.
 - **A logged cigarette is never celebrated:** on a day with one, the news waits, and a notification for it is taken back.
 
 **Notifications**

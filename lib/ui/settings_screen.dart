@@ -33,33 +33,36 @@ class SettingsScreen extends ConsumerWidget {
       String label,
       double now,
       int max,
-      Future<void> Function(AppStore, double) save,
-    ) async {
+      Future<void> Function(AppStore, double) save, {
+      int? askAbove,
+    }) async {
       final n = await askNumber(
         context,
         title: title,
         label: label,
         initial: now.round(),
         max: max,
+        askAbove: askAbove,
       );
       if (n != null) await run((s) => save(s, n.toDouble()));
     }
 
     Future<void> pickScale() async {
+      final current = app.aqiScaleIsAuto ? null : app.aqiScale;
       final picked = await showDialog<(AqiScale?,)>(
         context: context,
         builder: (context) => SimpleDialog(
           title: const Text('Show AQI as'),
           children: [
             for (final scale in [null, ...AqiScale.values])
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, (scale,)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    scale == null ? 'Match my location' : scaleName(scale),
-                  ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                title: Text(
+                  scale == null ? 'Match my location' : scaleName(scale),
                 ),
+                selected: scale == current,
+                trailing: scale == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, (scale,)),
               ),
           ],
         ),
@@ -174,6 +177,7 @@ class SettingsScreen extends ConsumerWidget {
                   habits.baseline,
                   999,
                   (s, n) => s.updateHabits(baseline: n),
+                  askAbove: asksAbove(habits.baseline),
                 ),
               ),
               if (app.smokeFreeDays != null)

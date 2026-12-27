@@ -6,6 +6,9 @@ abstract interface class PlaceFinder {
   /// Shows questions only when [ask] is true.
   Future<Place?> current({required bool ask});
 
+  /// Whether the user allows it in a browser, page by page.
+  bool get isBrowser;
+
   /// Whether [openSettings] works here.
   bool get hasSettings;
 

@@ -212,6 +212,9 @@ class _AppState extends ConsumerState<_App> {
   @override
   void initState() {
     super.initState();
+    // A web page that is loaded again stays where it was, also on a screen that
+    // was opened on top of another.
+    GoRouter.optionURLReflectsImperativeAPIs = true;
     void refresh() => ref.read(appProvider.notifier).refresh();
     _lifecycle = AppLifecycleListener(
       onResume: refresh,
@@ -305,7 +308,14 @@ class _AppState extends ConsumerState<_App> {
         // Questions about the lung come first, and lead home afterwards. Only
         // a gift waits for them.
         if (path != '/gift' || _canGoTo('/gift')) _opened = null;
-        if (path != null && _canGoTo(path)) _router.go(opened!);
+        // A page that the browser brings back later goes on with a craving, but
+        // must not start one: that is stored.
+        final app = next.requireValue;
+        final startsCraving =
+            opened == '/craving' && app.cravings.underWayAt(app.at) == null;
+        if (path != null && _canGoTo(path) && !startsCraving) {
+          _router.go(opened!);
+        }
       }
       if (!_canFollow) {
         _followed = false;

@@ -79,6 +79,9 @@ class DevicePlaces implements PlaceFinder {
   }
 
   @override
+  bool get isBrowser => kIsWeb;
+
+  @override
   bool get hasSettings =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||

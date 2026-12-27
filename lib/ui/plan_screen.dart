@@ -7,6 +7,7 @@ import '../app_controller.dart';
 import '../data/app_store.dart';
 import 'breathe_screen.dart';
 import 'craving_screen.dart';
+import 'day_first.dart';
 import 'goal_card.dart';
 import 'health_chart.dart';
 import 'if_then_sheet.dart';
@@ -64,6 +65,7 @@ class PlanScreen extends ConsumerWidget {
         firstDate: dayStart(today + 1),
         initialDate: dayStart(plan.stopDay ?? today + 7),
         lastDate: dayStart(today + longestWait),
+        builder: (_, picker) => DayFirst(child: picker!),
       );
       if (picked == null) return false;
       await run((s) => s.planSmoking(PlanAction.quit, on: dayOf(picked)));

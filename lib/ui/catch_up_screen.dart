@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
 import 'enter_key.dart';
+import 'number_dialog.dart';
 import 'theme.dart';
 
 class CatchUpScreen extends ConsumerStatefulWidget {
@@ -16,13 +17,17 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
   int? _perDay;
 
   /// Enter can come before the last key is drawn, so this looks again.
-  void _answer() {
-    if (_perDay case final perDay?) {
-      ref
-          .read(appProvider.notifier)
-          .run((s) => s.answerCatchUp(perDay.toDouble()));
-    }
+  Future<void> _answer() async {
+    final perDay = _perDay;
+    if (perDay == null) return;
+    if (!await isNoTypo(context, perDay, above: _askAbove) || !mounted) return;
+    await ref
+        .read(appProvider.notifier)
+        .run((s) => s.answerCatchUp(perDay.toDouble()));
   }
+
+  int get _askAbove =>
+      asksAbove(ref.read(appProvider).value?.habits.baseline ?? 0);
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +54,9 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
             ],
             decoration: const InputDecoration(labelText: 'Cigarettes a day'),
             onChanged: (v) => setState(() => _perDay = int.tryParse(v)),
-            onEditingComplete: stayUntil(_perDay != null),
+            onEditingComplete: stayUntil(
+              _perDay != null && _perDay! <= _askAbove,
+            ),
             onSubmitted: (_) => _answer(),
           ),
           const SizedBox(height: 24),

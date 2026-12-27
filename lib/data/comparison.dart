@@ -48,7 +48,7 @@ class CityAir {
 
   /// The first day of [lung] with air data on both sides. Without its own, the
   /// lung’s air would pass for clean. Null when there is no such day.
-  int? startsFor(Lung lung) => _wholeDays(lung)
+  int? startsFor(Lung lung) => _knownDays(lung)
       .where((d) => !d.airEstimated && pm25ByDay.containsKey(d.day))
       .firstOrNull
       ?.day;
@@ -125,7 +125,7 @@ class Comparison {
   final ComparedProtection n95;
   final ComparedProtection purifier;
 
-  /// How many days are over.
+  /// How many days are over. Ahead, that can be none.
   final int days;
 
   /// Whether the two show the next [planDays] days instead of those so far.
@@ -135,6 +135,11 @@ class Comparison {
 /// Today is left out: part of a day cannot be compared with a daily amount.
 List<ResolvedDay> _wholeDays(Lung lung) => lung.finishedDays;
 
+/// The days that say where the lung is. On its first day that is today, the
+/// only one there is.
+List<ResolvedDay> _knownDays(Lung lung) =>
+    lung.finishedDays.isEmpty ? lung.days : lung.finishedDays;
+
 typedef _Dose = ({double cigarettes, double wholeDay, double air, int steps});
 
 /// Lives the days of [lung] again with [perDay] cigarettes on each, in the air
@@ -142,19 +147,21 @@ typedef _Dose = ({double cigarettes, double wholeDay, double air, int steps});
 /// and everything else as it was. Asked about nothing, it takes none a day, or
 /// a few for someone who smoked none.
 ///
-/// With [ahead], both lungs then go on like that for [planDays] days.
-///
-/// Null until the first day is over.
+/// With [ahead], both lungs then go on like that for [planDays] days. Until the
+/// first day is over that goes by [baseline], the cigarettes a day that the user
+/// says they smoke, or said at its birth. There are no days to live again yet,
+/// so without [ahead] it is null.
 Comparison? compare(
   Lung lung, {
+  double? baseline,
   int? perDay,
   CityAir? city,
   bool? n95,
   bool? purifier,
   bool ahead = false,
 }) {
-  final past = _wholeDays(lung);
-  if (past.isEmpty) return null;
+  final past = _wholeDays(lung), known = _knownDays(lung);
+  if (past.isEmpty && !ahead) return null;
   final days = ahead ? lung.days : past;
   final bornDay = days.first.day;
 
@@ -208,20 +215,23 @@ Comparison? compare(
   }
 
   final usual = UsualDay.of(lung);
-  // The finished days whose air is shown, and goes on ahead.
+  // As on Plan.
+  final usuallySmoked = usual.cigarettes ?? baseline ?? lung.usualAtBirth;
+  // The days whose air is shown, and goes on ahead.
   final inCity = from == null ? 0 : from - bornDay;
   final first = ahead
-      ? max(inCity, past.length - lastWeek(past).length)
+      ? max(inCity, known.length - lastWeek(known).length)
       : inCity;
   final otherPm25 = from == null
       ? usual.pm25
-      : mean(breathed.sublist(first, past.length));
+      : mean(breathed.sublist(first, known.length));
 
   final picked =
       perDay ??
       (from != null || n95 != null || purifier != null
           ? null
-          : past.any((d) => d.cigarettes > 0)
+          : past.isEmpty && usuallySmoked > 0 ||
+                past.any((d) => d.cigarettes > 0)
           ? 0
           : _firstForNonSmokers);
 
@@ -251,7 +261,7 @@ Comparison? compare(
           steps: d.steps,
         ),
       if (ahead)
-        ...goingOn(cigarettes: usual.cigarettes!, air: usual.airDoseWith()),
+        ...goingOn(cigarettes: usuallySmoked, air: usual.airDoseWith()),
     ]),
     other: replay([
       for (final (i, d) in days.indexed)
@@ -273,7 +283,7 @@ Comparison? compare(
         ),
       if (ahead)
         ...goingOn(
-          cigarettes: picked?.toDouble() ?? usual.cigarettes!,
+          cigarettes: picked?.toDouble() ?? usuallySmoked,
           air: usual.airDoseWith(
             pm25: otherPm25,
             masked: switch (n95) {
@@ -292,8 +302,10 @@ Comparison? compare(
         : ComparedAir(
             city: city!.place,
             from: from,
-            ownPlaces: placesByDays(lung.places.sublist(first, past.length)),
-            own: ahead ? usual.pm25 : mean(past.skip(first).map((d) => d.pm25)),
+            ownPlaces: placesByDays(lung.places.sublist(first, known.length)),
+            own: ahead
+                ? usual.pm25
+                : mean(known.skip(first).map((d) => d.pm25)),
             other: otherPm25,
           ),
   );

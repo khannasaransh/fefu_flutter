@@ -121,6 +121,15 @@ void main() {
     );
   });
 
+  test('years of a lung that is gone are not “at this rate” any more', () {
+    String title(Milestone m) => milestoneTitle(m, isGone: true);
+    expect(
+      title(milestone(MilestoneKind.wonBack, 2)),
+      'Puff had won back 2 years',
+    );
+    expect(title(milestone(MilestoneKind.inARow, 7)), endsWith('in a row'));
+  });
+
   test('a broken row is not mentioned, and the total stays', () {
     String line(int inAll, int thisMonth, int inARow) => smokeFreeLine(
       SmokeFreeDays(inAll: inAll, thisMonth: thisMonth, inARow: inARow),

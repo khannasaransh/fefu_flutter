@@ -186,7 +186,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 leading: Icon(milestoneIcon(m)),
-                title: Text(milestoneTitle(m)),
+                title: Text(milestoneTitle(m, isGone: m.lungId != lung?.id)),
                 subtitle: Text(longDate(m.day)),
                 trailing: milestoneCard(app, m) == null
                     ? null

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
 import '../data/purchases.dart';
+import '../services/file_saver.dart';
 import 'lung_shop_parts.dart';
 import 'my_data.dart';
 import 'theme.dart';
@@ -27,12 +28,18 @@ class ExportMyData extends ConsumerWidget {
           google: services.cloud?.google,
           now: ref.read(appProvider).requireValue.at,
         );
-        if (await services.files.save(
+        const careful =
+            'Anyone who opens the file can read it, so keep it safe.';
+        switch (await services.files.save(
           file.name,
           file.bytes,
           type: 'text/csv',
         )) {
-          say('Saved. Anyone who opens the file can read it, so keep it safe.');
+          case FileFate.saved:
+            say('Saved. $careful');
+          case FileFate.handedOver:
+            say('Look for ${file.name} in your downloads. $careful');
+          case FileFate.cancelled:
         }
       } catch (e) {
         debugPrint('Could not export: $e');

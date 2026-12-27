@@ -19,7 +19,7 @@ This ticket sets up the comparison screen that tickets 04 and 05 add to. Record 
 - [x] Picking the amount that was really smoked every day gives two identical lungs
 - [x] If the "what if" lung would have died, the screen says so plainly and calmly
 - [x] Someone who does not smoke can use it too
-- [x] A lung born today gets a clear message instead of an empty chart
+- [x] A lung born today gets a clear message instead of an empty chart (since 2026-12-27: the next 30 days)
 - [x] Tests cover the replay, and show that no record is added
 - [x] The comparison is in the glossary in CONTEXT.md
 

@@ -109,14 +109,17 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
     if (app == null || lung == null) return const Scaffold();
     final theme = Theme.of(context);
     final name = lung.name;
+    // Nothing to look back on yet.
+    final isFirstDay = lung.finishedDays.isEmpty;
     final comparison = compare(
       lung,
+      baseline: app.habits.baseline,
       perDay: _perDay,
       city: _city,
       n95: _n95,
       purifier: _purifier,
-      ahead: _ahead,
-    );
+      ahead: _ahead || isFirstDay,
+    )!;
     return Scaffold(
       body: PageBody(
         maxWidth: 640,
@@ -133,18 +136,9 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
           ),
           const PageTitle('What if?'),
           const SizedBox(height: 8),
-          if (comparison == null) ...[
-            const SizedBox(height: 12),
-            Text('Come back tomorrow', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              '$name was born today. Once its first day is over, you can see '
-              'how it would be if you smoked a different amount, lived in '
-              'another city, or used an N95 or an air purifier.',
-            ),
-          ] else ...[
-            Text(_intro(name, comparison)),
-            const SizedBox(height: 16),
+          Text(_intro(name, comparison)),
+          const SizedBox(height: 16),
+          if (!isFirstDay) ...[
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: const [
@@ -156,97 +150,96 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                   setState(() => _ahead = picked.single),
             ),
             const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _AmountPicker(
-                      comparison: comparison,
-                      onPick: (n) => setState(() => _perDay = n),
-                    ),
-                    const Divider(endIndent: 8),
-                    _CityChoice(
-                      city: _city?.place,
-                      onPick: _pickCity,
-                      onClear: _ownAir,
-                    ),
-                    if (_busy)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(0, 8, 8, 8),
-                        child: LinearProgressIndicator(),
-                      ),
-                    if (_problem case final problem?)
-                      _Problem(problem, onRetry: () => _load(_asked!)),
-                    const Divider(endIndent: 8),
-                    _ProtectionSwitch(
-                      title: 'N95 outside',
-                      protection: comparison.n95,
-                      days: comparison.days,
-                      ahead: comparison.ahead,
-                      onPick: (on) => setState(() => _n95 = on),
-                    ),
-                    const Divider(endIndent: 8),
-                    _ProtectionSwitch(
-                      title: 'Air purifier at home',
-                      protection: comparison.purifier,
-                      days: comparison.days,
-                      ahead: comparison.ahead,
-                      onPick: (on) => setState(() => _purifier = on),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _BothLungs(comparison: comparison, look: app.look),
-            const SizedBox(height: 16),
-            Text(
-              _outcome(name, comparison),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
-            ),
-            if (comparisonCard(app, comparison) != null)
-              Center(
-                child: Builder(
-                  builder: (button) => TextButton.icon(
-                    onPressed: () {
-                      ref.read(sharedComparison.notifier).choose(comparison);
-                      openShare(button, comparison: true);
-                    },
-                    icon: const Icon(Icons.share_outlined),
-                    label: const Text('Share'),
-                  ),
-                ),
-              ),
-            if (comparison.air case final air?
-                when air.from > comparison.bornDay)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Life in ${air.city.shortLabel} starts on '
-                  '${longDate(air.from)}, as far back as the air data goes. '
-                  'Before that, both lungs breathe the air as it was.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            const SizedBox(height: 16),
-            _YearsDayByDay(comparison),
-            const SizedBox(height: 20),
-            Text(
-              _smallPrint(comparison, planned: app.plan?.isUnderWay ?? false),
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Estimate, not medical advice',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
           ],
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AmountPicker(
+                    comparison: comparison,
+                    onPick: (n) => setState(() => _perDay = n),
+                  ),
+                  const Divider(endIndent: 8),
+                  _CityChoice(
+                    city: _city?.place,
+                    onPick: _pickCity,
+                    onClear: _ownAir,
+                  ),
+                  if (_busy)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(0, 8, 8, 8),
+                      child: LinearProgressIndicator(),
+                    ),
+                  if (_problem case final problem?)
+                    _Problem(problem, onRetry: () => _load(_asked!)),
+                  const Divider(endIndent: 8),
+                  _ProtectionSwitch(
+                    title: 'N95 outside',
+                    protection: comparison.n95,
+                    days: comparison.days,
+                    ahead: comparison.ahead,
+                    onPick: (on) => setState(() => _n95 = on),
+                  ),
+                  const Divider(endIndent: 8),
+                  _ProtectionSwitch(
+                    title: 'Air purifier at home',
+                    protection: comparison.purifier,
+                    days: comparison.days,
+                    ahead: comparison.ahead,
+                    onPick: (on) => setState(() => _purifier = on),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BothLungs(comparison: comparison, look: app.look),
+          const SizedBox(height: 16),
+          Text(
+            _outcome(name, comparison),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+          if (comparisonCard(app, comparison) != null)
+            Center(
+              child: Builder(
+                builder: (button) => TextButton.icon(
+                  onPressed: () {
+                    ref.read(sharedComparison.notifier).choose(comparison);
+                    openShare(button, comparison: true);
+                  },
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text('Share'),
+                ),
+              ),
+            ),
+          if (comparison.air case final air? when air.from > comparison.bornDay)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Life in ${air.city.shortLabel} starts on '
+                '${longDate(air.from)}, as far back as the air data goes. '
+                'Before that, both lungs breathe the air as it was.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          const SizedBox(height: 16),
+          _YearsDayByDay(comparison),
+          const SizedBox(height: 20),
+          Text(
+            _smallPrint(comparison, planned: app.plan?.isUnderWay ?? false),
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Estimate, not medical advice',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );
@@ -264,14 +257,18 @@ String _intro(String name, Comparison c) {
   final changed = 'with only the ${_changed(c)} changed.';
   return c.ahead
       ? 'The next $planDays days for $name, if each side carries on as it is, '
-            '$changed'
+            '$changed${c.days == 0 ? ' From tomorrow you can also look back at '
+                      'its own days.' : ''}'
       : '$name’s own days since ${shortDate(c.bornDay)}, $changed';
 }
 
 /// What to know before trusting the numbers. [planned] is with a plan under
 /// way, whose forecast does not go on from the last days (ADR-0026).
 String _smallPrint(Comparison c, {required bool planned}) => [
-  if (c.ahead)
+  if (c.ahead && c.days == 0)
+    '“$_unchanged” goes on with the cigarettes you said you usually smoke and '
+        'with today’s air.'
+  else if (c.ahead)
     '“$_unchanged” goes on like the last 7 days.'
   else
     'This can differ a little from the home screen, because today is left out '
@@ -417,7 +414,11 @@ class _AmountPicker extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => onPick(null),
-              child: const Text('Use what I smoked'),
+              child: Text(
+                comparison.days == 0
+                    ? 'Use my usual amount'
+                    : 'Use what I smoked',
+              ),
             ),
           ),
       ],

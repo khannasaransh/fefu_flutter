@@ -1,20 +1,71 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'enter_key.dart';
 
+/// Three packs of 20. More than that a day is rare, and a typing mistake such as
+/// 200 for 20 is above it.
+const _manyCigarettes = 60;
+
+/// Above this many cigarettes a day, the app asks before it saves the number. Not
+/// up to one that the user has [said] before.
+int asksAbove([num said = 0]) => max(_manyCigarettes, said.ceil());
+
+/// Whether [count] can be saved: at once when it is not [above], and otherwise
+/// if the user says that it is right. [when] ends the question.
+Future<bool> isNoTypo(
+  BuildContext context,
+  int count, {
+  required int above,
+  String when = 'a day',
+}) async =>
+    count <= above ||
+    (await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            scrollable: true,
+            title: Text('$count cigarettes $when?'),
+            content: const Text(
+              'That is an unusually high number. Is it right, or a typing '
+              'mistake?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Change it'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text('Yes, $count'),
+              ),
+            ],
+          ),
+        ) ??
+        false);
+
 /// Asks for a whole number, starting from [initial]. Returns null when
-/// cancelled.
+/// cancelled. For cigarettes that are saved, [askAbove] and [when] are as in
+/// [isNoTypo].
 Future<int?> askNumber(
   BuildContext context, {
   required String title,
   required String label,
   int? initial,
   int max = 999,
+  int? askAbove,
+  String when = 'a day',
 }) => showDialog<int>(
   context: context,
-  builder: (_) =>
-      _NumberDialog(title: title, label: label, initial: initial, max: max),
+  builder: (_) => _NumberDialog(
+    title: title,
+    label: label,
+    initial: initial,
+    max: max,
+    askAbove: askAbove ?? max,
+    when: when,
+  ),
 );
 
 class _NumberDialog extends StatefulWidget {
@@ -23,11 +74,15 @@ class _NumberDialog extends StatefulWidget {
     required this.label,
     required this.initial,
     required this.max,
+    required this.askAbove,
+    required this.when,
   });
   final String title;
   final String label;
   final int? initial;
   final int max;
+  final int askAbove;
+  final String when;
 
   @override
   State<_NumberDialog> createState() => _NumberDialogState();
@@ -57,8 +112,16 @@ class _NumberDialogState extends State<_NumberDialog> {
   };
 
   /// Enter can come before the last key is drawn, so this looks again.
-  void _save() {
-    if (_ready) Navigator.pop(context, _value);
+  Future<void> _save() async {
+    final value = _value;
+    if (value == null || !_ready) return;
+    final isRight = await isNoTypo(
+      context,
+      value,
+      above: widget.askAbove,
+      when: widget.when,
+    );
+    if (isRight && mounted) Navigator.pop(context, value);
   }
 
   @override
@@ -113,7 +176,7 @@ class _NumberDialogState extends State<_NumberDialog> {
                 errorText: tooHigh ? 'At most ${widget.max}' : null,
               ),
               onChanged: (v) => setState(() => _value = int.tryParse(v)),
-              onEditingComplete: stayUntil(_ready),
+              onEditingComplete: stayUntil(_ready && value! <= widget.askAbove),
               onSubmitted: (_) => _save(),
             ),
           ),

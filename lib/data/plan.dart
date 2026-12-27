@@ -10,6 +10,10 @@ import 'usual_day.dart';
 /// Smaller changes than this many health points are not worth suggesting.
 const _worthwhile = 1.0;
 
+/// In µg/m³. What the WHO says a day should stay within. In cleaner air than
+/// that, nobody is told to buy a purifier.
+const _cleanAir = 15.0;
+
 /// Weeks it takes to cut down to zero.
 const cutDownWeeks = 4;
 
@@ -220,7 +224,8 @@ class LungPlan {
   /// The most cigarettes for today, or null without a smoking goal.
   final int? limitToday;
 
-  /// Of the [loggedDays] since the smoking goal began, those within the limit.
+  /// Of the [loggedDays] that are over since the smoking goal began, those
+  /// within the limit.
   final int keptDays;
   final int loggedDays;
 
@@ -313,7 +318,10 @@ LungPlan makePlan({
       }),
     ],
     option(PlanAction.mask, (_) => smoked + airWith(mask: true)),
-    if (!hadPurifier)
+    if (!hadPurifier &&
+        (usual.pm25 > _cleanAir ||
+            choices.also.contains(PlanAction.purifier) ||
+            choices.aim?.kind == GoalKind.purifier))
       option(PlanAction.purifier, (_) => smoked + airWith(purifier: true)),
   ]..sort((a, b) => b.yearsGain.compareTo(a.yearsGain));
 
@@ -349,7 +357,8 @@ LungPlan makePlan({
   final limit = choices.limitOn(today.day);
   final logged = today.logged;
   final kept = [
-    for (final d in lung.days)
+    // Today can still go over it.
+    for (final d in lung.finishedDays)
       if (choices.hasBegun(d.day))
         if (d.logged case final n?) n <= choices.limitOn(d.day)!,
   ];

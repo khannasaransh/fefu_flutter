@@ -9,7 +9,7 @@ class DeviceFileSaver implements FileSaver {
   const DeviceFileSaver();
 
   @override
-  Future<bool> save(
+  Future<FileFate> save(
     String name,
     Uint8List bytes, {
     required String type,
@@ -19,6 +19,10 @@ class DeviceFileSaver implements FileSaver {
       bytes: bytes,
       mimeType: type,
     );
-    return where != null || kIsWeb;
+    return kIsWeb
+        ? FileFate.handedOver
+        : where == null
+        ? FileFate.cancelled
+        : FileFate.saved;
   }
 }

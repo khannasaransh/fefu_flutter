@@ -9,7 +9,8 @@ The owner asked for a way to see how the lung would be with other habits: a diff
 - **The lung lives its own days again**, from its birth, with only the cigarettes, the city, the N95 or the purifier changed, alone or together. The hours outside stay as they were.
 - **It is shown beside the real lung**, in the user’s own look, with the years lost (ADR-0033) and a chart of them since birth.
 - **Infections are left out on both sides.** They are chance, so with them two lungs could differ for no reason. The screen says that it can differ a little from the home screen, and that heavy smoking would really do more harm.
-- **Today is left out until it is over.** A part of a day cannot be compared with a daily amount. A lung born today is asked to come back tomorrow.
+- **Today is left out until it is over.** A part of a day cannot be compared with a daily amount.
+- **A lung born today only looks ahead** (since 2026-12-27; before, it was asked to come back tomorrow). There are no days to live again yet, but the next 30 can be shown at once: with the usual amount the user gave and today’s air, exactly as on Plan. The screen says that looking back starts tomorrow.
 - **Same words whichever way it goes:** years more or less. When those are the same, health points higher or lower. Smoking more is never praised, and smoking less is not either.
 - **It starts with none a day**, or with 5 for someone who has not smoked, because none would show them nothing.
 - **Picking a city, an N95 or a purifier keeps the cigarettes as they were smoked**, unless an amount was picked too. Otherwise two things would change when the user asked about one.

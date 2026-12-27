@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_controller.dart';
+import '../services/file_saver.dart';
 import '../services/picture_sharer.dart';
 
 /// How many pixels a picture has for each unit of the app, both ways.
@@ -44,8 +45,15 @@ Future<void> sharePicture(
     final png = data!.buffer.asUint8List();
     isDrawn();
     if (await pictures.share(png, from: from, text: text)) return;
-    if (await files.save(pictureName, png, type: 'image/png')) {
-      say('The share menu did not open, so the picture was saved.');
+    switch (await files.save(pictureName, png, type: 'image/png')) {
+      case FileFate.saved:
+        say('The share menu did not open, so the picture was saved.');
+      case FileFate.handedOver:
+        say(
+          'The share menu did not open. Look for $pictureName in your '
+          'downloads.',
+        );
+      case FileFate.cancelled:
     }
   } catch (e) {
     debugPrint('Could not share: $e');

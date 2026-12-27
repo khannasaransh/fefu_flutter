@@ -105,6 +105,19 @@ void main() {
     }
   });
 
+  test('in air within the WHO’s limit nobody is sent for a purifier', () async {
+    for (final (level, isFine) in [(15.0, true), (16.0, false)]) {
+      await db.delete(db.records).go();
+      await db.delete(db.airHours).go();
+      await db.delete(db.meta).go();
+      pm = {for (var d = 1; d <= 31; d++) d: level};
+      await born();
+      final p = await plan();
+      expect(p.airIsFine, isFine, reason: '$level');
+      expect([?p.week.next, ...p.week.others], isFine ? isEmpty : [purifier]);
+    }
+  });
+
   test('without bad days there is nothing to wear a mask for', () async {
     // 35.4 is the last value that is not bad.
     pm = {for (var d = 1; d <= 31; d++) d: 35.4};

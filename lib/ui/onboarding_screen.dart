@@ -9,6 +9,7 @@ import 'city_picker.dart';
 import 'enter_key.dart';
 import 'lung_character.dart';
 import 'lung_shop_parts.dart';
+import 'number_dialog.dart';
 import 'privacy_screen.dart';
 import 'sign_in.dart';
 import 'theme.dart';
@@ -59,6 +60,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _doesNotSmoke() {
     _smokes = false;
     _go(_Step.place);
+  }
+
+  Future<void> _smokesThatMany() async {
+    final isRight = await isNoTypo(
+      context,
+      int.parse(_perDay),
+      above: asksAbove(),
+    );
+    if (isRight && mounted) _go(_Step.place);
   }
 
   Future<void> _signIn() async {
@@ -283,7 +293,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         title: 'How many cigarettes on a typical day?',
                         detail: 'Used for days when you log nothing.',
                         field: (done, ready) => _field(
-                          ready: ready,
+                          ready: ready && int.parse(_perDay) <= asksAbove(),
                           onDone: done,
                           label: 'Cigarettes a day',
                           value: _perDay,
@@ -291,7 +301,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           digits: 3,
                         ),
                         ready: () => (int.tryParse(_perDay) ?? 0) > 0,
-                        next: () => _go(_Step.place),
+                        next: _smokesThatMany,
                       ),
                       TextButton(
                         onPressed: _doesNotSmoke,

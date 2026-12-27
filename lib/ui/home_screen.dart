@@ -36,6 +36,10 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _sheet = DraggableScrollableController();
+  final _buttons = GlobalKey();
+
+  /// The size of the window for which a message was put above the buttons.
+  Size? _saidIn;
   var _coughs = 0;
 
   /// The cigarette that was logged last here, until the user has said what set
@@ -110,12 +114,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Starts from [soFar], or from nothing when the user has yet to answer.
   Future<void> _setTotal([int? soFar]) async {
-    final shown = ref.read(appProvider).value?.at;
+    final app = ref.read(appProvider).value;
+    final shown = app?.at;
     final count = await askNumber(
       context,
       title: 'Cigarettes smoked today',
       label: 'So far',
       initial: soFar,
+      askAbove: asksAbove(max(app?.habits.baseline ?? 0, soFar ?? 0)),
+      when: 'today',
     );
     if (count == null) return;
     await ref
@@ -136,39 +143,84 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (mounted) setState(() => _asksAbout = logged);
   }
 
+  /// In a window of another shape the message would be in the way.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (_saidIn == null || _saidIn == size) return;
+    _saidIn = null;
+    final messenger = ScaffoldMessenger.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (messenger.mounted) messenger.removeCurrentSnackBar();
+    });
+  }
+
+  /// Where a sheet has no place, the buttons are at the bottom. A message then
+  /// comes above them, and not in front of them.
+  void _say(
+    String text, {
+    required int seconds,
+    SnackBarAction? action,
+  }) => WidgetsBinding.instance
+    // The buttons are where they stay once the question about a cigarette has
+    // gone.
+    ..addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _buttons.currentContext?.findRenderObject() as RenderBox?;
+      final screen = MediaQuery.sizeOf(context);
+      EdgeInsets? margin;
+      _saidIn = null;
+      if (box != null && !_sheet.isAttached) {
+        _saidIn = screen;
+        final at = box.localToGlobal(Offset.zero);
+        final below =
+            screen.height - at.dy - MediaQuery.viewPaddingOf(context).bottom;
+        final right = at.dx + box.size.width;
+        // As wide as it needs to be flat, also above a narrow column.
+        final home = context.findRenderObject()! as RenderBox;
+        final edge = home.localToGlobal(Offset.zero).dx + 16;
+        margin = EdgeInsets.fromLTRB(
+          max(edge, min(at.dx, right - _messageWidth)),
+          0,
+          screen.width - right,
+          // It has to stay on the screen, however large the text.
+          min(below + 4, screen.height / 2),
+        );
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: Duration(seconds: seconds),
+            persist: false,
+            margin: margin,
+            content: Text(text),
+            action: action,
+          ),
+        );
+    })
+    ..ensureVisualUpdate();
+
   Future<void> _pickTrigger(Cigarette cigarette, Trigger? trigger) async {
     setState(() => _asksAbout = null);
     await _run((s) => s.setTrigger(cigarette.id, trigger));
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 4),
-          persist: false,
-          content: Text(
-            trigger == null
-                ? 'Reason removed'
-                : 'Noted: ${triggerName(trigger).toLowerCase()}',
-          ),
-          action: SnackBarAction(
-            label: 'Change',
-            onPressed: () {
-              if (mounted) setState(() => _asksAbout = cigarette.id);
-            },
-          ),
-        ),
-      );
-  }
-
-  void _heldTooShort() => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(
-        duration: Duration(seconds: 2),
-        content: Text('Keep holding to log a cigarette.'),
+    _say(
+      trigger == null
+          ? 'Reason removed'
+          : 'Noted: ${triggerName(trigger).toLowerCase()}',
+      seconds: 4,
+      action: SnackBarAction(
+        label: 'Change',
+        onPressed: () {
+          if (mounted) setState(() => _asksAbout = cigarette.id);
+        },
       ),
     );
+  }
+
+  void _heldTooShort() => _say('Keep holding to log a cigarette.', seconds: 2);
 
   @override
   Widget build(BuildContext context) {
@@ -318,7 +370,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _stage(AppSnapshot app, ResolvedDay today) {
-    final top = _TopRow(app: app, today: today);
     final tally = _Tally(
       app: app,
       today: today,
@@ -407,15 +458,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (box.maxHeight < 560 && box.maxWidth >= 400) {
           // Large text over the lung would leave it no height.
           final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+          // The row without its margins. The question about a cigarette has
+          // many answers, and gets more of it.
+          final room = box.maxWidth - 44;
+          final left = room * (asksTrigger ? 0.41 : 0.5), right = room - left;
+          final card = cardIn(right);
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
             child: Row(
               children: [
-                Expanded(
+                SizedBox(
+                  width: left,
                   child: Column(
                     children: [
                       if (!large)
-                        _TopRow(app: app, today: today, isNarrow: true),
+                        _TopRow(
+                          app: app,
+                          today: today,
+                          width: left,
+                          isNarrow: true,
+                        ),
                       Expanded(child: view(least: 170)),
                       ?craving,
                     ],
@@ -430,18 +492,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: SingleChildScrollView(
                             child: Column(
                               children: [
-                                if (large) top, tally,
-                                // Half of the row, without its margins.
-                                ?cardIn((box.maxWidth - 44) / 2),
+                                // Asked only now, and out of sight below the
+                                // number.
+                                if (asksTrigger) ?card,
+                                tally,
+                                if (!asksTrigger) ?card,
                                 // Not below the lung, which needs that height.
                                 if (app.lung case final lung?)
                                   _LungWords(app: app, lung: lung),
+                                // Today's number comes first.
+                                if (large)
+                                  _TopRow(
+                                    app: app,
+                                    today: today,
+                                    width: right,
+                                    isStacked: true,
+                                  ),
                               ],
                             ),
                           ),
                         ),
                       ),
-                      actions,
+                      KeyedSubtree(key: _buttons, child: actions),
                     ],
                   ),
                 ),
@@ -466,7 +538,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Reveal(
                             order: 2,
                             from: const Offset(0, -14),
-                            child: top,
+                            child: _TopRow(
+                              app: app,
+                              today: today,
+                              width: box.maxWidth - 40,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Reveal(order: 3, child: tally),
@@ -525,7 +601,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 from: const Offset(0, 26),
                 child: _UnderSheet(
                   up: _up,
-                  child: Column(children: [?craving, actions]),
+                  child: Column(key: _buttons, children: [?craving, actions]),
                 ),
               ),
             ),
@@ -607,6 +683,9 @@ double _grown(BuildContext context) =>
 
 const _handleHeight = 40.0;
 
+/// Room for a short message with its button beside it.
+const _messageWidth = 420.0;
+
 /// How much of the screen the sheet covers when it is up.
 const _raised = 0.6;
 
@@ -670,14 +749,37 @@ class _TopRow extends StatelessWidget {
   const _TopRow({
     required this.app,
     required this.today,
+    required this.width,
     this.isNarrow = false,
+    this.isStacked = false,
   });
   final AppSnapshot app;
   final ResolvedDay today;
 
+  /// The room there is for both.
+  final double width;
+
   /// Shows only the number of the air, or neither that nor the city would be
   /// whole. A tap says the rest.
   final bool isNarrow;
+
+  /// The air goes below the place, where neither fits beside the other.
+  final bool isStacked;
+
+  static const _gap = 8.0, _icon = 18.0, _iconGap = 4.0;
+
+  /// How wide the place is with its icons, when nothing of it is cut off.
+  double _placeWidth(BuildContext context, String name, TextStyle? style) {
+    final text = TextPainter(
+      text: TextSpan(text: name, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = text.width;
+    text.dispose();
+    return (width + 2 * (_icon + 2 * _iconGap)).ceilToDouble();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -689,65 +791,74 @@ class _TopRow extends StatelessWidget {
     final bold = theme.textTheme.titleSmall?.copyWith(
       fontWeight: FontWeight.w700,
     );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      spacing: 8,
-      children: [
-        Flexible(
-          flex: isNarrow ? 4 : 2,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => choosePlace(context),
-            child: Semantics(
-              button: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 14,
-                  horizontal: 4,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    Icon(
-                      Icons.location_on,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                    Flexible(
-                      child: Text(
-                        app.place?.shortLabel ?? 'Set your city',
-                        // Never broken in the middle of a word.
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: bold,
-                      ),
-                    ),
-                    const Icon(Icons.keyboard_arrow_down, size: 18),
-                  ],
+    final name = app.place?.shortLabel ?? 'Set your city';
+    final place = InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: () => choosePlace(context),
+      child: Semantics(
+        button: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: 14,
+            horizontal: _iconGap,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: _iconGap,
+            children: [
+              Icon(
+                Icons.location_on,
+                size: _icon,
+                color: theme.colorScheme.primary,
+              ),
+              Flexible(
+                child: Text(
+                  name,
+                  // Never broken in the middle of a word.
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: bold,
                 ),
               ),
-            ),
+              const Icon(Icons.keyboard_arrow_down, size: _icon),
+            ],
           ),
         ),
-        if (today.pm25 > 0)
-          Flexible(
-            flex: 3,
-            child: _Pill(
-              child: isNarrow
-                  ? Tooltip(
-                      message: air,
-                      triggerMode: TooltipTriggerMode.tap,
-                      excludeFromSemantics: true,
-                      child: Text(
-                        'AQI ${index.value}',
-                        semanticsLabel: air,
-                        style: bold,
-                      ),
-                    )
-                  : Text(air, style: bold),
+      ),
+    );
+    final pill = today.pm25 == 0
+        ? null
+        : _Pill(
+            child: isNarrow
+                ? Tooltip(
+                    message: air,
+                    triggerMode: TooltipTriggerMode.tap,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      'AQI ${index.value}',
+                      semanticsLabel: air,
+                      style: bold,
+                    ),
+                  )
+                : Text(air, style: bold),
+          );
+    if (isStacked) return Column(children: [place, ?pill]);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      spacing: _gap,
+      children: [
+        // The place gets what it needs, up to half. The air can take two lines.
+        Flexible(child: place),
+        if (pill != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth:
+                  width -
+                  _gap -
+                  min(_placeWidth(context, name, bold), width / 2),
             ),
+            child: pill,
           ),
       ],
     );

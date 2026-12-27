@@ -345,6 +345,41 @@ void main() {
       expect(c.real.smoked, 9, reason: 'the mean of 6 to 12');
     });
 
+    test('on the first day go by the usual amount, as on Plan', () async {
+      air.levels = {delhi.cell: 60, goa.cell: 10};
+      now = DateTime(2026, 3, 1, 15);
+      await born(baseline: 7);
+      await store.refreshAir();
+      await store.logCigarette();
+      await store.updateHabits(baseline: 10);
+      final s = await store.load();
+      final baseline = s.habits.baseline;
+      final c = compare(s.lung!, baseline: baseline, ahead: true)!;
+      expect(c.real.health, s.plan!.asNow.health);
+      expect(c.real.yearsLost, s.plan!.asNow.yearsLost);
+      expect(c.real.health, hasLength(31));
+      expect((c.real.smoked, c.other.smoked, c.days), (10, 0, 0));
+      expect(c.other.yearsLost.last, lessThan(c.real.yearsLost.last - 1));
+
+      final inGoa = compare(
+        s.lung!,
+        baseline: baseline,
+        city: CityAir(goa, await store.pm25In(goa)),
+        ahead: true,
+      )!;
+      expect(inGoa.perDay, isNull);
+      expect((inGoa.air!.own, inGoa.air!.other), (60, 10));
+      expect(inGoa.air!.ownPlaces, ['Delhi']);
+      expect(inGoa.other.health.last, greaterThan(inGoa.real.health.last));
+      final home = compare(
+        s.lung!,
+        baseline: baseline,
+        city: CityAir(delhi, await store.pm25In(delhi)),
+        ahead: true,
+      )!;
+      expect(home.other.health, home.real.health);
+    });
+
     test('start where each lung has come to', () async {
       air.levels = {delhi.cell: 0};
       await born();

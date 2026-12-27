@@ -10,7 +10,7 @@ Stopping, or cutting down to zero, is a big decision. Someone who was not ready 
 **The step**
 - The Plan offers **one step for 7 days**, counted in actions and days, never in health points. The first ones ask for 5 of 7 days, so that one bad day does not end it.
 - **For smokers:** a daily limit a tenth below what they smoke on most days (at least one fewer), a first cigarette half an hour later, or one more day without any.
-- **Against bad air:** an N95 on bad-air days, or a purifier at home. They are offered only when the lung model shows a gain of at least 1 health point (ADR-0026). Smokers find them under “Something else”.
+- **Against bad air:** an N95 on bad-air days, or a purifier at home. They are offered only when the lung model shows a gain of at least 1 health point (ADR-0026). A purifier has to be bought, so it is suggested only where the usual air is above 15 µg/m³ of PM2.5, the WHO’s limit for a day. Smokers find them under “Something else”.
 - **The easiest comes first.** Below 60 health, what saves most in that week comes first, measured in cigarette-equivalents so that smoking and air can be compared. The same history always gives the same step.
 - **A later first cigarette** is only for people who log each one as they smoke it. Totals have no times.
 - **A day without a log is not a success**, and it is not called a failure either: it is shown as “not logged”.
@@ -40,7 +40,7 @@ Stopping, or cutting down to zero, is a big decision. Someone who was not ready 
 ## Consequences
 - New records: `step`, `away`, `breathStep` and `breath`, and a day (`on`) or `postponed` in `plan`. An older version of the app ignores the new kinds. Export and deletion must include them ([ticket 15](../tickets/15-export-and-delete-data.md)).
 - Everything is worked out again from the records (`lib/data/steps.dart`). When late air data turns a day into a bad one, the result of that week can still change.
-- The model gives a smoker’s mask little weight: at 10 a day it is only worth a step above roughly 200 µg/m³. A purifier can be worth one from 10 µg/m³ on for someone who does not smoke.
+- The model gives a smoker’s mask little weight: at 10 a day it is only worth a step above roughly 200 µg/m³. For someone who does not smoke, a purifier reaches that from about 10 µg/m³ on, where it wins about two months. That is why cleaner air than the WHO’s limit is left alone (since 2026-12-27).
 - `wakelock_plus` is a new dependency. Without it the screen would turn off during a session.
 
 [cochrane]: https://www.cochrane.org/evidence/CD008250_breathing-exercises-chronic-obstructive-pulmonary-disease

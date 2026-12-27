@@ -179,11 +179,14 @@ HomeWidgetWords? homeWidgetWords(AppSnapshot app, {required bool clock24}) {
   }
 }
 
-/// "7 smoke-free days in a row". Years are always "at this rate" (ADR-0033).
-String milestoneTitle(Milestone m) => switch (m.kind) {
+/// "7 smoke-free days in a row". Years are always "at this rate" (ADR-0033),
+/// which is over once the lung [isGone].
+String milestoneTitle(Milestone m, {bool isGone = false}) => switch (m.kind) {
   MilestoneKind.inARow => '${m.amount} smoke-free days in a row',
   MilestoneKind.smokeFree when m.amount == 1 => 'First smoke-free day',
   MilestoneKind.smokeFree => '${m.amount} smoke-free days in all',
+  MilestoneKind.wonBack when isGone =>
+    '${m.lungName} had won back ${timeSpan(m.amount.toDouble())}',
   MilestoneKind.wonBack =>
     '${m.lungName} won back ${timeSpan(m.amount.toDouble())}, at this rate',
 };

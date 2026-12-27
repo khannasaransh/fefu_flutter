@@ -565,6 +565,9 @@ class FakePlaces implements PlaceFinder {
   Future<void>? slow;
 
   @override
+  bool isBrowser = false;
+
+  @override
   bool hasSettings = true;
   var settingsOpened = 0;
 
@@ -682,21 +685,22 @@ class FakeFileSaver implements FileSaver {
   ({String name, Uint8List bytes, String type})? saved;
 
   /// What the user does when asked where to keep the file.
-  bool cancels = false;
+  FileFate fate = FileFate.saved;
   bool broken = false;
   int asked = 0;
 
   @override
-  Future<bool> save(
+  Future<FileFate> save(
     String name,
     Uint8List bytes, {
     required String type,
   }) async {
     asked++;
     if (broken) throw StateError('no space left');
-    if (cancels) return false;
-    saved = (name: name, bytes: bytes, type: type);
-    return true;
+    if (fate != FileFate.cancelled) {
+      saved = (name: name, bytes: bytes, type: type);
+    }
+    return fate;
   }
 }
 

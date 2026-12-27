@@ -677,6 +677,9 @@ void main() {
       final p = await plan(store);
       expect(p.keptDays, 2);
       expect(p.loggedDays, 3);
+      // The day is not over.
+      await store.setTodayTotal(1);
+      expect((await plan(store)).loggedDays, 3);
     });
 
     test('lists what is left to do today', () async {

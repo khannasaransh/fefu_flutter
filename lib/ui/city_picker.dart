@@ -34,9 +34,14 @@ class PlaceNotFound extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Your area could not be found. Location may be off, or not allowed '
-          'for this app. Pick your city, or try again.',
+        Text(
+          places.isBrowser
+              ? 'Your area could not be found. Location may be off, or not '
+                    'allowed for this page. Most browsers let you allow it from '
+                    'the icon beside the address at the top. Then try again, '
+                    'or pick your city.'
+              : 'Your area could not be found. Location may be off, or not '
+                    'allowed for this app. Pick your city, or try again.',
         ),
         if (places.hasSettings)
           TextButton.icon(

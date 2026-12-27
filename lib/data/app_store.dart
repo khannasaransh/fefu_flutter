@@ -707,7 +707,7 @@ class AppStore {
   }
 
   /// The daily mean PM2.5 of any [place], for the living lung's days that are
-  /// over. Goes back as far as the provider does, and leaves out days without
+  /// over, or for today while there are none. Goes back as far as the provider does, and leaves out days without
   /// data. Only a question about the place, so it adds no records (ADR-0032).
   /// Throws when it needs a download that fails.
   Future<Map<int, double>> pm25In(Place place) async {
@@ -715,7 +715,9 @@ class AppStore {
     final born = (await _rows()).lastWhere((r) => r.kind == 'born');
     final birthDay = dayOf(DateTime.fromMillisecondsSinceEpoch(born.at));
     final first = max(birthDay, today - _backfillDays);
-    final end = _hourOf(dayStart(today));
+    // As for the lung itself, today goes by the hours still to come, too.
+    final last = birthDay == today ? today : today - 1;
+    final end = _hourOf(dayStart(last + 1));
     final known = await _airHours(place.cell);
     final missing = [
       for (var h = _hourOf(dayStart(first)); h < end; h++)
@@ -727,12 +729,17 @@ class AppStore {
         fromDay: missing.first ~/ 24,
         toDay: missing.last ~/ 24,
       );
-      // Later hours are only a forecast, which would pass for measured later.
       data.removeWhere((hour, _) => hour >= end);
-      await _keepAir(place.cell, data);
+      final measured =
+          now.millisecondsSinceEpoch ~/ Duration.millisecondsPerHour;
+      // Later hours are only a forecast, which would pass for measured later.
+      await _keepAir(place.cell, {
+        for (final MapEntry(key: hour, value: pm25) in data.entries)
+          if (hour < measured) hour: pm25,
+      });
       known.addAll(data);
     }
-    return _dailyMeans(known, first, today - 1);
+    return _dailyMeans(known, first, last);
   }
 
   Future<void> _keepAir(String cell, Map<int, double> pm25ByHour) =>
