@@ -31,14 +31,8 @@ enum LungPart {
 
   bool get isLobe => tissue == Tissue.lobe;
 
-  /// Whether solid lobes leave it in plain view, not just glimpsed in a gap.
-  bool get isUncovered => isOutside && this != mainBronchi && this != heart;
-
-  /// Whether any of it can be seen while the lobes are solid.
-  bool get isOutside => switch (this) {
-    larynx || trachea || cartilageRings || mainBronchi || heart => true,
-    _ => isLobe,
-  };
+  /// Whether it can be seen from the outside, where only the character shows.
+  bool get isOutside => isLobe || this == trachea;
 }
 
 enum Tissue {

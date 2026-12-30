@@ -6,9 +6,11 @@ import 'package:airapp_flutter/app.dart';
 import 'package:airapp_flutter/data/app_store.dart';
 import 'package:airapp_flutter/data/database.dart';
 import 'package:airapp_flutter/data/land.dart';
+import 'package:airapp_flutter/data/lung_facts.dart';
 import 'package:airapp_flutter/lung3d/lung_3d.dart';
 import 'package:airapp_flutter/services/file_saver.dart';
 import 'package:airapp_flutter/services/lung_shop.dart';
+import 'package:airapp_flutter/ui/craving_screen.dart';
 import 'package:airapp_flutter/ui/health_chart.dart';
 import 'package:airapp_flutter/ui/lung_character.dart';
 import 'package:airapp_flutter/ui/motion.dart';
@@ -951,6 +953,38 @@ void main() {
     });
   });
 
+  group('a fact about lungs on Home', () {
+    LungFact? shown() => lungFacts
+        .where((f) => find.text(f.text).evaluate().isNotEmpty)
+        .firstOrNull;
+
+    testWidgets('a tap brings the next one', (tester) async {
+      await live();
+      await open(tester);
+      final first = shown()!;
+      expect(first.heavy, isFalse);
+      await tap(tester, first.text);
+      expect(shown(), isNot(first));
+    });
+
+    testWidgets('fits a small phone, and leaves a very low window', (
+      tester,
+    ) async {
+      await live();
+      await open(tester);
+      for (final size in const [Size(360, 740), Size(360, 640)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final fact = tester.getRect(find.text(shown()!.text));
+        final button = tester.getRect(find.byType(CravingButton));
+        expect(fact.bottom, lessThan(button.top), reason: '$size');
+      }
+      tester.view.physicalSize = const Size(360, 480);
+      await tester.pumpAndSettle();
+      expect(shown(), isNull);
+    });
+  });
+
   group('exploring the lung in 3D', () {
     Future<void> explore(WidgetTester tester) async {
       await live();
@@ -978,8 +1012,8 @@ void main() {
 
     testWidgets('pinching zooms in', (tester) async {
       await explore(tester);
-      await tapLung(tester, 0.5, 0.18);
-      expect(find.text('Larynx (voice box)'), findsOneWidget);
+      await tapLung(tester, 0.5, 0.2);
+      expect(find.text('Trachea (windpipe)'), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       final centre = tester.getCenter(find.byType(Lung3D));
@@ -993,9 +1027,54 @@ void main() {
       await a.up();
       await b.up();
       await tester.pumpAndSettle();
-      // The larynx is now far above the top of the view.
-      await tapLung(tester, 0.5, 0.18);
-      expect(find.text('Larynx (voice box)'), findsNothing);
+      // The windpipe is now far above the top of the view.
+      await tapLung(tester, 0.5, 0.2);
+      expect(find.text('Trachea (windpipe)'), findsNothing);
+    });
+
+    testWidgets('it is the character from Home', (tester) async {
+      await live();
+      await store.updatePrefs(look: CharacterLook.nova);
+      await open(tester);
+      await tester.tap(find.byTooltip('Explore in 3D'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Lung3D>(find.byType(Lung3D)).look,
+        CharacterLook.nova,
+      );
+    });
+
+    testWidgets('shows what smoke does, and leaves the own lung alone', (
+      tester,
+    ) async {
+      await explore(tester);
+      Lung3D shown() => tester.widget(find.byType(Lung3D));
+      final own = shown();
+      expect(own.air, isNull);
+      await tap(tester, 'Smoke');
+      expect(shown().air, LungAir.smoke);
+      expect(shown().health, lessThan(own.health));
+      expect(find.textContaining('Carbon monoxide'), findsOneWidget);
+      expect(find.textContaining('not a forecast'), findsOneWidget);
+      await tap(tester, 'My lung');
+      expect(shown().health, own.health);
+      expect(shown().mood, own.mood);
+      expect(find.textContaining('not a forecast'), findsNothing);
+    });
+
+    testWidgets('has facts with their source, about what is picked', (
+      tester,
+    ) async {
+      await explore(tester);
+      LungFact fact() =>
+          lungFacts.singleWhere((f) => find.text(f.text).evaluate().isNotEmpty);
+      final first = fact();
+      expect(find.text('Source: ${first.source}'), findsOneWidget);
+      await tap(tester, 'Next fact');
+      expect(fact(), isNot(first));
+      await tap(tester, 'All parts');
+      await tap(tester, 'Trachea (windpipe)');
+      expect(fact().parts, contains(LungPart.trachea));
     });
 
     testWidgets('a hidden part can be found from the list', (tester) async {

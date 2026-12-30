@@ -253,37 +253,41 @@ void _leaves(Canvas canvas, _LungPainter lung) {
     // Droops as its health falls.
     canvas.rotate(side * (sway + harm * 0.7));
     canvas.scale(side * lung.body.cy, 0.93);
-    final leaf = Path()
-      ..moveTo(0, 0)
-      ..quadraticBezierTo(
-        -1,
-        -32,
-        side == _rights ? 43 : 32,
-        side == _rights ? -32 : -24,
-      )
-      ..quadraticBezierTo(39, 1, 0, 0);
-    canvas.drawPath(
-      leaf,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.bottomLeft,
-          end: Alignment.topRight,
-          colors: [
-            _worn(const Color(0xff0c9368), harm),
-            _worn(const Color(0xff97de53), harm),
-          ],
-        ).createShader(const Rect.fromLTRB(0, -30, 37, 0)),
-    );
-    _LungPainter._line(
-      canvas,
-      Path()
-        ..moveTo(0, 0)
-        ..quadraticBezierTo(9, -14, 26, -18),
-      2,
-      _worn(const Color(0xffb7ea89), harm),
-    );
+    _leaf(canvas, side, harm);
     canvas.restore();
   }
+}
+
+void _leaf(Canvas canvas, int side, double harm) {
+  final leaf = Path()
+    ..moveTo(0, 0)
+    ..quadraticBezierTo(
+      -1,
+      -32,
+      side == _rights ? 43 : 32,
+      side == _rights ? -32 : -24,
+    )
+    ..quadraticBezierTo(39, 1, 0, 0);
+  canvas.drawPath(
+    leaf,
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.bottomLeft,
+        end: Alignment.topRight,
+        colors: [
+          _worn(const Color(0xff0c9368), harm),
+          _worn(const Color(0xff97de53), harm),
+        ],
+      ).createShader(const Rect.fromLTRB(0, -30, 37, 0)),
+  );
+  _line(
+    canvas,
+    Path()
+      ..moveTo(0, 0)
+      ..quadraticBezierTo(9, -14, 26, -18),
+    2,
+    _worn(const Color(0xffb7ea89), harm),
+  );
 }
 
 /// Short branches along the lobe, as in the leaf of a plant: from [a] across
@@ -324,7 +328,7 @@ void _branches(Canvas canvas, _LungPainter lung, int side, Color tone) {
       started ? path.lineTo(x, y) : path.moveTo(x, y);
       started = true;
     }
-    _LungPainter._line(canvas, path, width, tone);
+    _line(canvas, path, width, tone);
   }
 }
 
@@ -337,24 +341,27 @@ void _leafVeins(Canvas canvas, _LungPainter lung, int side) => _branches(
 
 void _flowerAndFreckles(Canvas canvas, _LungPainter lung, int side) =>
     lung._onSkin(canvas, side, 77, lung.style.top + 25, () {
-      final harm = lung.body.harm;
-      if (side == _rights) {
-        canvas.rotate(sin(lung.breath.value * pi * 2) * 0.12);
-        for (var i = 0; i < 5; i++) {
-          final petal = _worn(const Color(0xfffff9dd), harm);
-          _LungPainter._dot(canvas, 0, -11, 7, 9, petal);
-          canvas.rotate(2 * pi / 5);
-        }
-        final heart = _worn(const Color(0xffffbd47), harm);
-        _LungPainter._dot(canvas, 0, 0, 7, 7, heart);
-      } else {
-        for (var i = -1; i <= 1; i++) {
-          final y = sin((i + 1) * 1.5) * 4;
-          const pale = Color(0x99fffbd2);
-          _LungPainter._dot(canvas, i * 10, y, 3, 3, pale);
-        }
-      }
+      _flowerOrFreckles(canvas, side, lung.breath.value, lung.body.harm);
     });
+
+void _flowerOrFreckles(Canvas canvas, int side, double time, double harm) {
+  if (side == _rights) {
+    canvas.rotate(sin(time * pi * 2) * 0.12);
+    for (var i = 0; i < 5; i++) {
+      final petal = _worn(const Color(0xfffff9dd), harm);
+      _dot(canvas, 0, -11, 7, 9, petal);
+      canvas.rotate(2 * pi / 5);
+    }
+    final heart = _worn(const Color(0xffffbd47), harm);
+    _dot(canvas, 0, 0, 7, 7, heart);
+  } else {
+    for (var i = -1; i <= 1; i++) {
+      final y = sin((i + 1) * 1.5) * 4;
+      const pale = Color(0x99fffbd2);
+      _dot(canvas, i * 10, y, 3, 3, pale);
+    }
+  }
+}
 
 /// A star with four points.
 void _shine(Canvas canvas, double x, double y, double r, Color color) {
@@ -371,13 +378,15 @@ void _shine(Canvas canvas, double x, double y, double r, Color color) {
   canvas.drawPath(path, Paint()..color = color);
 }
 
+const _orbit = [
+  (38.0, 33.0, 10.0, 0.0),
+  (-44.0, 25.0, 6.5, 2.1),
+  (58.0, 14.0, 4.5, 4.2),
+];
+
 void _orbitingStars(Canvas canvas, _LungPainter lung) {
   final time = lung.breath.value * pi * 2, harm = lung.body.harm;
-  for (final (x, y, r, phase) in const [
-    (38.0, 33.0, 10.0, 0.0),
-    (-44.0, 25.0, 6.5, 2.1),
-    (58.0, 14.0, 4.5, 4.2),
-  ]) {
+  for (final (x, y, r, phase) in _orbit) {
     final size = r * (0.85 + 0.15 * cos(time + phase)) * (1 - harm * 0.5);
     final gold = _worn(const Color(0xffffc247), harm);
     _shine(canvas, x, y + sin(time + phase) * 3, size, gold);
@@ -399,14 +408,18 @@ void _starsOnSkin(Canvas canvas, _LungPainter lung, int side) {
     final y = lung.style.top + 25 + random.nextDouble() * 151;
     final glow = (0.65 + 0.35 * cos(time * (1 + i % 3) + i)) * bright;
     lung._onSkin(canvas, side, x, y, () {
-      if (i % 7 == 0) {
-        const pale = Color(0xffffefad);
-        _shine(canvas, 0, 0, 5.4, pale.withValues(alpha: glow));
-      } else {
-        final speck = Colors.white.withValues(alpha: 0.7 * glow);
-        _LungPainter._dot(canvas, 0, 0, 1.2, 1.2, speck);
-      }
+      _skinStar(canvas, i, glow);
     });
+  }
+}
+
+void _skinStar(Canvas canvas, int i, double glow) {
+  if (i % 7 == 0) {
+    const pale = Color(0xffffefad);
+    _shine(canvas, 0, 0, 5.4, pale.withValues(alpha: glow));
+  } else {
+    final speck = Colors.white.withValues(alpha: 0.7 * glow);
+    _dot(canvas, 0, 0, 1.2, 1.2, speck);
   }
 }
 
@@ -426,20 +439,22 @@ void _snow(Canvas canvas, _LungPainter lung, int side) {
     ..lineTo(middle + 92, style.top - 12)
     ..close();
   canvas.drawPath(cap, Paint()..color = snow.withValues(alpha: 0.94));
-  for (final (x, t, r) in const [
-    (101.0, 0.34, 7.0),
-    (98.0, 0.79, 9.0),
-    (52.0, 0.86, 6.0),
-  ]) {
+  for (final (x, t, r) in _flakes) {
     lung._onSkin(canvas, side, x, style.top + style.tall(side) * t, () {
-      for (var i = 0; i < 3; i++) {
-        final arm = Offset(cos(i * pi / 3), sin(i * pi / 3)) * r;
-        final line = Path()
-          ..moveTo(-arm.dx, -arm.dy)
-          ..lineTo(arm.dx, arm.dy);
-        _LungPainter._line(canvas, line, 2, snow.withValues(alpha: 0.8));
-      }
+      _flake(canvas, r, snow.withValues(alpha: 0.8));
     });
+  }
+}
+
+const _flakes = [(101.0, 0.34, 7.0), (98.0, 0.79, 9.0), (52.0, 0.86, 6.0)];
+
+void _flake(Canvas canvas, double r, Color color) {
+  for (var i = 0; i < 3; i++) {
+    final arm = Offset(cos(i * pi / 3), sin(i * pi / 3)) * r;
+    final line = Path()
+      ..moveTo(-arm.dx, -arm.dy)
+      ..lineTo(arm.dx, arm.dy);
+    _line(canvas, line, 2, color);
   }
 }
 
@@ -453,12 +468,7 @@ void _scarf(Canvas canvas, _LungPainter lung) {
   canvas.save();
   canvas.translate(13 * lung.body.cy, y + 4);
   canvas.rotate(-0.16 + sway);
-  final tail = RRect.fromLTRBR(-9, 0, 9, 42, const Radius.circular(5));
-  canvas.drawRRect(tail, Paint()..color = deep);
-  canvas.drawRect(
-    const Rect.fromLTRB(-9, 28, 9, 33),
-    Paint()..color = pale.withValues(alpha: 0.9),
-  );
+  _scarfEnd(canvas, harm);
   canvas.restore();
   canvas.drawRRect(
     RRect.fromLTRBR(-27, y - 9, 27, y + 10, const Radius.circular(10)),
@@ -472,41 +482,55 @@ void _scarf(Canvas canvas, _LungPainter lung) {
     final knit = Path()
       ..moveTo(x, y - 7)
       ..quadraticBezierTo(x - 5, y, x, y + 8);
-    _LungPainter._line(canvas, knit, 2, pale.withValues(alpha: 0.55));
+    _line(canvas, knit, 2, pale.withValues(alpha: 0.55));
   }
+}
+
+void _scarfEnd(Canvas canvas, double harm) {
+  final deep = _worn(const Color(0xffb93345), harm);
+  final pale = _worn(const Color(0xffffd9c9), harm);
+  final tail = RRect.fromLTRBR(-9, 0, 9, 42, const Radius.circular(5));
+  canvas.drawRRect(tail, Paint()..color = deep);
+  canvas.drawRect(
+    const Rect.fromLTRB(-9, 28, 9, 33),
+    Paint()..color = pale.withValues(alpha: 0.9),
+  );
 }
 
 void _wings(Canvas canvas, _LungPainter lung) {
   final harm = lung.body.harm;
   final flap = sin(lung.breath.value * pi * 2 * 6) * 0.1 * (1 - harm);
   for (final side in [_lefts, _rights]) {
-    for (final (length, wide, angle) in const [
-      (74.0, 25.0, -0.72),
-      (54.0, 19.0, -0.12),
-    ]) {
+    for (final (length, wide, angle) in _wingShapes) {
       canvas.save();
       canvas.translate(side * lung.body.cy * 62, 112);
       canvas.rotate(side * (angle + flap + harm * 0.5));
-      final wing = Rect.fromCenter(
-        center: Offset(side * length * 0.62, 0),
-        width: length * 1.2,
-        height: wide * 2,
-      );
-      canvas.drawOval(
-        wing,
-        Paint()
-          ..color = _worn(const Color(0xffe4f6ff), harm).withValues(alpha: 0.8),
-      );
-      canvas.drawOval(
-        wing,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = _worn(const Color(0xff8fbfd8), harm).withValues(alpha: 0.7),
-      );
+      _wing(canvas, side, length, wide, harm);
       canvas.restore();
     }
   }
+}
+
+const _wingShapes = [(74.0, 25.0, -0.72), (54.0, 19.0, -0.12)];
+
+void _wing(Canvas canvas, int side, double length, double wide, double harm) {
+  final wing = Rect.fromCenter(
+    center: Offset(side * length * 0.62, 0),
+    width: length * 1.2,
+    height: wide * 2,
+  );
+  canvas.drawOval(
+    wing,
+    Paint()
+      ..color = _worn(const Color(0xffe4f6ff), harm).withValues(alpha: 0.8),
+  );
+  canvas.drawOval(
+    wing,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = _worn(const Color(0xff8fbfd8), harm).withValues(alpha: 0.7),
+  );
 }
 
 void _feelers(Canvas canvas, _LungPainter lung) {
@@ -516,8 +540,8 @@ void _feelers(Canvas canvas, _LungPainter lung) {
     final path = Path()
       ..moveTo(side * 6, 30)
       ..quadraticBezierTo(side * 8, 12, tip.dx, tip.dy);
-    _LungPainter._line(canvas, path, 3.4, lung.style.ink);
-    _LungPainter._dot(canvas, tip.dx, tip.dy, 5, 5, lung.style.ink);
+    _line(canvas, path, 3.4, lung.style.ink);
+    _dot(canvas, tip.dx, tip.dy, 5, 5, lung.style.ink);
   }
 }
 

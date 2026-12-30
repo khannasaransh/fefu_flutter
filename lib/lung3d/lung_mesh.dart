@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'parts.dart';
 
-/// The sculpted lung from assets/lung.bin, written by tool/build_lung.dart.
+/// What is inside the lung, from assets/lung.bin, written by
+/// tool/build_lung.dart. The lobes and the pleura are empty here: they come from
+/// the character (ADR-0057).
 class LungMesh {
   LungMesh._(this.positions, this.normals, this.shade, this.mark, this.parts);
 
@@ -41,7 +43,7 @@ class LungMesh {
       for (var i = 0; i < t * 3; i++, offset += 2) {
         indices[i] = first + data.getUint16(offset, Endian.little);
       }
-      parts[part] = PartMesh(first, first + v, indices, positions);
+      parts[part] = PartMesh(first, first + v, indices);
     }
     return LungMesh._(positions, normals, shade, mark, parts);
   }
@@ -53,7 +55,7 @@ class LungMesh {
   /// How open to light each vertex is; low inside creases.
   final Float32List shade;
 
-  /// On lobes, the harm at which the spot turns dark. Elsewhere a pattern.
+  /// A pattern, such as from blue to red along a capillary.
   final Float32List mark;
   final Map<LungPart, PartMesh> parts;
 
@@ -61,27 +63,8 @@ class LungMesh {
 }
 
 class PartMesh {
-  PartMesh(this.start, this.end, this.indices, Float32List positions) {
-    var low = [9.0, 9.0, 9.0], high = [-9.0, -9.0, -9.0];
-    for (var i = start; i < end; i++) {
-      for (var j = 0; j < 3; j++) {
-        final v = positions[i * 3 + j];
-        if (v < low[j]) low[j] = v;
-        if (v > high[j]) high[j] = v;
-      }
-    }
-    centre = (
-      x: (low[0] + high[0]) / 2,
-      y: (low[1] + high[1]) / 2,
-      z: (low[2] + high[2]) / 2,
-    );
-    height = high[1] - low[1];
-    width = high[0] - low[0];
-  }
+  const PartMesh(this.start, this.end, this.indices);
   final int start;
   final int end;
   final Uint16List indices;
-  late final ({double x, double y, double z}) centre;
-  late final double height;
-  late final double width;
 }

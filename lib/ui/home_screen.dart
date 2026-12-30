@@ -10,7 +10,7 @@ import 'package:lung_model/lung_model.dart';
 
 import '../app_controller.dart';
 import '../data/app_store.dart';
-
+import '../data/lung_facts.dart';
 import 'craving_screen.dart';
 import 'hold_to_log.dart';
 import 'lung_character.dart';
@@ -500,6 +500,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 // Not below the lung, which needs that height.
                                 if (app.lung case final lung?)
                                   _LungWords(app: app, lung: lung),
+                                if (card == null && box.maxHeight >= 430)
+                                  _LungFact(app: app, today: today),
                                 // Today's number comes first.
                                 if (large)
                                   _TopRow(
@@ -522,6 +524,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           );
         }
         final card = cardIn(box.maxWidth - 40);
+        // The fact must not take the lung's room. With little of it, a calm
+        // lung lets its face say how it feels, and the fact stands there.
+        final isTall = box.maxHeight >= 640 * _grown(context);
+        final isCalm = app.mood == Mood.happy || app.mood == Mood.content;
+        final factOnly =
+            !isTall &&
+            card == null &&
+            isCalm &&
+            !app.isPaused &&
+            box.maxHeight >= 500 * _grown(context);
         // Fills the height when there is room, and scrolls when there is not.
         // The buttons stay in reach either way.
         return Column(
@@ -584,8 +596,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               child: _LungWords(
                                 app: app,
                                 lung: lung,
-                                quiet: card != null,
+                                quiet: card != null || factOnly,
                               ),
+                            ),
+                          if (card == null && (isTall || factOnly))
+                            _UnderSheet(
+                              up: _up,
+                              child: _LungFact(app: app, today: today),
                             ),
                         ],
                       ),
@@ -1054,6 +1071,77 @@ class _LungWords extends StatelessWidget {
 }
 
 /// In place of the lung while there is none.
+/// Something about lungs, the air or smoking, a new one every day. A tap brings the next.
+class _LungFact extends StatefulWidget {
+  const _LungFact({required this.app, required this.today});
+  final AppSnapshot app;
+  final ResolvedDay today;
+
+  @override
+  State<_LungFact> createState() => _LungFactState();
+}
+
+class _LungFactState extends State<_LungFact> {
+  var _further = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app, theme = Theme.of(context);
+    // Not the moment for it.
+    if (app.lung == null || app.isPaused || app.mood == Mood.critical) {
+      return const SizedBox.shrink();
+    }
+    final fact = homeFact(
+      widget.today.day,
+      smokes: app.habits.smokes,
+      further: _further,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Semantics(
+        button: true,
+        hint: 'Shows another fact',
+        child: Material(
+          color: theme.colorScheme.surface.withValues(alpha: 0.8),
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => _further++),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Icon(
+                    Icons.lightbulb_outline,
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                  Flexible(
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 250),
+                      child: Text(
+                        fact.text,
+                        key: ValueKey(fact.text),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NoLung extends StatelessWidget {
   const _NoLung();
 

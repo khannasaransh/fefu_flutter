@@ -17,7 +17,7 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 |---|---|
 | **FeFu** | The app. Also its first character: see Look. |
 | **Digital Lung** | The user's avatar. Its state is derived entirely from exposure history. |
-| **Look** | Which of six characters the lung is drawn as on the home screen: FeFu (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the first lung is called FeFu whatever its look, and the user names each later one. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-fefu.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
+| **Look** | Which of six characters the lung is drawn as, on the home screen and in 3D: FeFu (the first), Sprout, Duo, Nova, Frost or Bumble. Not its name: the first lung is called FeFu whatever its look, and the user names each later one. It never changes the lung’s health. ([ADR-0029](docs/adr/0029-fefu.md), [ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Backdrop** | The land the lung stands in on the home screen: open sky, meadow, mountains, coast, city or aurora. The air in front of it is always today’s PM2.5. ([ADR-0031](docs/adr/0031-looks-and-motion.md)) |
 | **Auto backdrop** | The backdrop that suits where the user is, worked out on the phone from a small map that comes with the app. New users start on it; one picked by hand always wins. ([ADR-0037](docs/adr/0037-automatic-backdrop.md)) |
 | **Cigarette-equivalent (CE)** | The single damage unit. 1 cigarette = 1 CE. Air: 22 µg/m³ PM2.5 over 24h ≈ 1 CE (Berkeley Earth rule of thumb). ([ADR-0002](docs/adr/0002-cigarette-equivalent-damage-unit.md)) |
@@ -92,7 +92,8 @@ A cross-platform Flutter app with a **digital lung** avatar that the user tries 
 ## Build
 
 - **Model numbers:** [docs/lung-model.md](docs/lung-model.md).
-- **Avatar:** a 3D cartoon lung that can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md))
+- **Avatar:** a drawn character on Home. In Explore the same character is 3D and can be turned, zoomed and looked into, drawn by our own renderer. ([ADR-0025](docs/adr/0025-3d-lung.md), [ADR-0057](docs/adr/0057-the-3d-lung-is-the-avatar.md))
+- **Facts:** 500 facts about lungs, air quality and smoking, each with a source: a light one a day on Home, all of them in Explore. ([ADR-0057](docs/adr/0057-the-3d-lung-is-the-avatar.md), [list](docs/research/lung-facts.md))
 - **Plan:** actions ranked by what the lung model says they would do for this user, one small step a week, a final goal and a 30-day milestone. ([ADR-0026](docs/adr/0026-personal-plan.md), [ADR-0034](docs/adr/0034-weekly-steps.md), [ADR-0036](docs/adr/0036-final-goal-and-milestone.md))
 - **Screens:** Lung, Plan, Trends, Settings, plus the 3D explorer, the comparison, the weekly summary, what sets off a cigarette, help with a craving and the share card, a page to buy or start a lung, and the pages to give one and to use a code. ([ADR-0021](docs/adr/0021-screens.md), [ADR-0030](docs/adr/0030-simpler-screens.md), [ADR-0053](docs/adr/0053-calmer-screens.md), [ADR-0032](docs/adr/0032-comparison.md), [ADR-0046](docs/adr/0046-help-with-a-craving.md), [ADR-0047](docs/adr/0047-share-card.md), [ADR-0048](docs/adr/0048-weekly-summary.md), [ADR-0050](docs/adr/0050-what-sets-it-off.md), [ADR-0054](docs/adr/0054-how-gifts-work.md))
 - **Code:** Riverpod, go_router, and a pure Dart `lung_model` package. ([ADR-0023](docs/adr/0023-code-structure.md))

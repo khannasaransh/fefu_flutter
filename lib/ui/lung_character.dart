@@ -7,7 +7,9 @@ import 'package:flutter/physics.dart';
 import 'package:lung_model/lung_model.dart';
 
 import '../data/app_state.dart' show CharacterLook;
+import '../lung3d/parts.dart';
 
+part 'character_body.dart';
 part 'lung_styles.dart';
 
 /// The lung as a simple drawn character: it breathes, blinks, coughs, greys and
@@ -216,6 +218,49 @@ const _lefts = -1, _rights = 1;
 
 bool _looksIll(Mood mood) => mood == Mood.sick || mood == Mood.critical;
 
+/// The colour of the skin where it faces a given way.
+class _SkinTone {
+  _SkinTone(this.style, this.tones, {required double harm, required this.ill})
+    : grey = harm * harm * 0.88;
+  final _Style style;
+  final _Tones tones;
+  final double grey;
+  final bool ill;
+
+  // Plain numbers instead of colours: this runs thousands of times a turn.
+  var _r = 0.0, _g = 0.0, _b = 0.0;
+  void _blend(Color c, double t) {
+    final k = t.clamp(0.0, 1.0);
+    _r += (c.r - _r) * k;
+    _g += (c.g - _g) * k;
+    _b += (c.b - _b) * k;
+  }
+
+  /// [t] of the way down and [x] from the middle of the slice. The last three
+  /// say how far the skin faces to the right, down and towards the viewer.
+  int at(double t, double x, double right, double down, double front) {
+    final (light, mid, low, edge) = tones;
+    final lit = (-0.42 * right - 0.66 * down + 0.62 * front).clamp(-1.0, 1.0);
+    final glow = pow(
+      max(0.0, -0.35 * right - 0.45 * down + 0.82 * front),
+      style.glint,
+    );
+    final rim = pow(1 - front.clamp(0.0, 1.0), 3);
+    _r = low.r;
+    _g = low.g;
+    _b = low.b;
+    _blend(mid, 0.36 + lit * 0.86);
+    _blend(light, 0.39 + lit * 0.45 - t * 0.52);
+    _blend(edge, (0.25 - lit) * 0.37 + max(0, 18 - x.abs()) * 0.021);
+    if (style.foot case final foot?) _blend(foot, t * t * 0.8);
+    _blend(const Color(0xfffff7ee), glow * style.gloss);
+    _blend(style.rim ?? light, rim * (style.rim == null ? 0.44 : 0.84));
+    _blend(const Color(0xff655964), grey);
+    if (ill) _blend(const Color(0xffa68b82), 0.25);
+    return Color.from(alpha: 1, red: _r, green: _g, blue: _b).toARGB32();
+  }
+}
+
 /// The shaded lobes, seen from one angle.
 class _Body {
   _Body({
@@ -245,19 +290,11 @@ class _Body {
   void _shade(int side) {
     const rings = 58, segments = 62;
     final s = style, top = s.top, tall = s.tall(side);
-    final (light, mid, low, edge) = side == _lefts ? s.left : s.right;
+    final tones = side == _lefts ? s.left : s.right;
     final points = Float32List((rings + 1) * (segments + 1) * 2);
     final colors = Int32List((rings + 1) * (segments + 1));
     final corners = Uint16List(6 * rings * segments);
-    // Plain numbers instead of colours: this runs thousands of times a turn.
-    var r = 0.0, g = 0.0, b = 0.0;
-    void blend(Color c, double t) {
-      final k = t.clamp(0.0, 1.0);
-      r += (c.r - r) * k;
-      g += (c.g - g) * k;
-      b += (c.b - b) * k;
-    }
-
+    final skinTone = _SkinTone(s, tones, harm: harm, ill: ill);
     var n = 0, k = 0;
     for (var i = 0; i <= rings; i++) {
       final t = 0.5 - 0.5 * cos(pi * i / rings);
@@ -282,25 +319,7 @@ class _Body {
         final down = ny / length;
         final front = (nz * cy - u * sy) / length;
 
-        final lit = (-0.42 * right - 0.66 * down + 0.62 * front).clamp(
-          -1.0,
-          1.0,
-        );
-        final glow = pow(
-          max(0.0, -0.35 * right - 0.45 * down + 0.82 * front),
-          s.glint,
-        );
-        final rim = pow(1 - front.clamp(0.0, 1.0), 3);
-        (r, g, b) = (low.r, low.g, low.b);
-        blend(mid, 0.36 + lit * 0.86);
-        blend(light, 0.39 + lit * 0.45 - t * 0.52);
-        blend(edge, (0.25 - lit) * 0.37 + max(0, 18 - x.abs()) * 0.021);
-        if (s.foot case final foot?) blend(foot, t * t * 0.8);
-        blend(const Color(0xfffff7ee), glow * s.gloss);
-        blend(s.rim ?? light, rim * (s.rim == null ? 0.44 : 0.84));
-        blend(const Color(0xff655964), harm * harm * 0.88);
-        if (ill) blend(const Color(0xffa68b82), 0.25);
-        colors[n] = Color.from(alpha: 1, red: r, green: g, blue: b).toARGB32();
+        colors[n] = skinTone.at(t, x, right, down, front);
 
         if (i > 0 && j > 0) {
           final up = n - segments - 1;
@@ -330,179 +349,12 @@ class _Body {
   }
 }
 
-class _LungPainter extends CustomPainter {
-  _LungPainter(
-    this.body,
-    this.mood,
-    this.breath,
-    this.cough,
-    this.poke,
-    this.lungful,
-  ) : super(repaint: Listenable.merge([breath, cough, poke, lungful]));
-  final _Body body;
-  final Mood mood;
-  final Animation<double> breath;
-  final Animation<double> cough;
-  final Animation<double> poke;
-  final Animation<double>? lungful;
-
-  _Style get style => body.style;
+/// Draws the face, flat, around the origin.
+mixin _FaceArt {
+  _Style get style;
+  Mood get mood;
+  bool get _coughing;
   bool get _joy => mood == Mood.happy || mood == Mood.content;
-  bool get _coughing => cough.value > 0 && cough.value < 0.8;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final time = breath.value;
-    final shake = sin(cough.value * pi * 8) * (1 - cough.value);
-    // A damaged lung breathes less deeply. One to breathe along with moves
-    // enough to follow it.
-    final air = switch (lungful?.value) {
-      final full? => full * 3.2,
-      null =>
-        (0.5 - 0.5 * cos(time * pi * 2)) * (1 - body.harm * 0.76) -
-            shake.abs() * 0.3,
-    };
-    final poked = poke.value > 0 && poke.value < 1;
-    final open = poked && poke.value < 0.3
-        ? 0.1
-        : max(0.1, min(1.0, (time - 0.72).abs() * 32));
-
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(min(size.width / 305, size.height / 282));
-    canvas.translate(shake * 6, -141 + shake.abs() * 4);
-    final cy = body.cy, sy = body.sy;
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: const Offset(0, 260),
-        width: 216 * sqrt(cy * cy + sy * sy * 0.31),
-        height: 11,
-      ),
-      Paint()
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6)
-        ..color = const Color(0x29382c35),
-    );
-    if (poked) {
-      // Squashed against the floor, then wobbling back.
-      final squash = sin(poke.value * pi * 4) * pow(1 - poke.value, 2);
-      canvas.translate(0, 256);
-      canvas.scale(1 + 0.09 * squash, 1 - 0.11 * squash);
-      canvas.translate(0, -256);
-    }
-    style.behind?.call(canvas, this);
-    _windpipe(canvas);
-    style.atop?.call(canvas, this);
-    // Both lobes swell from the top, where they hang from the windpipe.
-    canvas.translate(0, style.top);
-    canvas.scale(1 + 0.044 * air, 1 + 0.031 * air);
-    canvas.translate(0, -style.top);
-    final near = sy > 0 ? _lefts : _rights;
-    _lobe(canvas, -near, open);
-    _lobe(canvas, near, open);
-    style.front?.call(canvas, this);
-    if (!style.twins && cy > 0.56) {
-      // Fades as it turns away, because it has no skin of its own to sit on.
-      final seen = ((cy - 0.56) / 0.14).clamp(0.0, 1.0);
-      canvas.translate(sy * 50, style.top + style.tall(_rights) * 0.6);
-      canvas.scale(cy, 1);
-      if (seen < 1) {
-        canvas.saveLayer(
-          const Rect.fromLTRB(-20, -15, 20, 25),
-          Paint()..color = Colors.white.withValues(alpha: seen),
-        );
-      }
-      _mouth(canvas, style.mouth);
-      if (seen < 1) canvas.restore();
-    }
-    canvas.restore();
-  }
-
-  void _lobe(Canvas canvas, int side, double open) {
-    final top = style.top, tall = style.tall(side);
-    canvas.save();
-    canvas.drawVertices(body.skin[side]!, BlendMode.src, Paint());
-    canvas.clipPath(body.outline[side]!);
-
-    void onSkin(double x, double y, VoidCallback draw) =>
-        _onSkin(canvas, side, x, y, draw);
-    style.skin?.call(canvas, this, side);
-    final harm = body.harm;
-    if (harm > 0.1) {
-      final random = Random(side + 80);
-      for (var i = 0; i < harm * 17; i++) {
-        // Above and below the face, never on it.
-        final across = random.nextDouble() * 1.34 - 0.67;
-        final t = i.isEven
-            ? 0.12 + random.nextDouble() * 0.21
-            : 0.72 + random.nextDouble() * 0.19;
-        final r = 2 + random.nextDouble() * 7;
-        final s = style.slice(t, side);
-        onSkin(s.x.abs() + s.r * across, top + tall * t, () {
-          canvas.drawCircle(
-            Offset.zero,
-            r,
-            Paint()
-              ..color = Color.fromRGBO(54, 42, 54, 0.14 + 0.53 * harm)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
-          );
-          _dot(
-            canvas,
-            r * 0.92,
-            -r * 0.85,
-            r * 0.33,
-            r * 0.33,
-            const Color(0x60332839),
-          );
-        });
-      }
-    }
-    if (style.twins) {
-      // Each half has a whole face of its own.
-      onSkin(69, top + tall * 0.556, () {
-        for (final eye in [_lefts, _rights]) {
-          canvas.save();
-          canvas.translate(eye * 22, -4);
-          if (_joy) {
-            canvas.save();
-            canvas.translate(eye * 11, 14);
-            _cheek(canvas, 0.5);
-            canvas.restore();
-          }
-          final wink = mood == Mood.happy && side == _rights && eye == _rights;
-          _eye(canvas, eye, open, wink: wink);
-          canvas.restore();
-        }
-        canvas.translate(0, 7);
-        _mouth(canvas, style.mouth);
-      });
-    } else {
-      onSkin(side == _lefts ? 77 : 45, top + tall * 0.19, () {
-        canvas.rotate(side == _lefts ? 0.54 : 0.22);
-        _dot(canvas, 0, 0, 6, 14, Colors.white60);
-        _dot(canvas, 1, 21, 3, 3, Colors.white54);
-      });
-      final eyes = top + tall * 0.53;
-      onSkin(style.eyeAt, eyes, () => _eye(canvas, side, open));
-      if (_joy) onSkin(style.cheekAt, eyes + 21, () => _cheek(canvas));
-    }
-    canvas.restore();
-  }
-
-  /// Draws at [x] from the middle and [y] down, turned along with the skin.
-  void _onSkin(Canvas canvas, int side, double x, double y, VoidCallback draw) {
-    final t = (y - style.top) / style.tall(side);
-    final s = style.slice(t.clamp(0.01, 0.99), side);
-    final u = ((x * side - s.x) / s.r).clamp(-0.999, 0.999);
-    final v = sqrt(1 - u * u);
-    final facing = body.cy * v - body.sy * u * s.depth / s.r;
-    if (facing < 0.08) return;
-    canvas.save();
-    canvas.translate((s.x + s.r * u) * body.cy + s.depth * v * body.sy, y);
-    canvas.scale(min(1.04, facing / v), 1);
-    draw();
-    canvas.restore();
-  }
 
   void _cheek(Canvas canvas, [double size = 1]) {
     final blush = style.blush;
@@ -601,6 +453,215 @@ class _LungPainter extends CustomPainter {
         canvas.restore();
     }
   }
+}
+
+void _soot(Canvas canvas, double r, double harm) {
+  canvas.drawCircle(
+    Offset.zero,
+    r,
+    Paint()
+      ..color = Color.fromRGBO(54, 42, 54, 0.14 + 0.53 * harm)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
+  );
+  _dot(
+    canvas,
+    r * 0.92,
+    -r * 0.85,
+    r * 0.33,
+    r * 0.33,
+    const Color(0x60332839),
+  );
+}
+
+/// A curve from side to side at [y], pulled towards [bend].
+Path _arc(double r, double y, double bend) => Path()
+  ..moveTo(-r, y)
+  ..quadraticBezierTo(0, bend, r, y);
+
+void _dot(
+  Canvas canvas,
+  double x,
+  double y,
+  double rx,
+  double ry,
+  Color color,
+) => canvas.drawOval(
+  Rect.fromCenter(center: Offset(x, y), width: rx * 2, height: ry * 2),
+  Paint()..color = color,
+);
+
+void _line(Canvas canvas, Path path, double width, Color color) =>
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = color,
+    );
+
+class _LungPainter extends CustomPainter with _FaceArt {
+  _LungPainter(
+    this.body,
+    this.mood,
+    this.breath,
+    this.cough,
+    this.poke,
+    this.lungful,
+  ) : super(repaint: Listenable.merge([breath, cough, poke, lungful]));
+  final _Body body;
+  @override
+  final Mood mood;
+  final Animation<double> breath;
+  final Animation<double> cough;
+  final Animation<double> poke;
+  final Animation<double>? lungful;
+
+  @override
+  _Style get style => body.style;
+  @override
+  bool get _coughing => cough.value > 0 && cough.value < 0.8;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final time = breath.value;
+    final shake = sin(cough.value * pi * 8) * (1 - cough.value);
+    // A damaged lung breathes less deeply. One to breathe along with moves
+    // enough to follow it.
+    final air = switch (lungful?.value) {
+      final full? => full * 3.2,
+      null =>
+        (0.5 - 0.5 * cos(time * pi * 2)) * (1 - body.harm * 0.76) -
+            shake.abs() * 0.3,
+    };
+    final poked = poke.value > 0 && poke.value < 1;
+    final open = poked && poke.value < 0.3
+        ? 0.1
+        : max(0.1, min(1.0, (time - 0.72).abs() * 32));
+
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(min(size.width / 305, size.height / 282));
+    canvas.translate(shake * 6, -141 + shake.abs() * 4);
+    final cy = body.cy, sy = body.sy;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(0, 260),
+        width: 216 * sqrt(cy * cy + sy * sy * 0.31),
+        height: 11,
+      ),
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6)
+        ..color = const Color(0x29382c35),
+    );
+    if (poked) {
+      // Squashed against the floor, then wobbling back.
+      final squash = sin(poke.value * pi * 4) * pow(1 - poke.value, 2);
+      canvas.translate(0, 256);
+      canvas.scale(1 + 0.09 * squash, 1 - 0.11 * squash);
+      canvas.translate(0, -256);
+    }
+    style.behind?.call(canvas, this);
+    _windpipe(canvas);
+    style.atop?.call(canvas, this);
+    // Both lobes swell from the top, where they hang from the windpipe.
+    canvas.translate(0, style.top);
+    canvas.scale(1 + 0.044 * air, 1 + 0.031 * air);
+    canvas.translate(0, -style.top);
+    final near = sy > 0 ? _lefts : _rights;
+    _lobe(canvas, -near, open);
+    _lobe(canvas, near, open);
+    style.front?.call(canvas, this);
+    if (!style.twins && cy > 0.56) {
+      // Fades as it turns away, because it has no skin of its own to sit on.
+      final seen = ((cy - 0.56) / 0.14).clamp(0.0, 1.0);
+      canvas.translate(sy * 50, style.top + style.tall(_rights) * 0.6);
+      canvas.scale(cy, 1);
+      if (seen < 1) {
+        canvas.saveLayer(
+          const Rect.fromLTRB(-20, -15, 20, 25),
+          Paint()..color = Colors.white.withValues(alpha: seen),
+        );
+      }
+      _mouth(canvas, style.mouth);
+      if (seen < 1) canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  void _lobe(Canvas canvas, int side, double open) {
+    final top = style.top, tall = style.tall(side);
+    canvas.save();
+    canvas.drawVertices(body.skin[side]!, BlendMode.src, Paint());
+    canvas.clipPath(body.outline[side]!);
+
+    void onSkin(double x, double y, VoidCallback draw) =>
+        _onSkin(canvas, side, x, y, draw);
+    style.skin?.call(canvas, this, side);
+    final harm = body.harm;
+    if (harm > 0.1) {
+      final random = Random(side + 80);
+      for (var i = 0; i < harm * 17; i++) {
+        // Above and below the face, never on it.
+        final across = random.nextDouble() * 1.34 - 0.67;
+        final t = i.isEven
+            ? 0.12 + random.nextDouble() * 0.21
+            : 0.72 + random.nextDouble() * 0.19;
+        final r = 2 + random.nextDouble() * 7;
+        final s = style.slice(t, side);
+        onSkin(s.x.abs() + s.r * across, top + tall * t, () {
+          _soot(canvas, r, harm);
+        });
+      }
+    }
+    if (style.twins) {
+      // Each half has a whole face of its own.
+      onSkin(69, top + tall * 0.556, () {
+        for (final eye in [_lefts, _rights]) {
+          canvas.save();
+          canvas.translate(eye * 22, -4);
+          if (_joy) {
+            canvas.save();
+            canvas.translate(eye * 11, 14);
+            _cheek(canvas, 0.5);
+            canvas.restore();
+          }
+          final wink = mood == Mood.happy && side == _rights && eye == _rights;
+          _eye(canvas, eye, open, wink: wink);
+          canvas.restore();
+        }
+        canvas.translate(0, 7);
+        _mouth(canvas, style.mouth);
+      });
+    } else {
+      onSkin(side == _lefts ? 77 : 45, top + tall * 0.19, () {
+        canvas.rotate(side == _lefts ? 0.54 : 0.22);
+        _dot(canvas, 0, 0, 6, 14, Colors.white60);
+        _dot(canvas, 1, 21, 3, 3, Colors.white54);
+      });
+      final eyes = top + tall * 0.53;
+      onSkin(style.eyeAt, eyes, () => _eye(canvas, side, open));
+      if (_joy) onSkin(style.cheekAt, eyes + 21, () => _cheek(canvas));
+    }
+    canvas.restore();
+  }
+
+  /// Draws at [x] from the middle and [y] down, turned along with the skin.
+  void _onSkin(Canvas canvas, int side, double x, double y, VoidCallback draw) {
+    final t = (y - style.top) / style.tall(side);
+    final s = style.slice(t.clamp(0.01, 0.99), side);
+    final u = ((x * side - s.x) / s.r).clamp(-0.999, 0.999);
+    final v = sqrt(1 - u * u);
+    final facing = body.cy * v - body.sy * u * s.depth / s.r;
+    if (facing < 0.08) return;
+    canvas.save();
+    canvas.translate((s.x + s.r * u) * body.cy + s.depth * v * body.sy, y);
+    canvas.scale(min(1.04, facing / v), 1);
+    draw();
+    canvas.restore();
+  }
 
   void _windpipe(Canvas canvas) {
     final (dark, light) = style.pipe;
@@ -635,34 +696,6 @@ class _LungPainter extends CustomPainter {
     _dot(canvas, 0, high - 4, r, 6, light);
     _dot(canvas, 0, high - 4, r * 0.68, 3.5, dark);
   }
-
-  /// A curve from side to side at [y], pulled towards [bend].
-  static Path _arc(double r, double y, double bend) => Path()
-    ..moveTo(-r, y)
-    ..quadraticBezierTo(0, bend, r, y);
-
-  static void _dot(
-    Canvas canvas,
-    double x,
-    double y,
-    double rx,
-    double ry,
-    Color color,
-  ) => canvas.drawOval(
-    Rect.fromCenter(center: Offset(x, y), width: rx * 2, height: ry * 2),
-    Paint()..color = color,
-  );
-
-  static void _line(Canvas canvas, Path path, double width, Color color) =>
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = color,
-      );
 
   @override
   bool shouldRepaint(_LungPainter old) =>

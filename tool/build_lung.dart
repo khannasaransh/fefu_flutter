@@ -1,4 +1,6 @@
-// Sculpts the 3D lung and writes assets/lung.bin (ADR-0025).
+// Sculpts what is inside the 3D lung and writes assets/lung.bin (ADR-0025). The
+// lobes around it are the drawn character's own (ADR-0057); the ones here only
+// tell the airways how far they can grow.
 //
 //   dart run tool/build_lung.dart
 //
@@ -7,6 +9,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:airapp_flutter/lung3d/airways.dart';
 import 'package:airapp_flutter/lung3d/parts.dart';
 
 typedef Field = double Function(V p);
@@ -433,19 +436,13 @@ void vessels(V a, V b, V c, double airway, double from, double to) {
   }
 }
 
-typedef Lobar = ({LungPart lobe, List<V> path, List<V> segments});
+List<V> points(Path3 path) => [for (final p in path) V(p.x, p.y, p.z)];
 
 void airways() {
-  const fork = V(0, 0.74, -0.12);
-  const rightMain = V(-0.50, 0.34, -0.15), leftMain = V(0.60, 0.24, -0.17);
-  const rightLower = V(-0.63, -0.02, -0.12);
-  tube(
-    LungPart.trachea,
-    curve([const V(0, 2.2, 0), const V(0, 1.5, -0.05), fork], 12),
-    0.185,
-    0.185,
-    sides: 16,
-  );
+  final [_, _, fork] = points(windpipe);
+  final [rightMain, leftMain] = points(mainBronchi);
+  final rightLower = points(rightLowerBronchus).last;
+  tube(LungPart.trachea, curve(points(windpipe), 12), 0.185, 0.185, sides: 16);
   for (final (end, r) in [(rightMain, 0.145), (leftMain, 0.13)]) {
     final middle = (fork + end) * 0.5 + V(end.x * 0.08, 0.04, 0);
     final path = curve([fork, middle, end], 7);
@@ -466,51 +463,12 @@ void airways() {
     ring(V(0, y, -0.05 * (2.2 - y) / 0.7), const V(0, -1, 0), 0.19, 0.03);
   }
 
-  final tree = <Lobar>[
-    (
-      lobe: LungPart.rightUpperLobe,
-      path: const [rightMain, V(-0.62, 0.52, -0.13), V(-0.74, 0.64, -0.1)],
-      segments: const [
-        V(-0.70, 1.12, -0.05),
-        V(-1.02, 0.86, -0.42),
-        V(-1.02, 0.55, 0.45),
-      ],
-    ),
-    (
-      lobe: LungPart.rightMiddleLobe,
-      path: const [rightLower, V(-0.70, -0.16, 0.1), V(-0.78, -0.26, 0.28)],
-      segments: const [V(-1.32, -0.27, 0.38), V(-0.60, -0.44, 0.60)],
-    ),
-    (
-      lobe: LungPart.rightLowerLobe,
-      path: const [rightLower, V(-0.68, -0.25, -0.22), V(-0.76, -0.46, -0.3)],
-      segments: const [
-        V(-1.05, 0.02, -0.62), V(-0.50, -0.98, -0.28), V(-1.02, -1.0, 0.12), //
-        V(-1.38, -0.92, -0.2), V(-0.95, -0.98, -0.62),
-      ],
-    ),
-    (
-      lobe: LungPart.leftUpperLobe,
-      path: const [leftMain, V(0.72, 0.38, -0.08), V(0.80, 0.48, 0.04)],
-      segments: const [
-        V(0.72, 1.08, -0.1), V(1.04, 0.72, 0.42), //
-        V(1.28, 0.10, 0.44), V(0.96, -0.18, 0.62),
-      ],
-    ),
-    (
-      lobe: LungPart.leftLowerLobe,
-      path: const [leftMain, V(0.68, -0.05, -0.24), V(0.78, -0.36, -0.3)],
-      segments: const [
-        V(1.05, 0.02, -0.62), V(0.92, -0.98, 0.06), //
-        V(1.32, -0.92, -0.2), V(0.84, -0.98, -0.62),
-      ],
-    ),
-  ];
-  for (final l in tree) {
-    final [a, b, c] = l.path;
-    tube(LungPart.lobarBronchi, curve(l.path, 5), 0.105, 0.085, sides: 10);
+  for (final l in lobarTree) {
+    final path = points(l.path);
+    final [a, b, c] = path;
+    tube(LungPart.lobarBronchi, curve(path, 5), 0.105, 0.085, sides: 10);
     vessels(a, b, c, 0.095, 0.062, 0.05);
-    for (final end in l.segments) {
+    for (final end in points(l.segments)) {
       final middle = (c + end) * 0.5 + (c - b) * 0.35;
       tube(
         LungPart.segmentalBronchi,
@@ -677,91 +635,8 @@ void diaphragm() {
   }
 }
 
-/// Fills in the shading of creases and where tar spots appear.
-void finishLobes() {
-  double everything(V p) => lobes.values.fold(heart(p), (d, f) => min(d, f(p)));
-  for (final part in lobes.keys) {
-    final mesh = meshes[part]!;
-    final spots = [
-      for (var i = 0; i < 44; i++)
-        (
-          at: mesh.points[random.nextInt(mesh.points.length)],
-          start: 0.05 + 0.85 * i / 44,
-          size: 0.09 + random.nextDouble() * 0.13,
-        ),
-    ];
-    for (var i = 0; i < mesh.points.length; i++) {
-      final p = mesh.points[i], n = mesh.normals[i];
-      var open = 1.0;
-      for (final d in [0.05, 0.12, 0.25]) {
-        open = min(open, everything(p + n * d) / d);
-      }
-      mesh.shade[i] = 0.35 + 0.65 * open.clamp(0.0, 1.0);
-      // The amount of harm at which this point turns dark.
-      var mark = 1.0;
-      for (final s in spots) {
-        final wobble =
-            1 + 0.15 * sin(p.x * 10 + s.start * 40) * cos(p.y * 9 + p.z * 8);
-        mark = min(
-          mark,
-          s.start + pow((p - s.at).length * wobble / s.size, 2) * 0.3,
-        );
-      }
-      mesh.mark[i] = mark;
-    }
-  }
-}
-
-/// The lingula is a region of the left upper lobe, not a lobe of its own.
-void separateLingula() {
-  final whole = meshes[LungPart.leftUpperLobe]!;
-  final upper = Mesh(), lingula = Mesh();
-  final ids = [<int, int>{}, <int, int>{}];
-  for (var i = 0; i < whole.triangles.length; i += 3) {
-    final t = whole.triangles.sublist(i, i + 3);
-    final y = t.fold(0.0, (s, v) => s + whole.points[v].y) / 3;
-    final low = y < 0.12 ? 1 : 0;
-    final into = low == 1 ? lingula : upper;
-    into.triangles.addAll([
-      for (final v in t)
-        ids[low].putIfAbsent(
-          v,
-          () => into.add(
-            whole.points[v],
-            whole.normals[v],
-            ao: whole.shade[v],
-            mark: whole.mark[v],
-          ),
-        ),
-    ]);
-  }
-  meshes[LungPart.leftUpperLobe] = upper;
-  meshes[LungPart.lingula] = lingula;
-}
-
 void main() {
   final watch = Stopwatch()..start();
-  for (final MapEntry(key: part, value: f) in lobes.entries) {
-    final right = part.name.startsWith('right');
-    sculpt(
-      meshes[part]!,
-      f,
-      V(right ? -2.1 : -0.1, -2.0, -1.2),
-      V(right ? 0.1 : 2.1, 1.95, 1.2),
-      0.066,
-    );
-  }
-  finishLobes();
-  separateLingula();
-  for (final side in [-1.0, 1.0]) {
-    sculpt(
-      meshes[LungPart.pleura]!,
-      (p) => lung(side, p) - 0.07,
-      V(side < 0 ? -2.2 : -0.2, -2.1, -1.3),
-      V(side < 0 ? 0.2 : 2.2, 2.0, 1.3),
-      0.16,
-    );
-  }
   sculpt(
     meshes[LungPart.heart]!,
     heart,

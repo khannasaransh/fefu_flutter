@@ -5,6 +5,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:lung_model/lung_model.dart';
 
+import '../data/app_state.dart' show CharacterLook;
+import '../ui/lung_character.dart';
+import 'flow.dart';
 import 'lung_mesh.dart';
 import 'parts.dart';
 
@@ -37,56 +40,200 @@ typedef Spin = ({
   double z,
 });
 
-/// Turns the mesh into sorted, shaded triangles for one frame, and finds the
-/// part under a point. Flutter's canvas has no depth test, so triangles are
-/// drawn from back to front (ADR-0025).
-class LungScene {
-  LungScene(this.mesh)
-    : _screen = Float32List(mesh.vertexCount * 2),
-      _depth = Float32List(mesh.vertexCount),
-      _light = Float32List(mesh.vertexCount * 2),
-      _colours = Int32List(mesh.vertexCount);
+enum _Kind { anatomy, lobe, pipe, scarf, pleura }
 
-  final LungMesh mesh;
-  final Float32List _screen;
-  final Float32List _depth;
-  final Float32List _light;
-  final Int32List _colours;
+/// Vertices that are shown and hidden together. [part] is null for a whole lobe
+/// side, which holds more than one.
+typedef _Group = ({
+  _Kind kind,
+  LungPart? part,
+  int side,
+  int start,
+  int end,
+  Uint16List indices,
+});
+
+/// Turns the chosen character and the anatomy inside it into sorted, shaded
+/// triangles for one frame, and finds the part under a point. Flutter's canvas
+/// has no depth test, so triangles are drawn from back to front (ADR-0025).
+class LungScene implements Viewpoint {
+  LungScene(LungMesh mesh, CharacterLook look) : body = CharacterBody(look) {
+    final skins = [
+      for (final MapEntry(key: side, value: lobe) in body.lobes.entries)
+        (_Kind.lobe, side, lobe),
+      (_Kind.pipe, 0, body.pipe),
+      if (body.scarf case final scarf?) (_Kind.scarf, 0, scarf),
+      for (final MapEntry(key: side, value: lobe) in body.lobes.entries)
+        (_Kind.pleura, side, lobe),
+    ];
+    final count = skins.fold(mesh.vertexCount, (n, s) => n + s.$3.length);
+    _position = Float32List(count * 3);
+    _normal = Float32List(count * 3);
+    _shade = Float32List(count)..fillRange(0, count, 1);
+    _mark = Float32List(count);
+    _part = Uint8List(count);
+    _screen = Float32List(count * 2);
+    _depth = Float32List(count);
+    _light = Float32List(count * 2);
+    _colours = Int32List(count);
+    _shade.setAll(0, mesh.shade);
+    _mark.setAll(0, mesh.mark);
+    _normal.setAll(0, mesh.normals);
+
+    for (final part in LungPart.values) {
+      final m = mesh.parts[part]!;
+      if (m.start == m.end) continue;
+      for (var i = m.start; i < m.end; i++) {
+        final p = _fit(
+          part,
+          mesh.positions[i * 3],
+          mesh.positions[i * 3 + 1],
+          mesh.positions[i * 3 + 2],
+        );
+        _position[i * 3] = p.x;
+        _position[i * 3 + 1] = p.y;
+        _position[i * 3 + 2] = p.z;
+        _part[i] = part.index;
+        if (part == LungPart.diaphragm && _normal[i * 3 + 1] > 0) {
+          // Rounder than it is, so that it does not look flat from the front.
+          final x = _normal[i * 3] + p.x * 0.3, y = _normal[i * 3 + 1];
+          final z = _normal[i * 3 + 2] + p.z * 0.8;
+          final n = sqrt(x * x + y * y + z * z);
+          _normal[i * 3] = x / n;
+          _normal[i * 3 + 1] = y / n;
+          _normal[i * 3 + 2] = z / n;
+        }
+      }
+      _groups.add((
+        kind: _Kind.anatomy,
+        part: part,
+        side: 0,
+        start: m.start,
+        end: m.end,
+        indices: m.indices,
+      ));
+    }
+    var n = mesh.vertexCount;
+    for (final (kind, side, skin) in skins) {
+      _normal.setAll(n * 3, skin.normals);
+      _position.setAll(n * 3, skin.positions);
+      if (kind == _Kind.pleura) {
+        // A thin skin just outside the lobes.
+        for (var i = n * 3; i < (n + skin.length) * 3; i++) {
+          _position[i] += _normal[i] * 0.07;
+        }
+      }
+      _groups.add((
+        kind: kind,
+        part: switch (kind) {
+          _Kind.pleura => LungPart.pleura,
+          _Kind.lobe => null,
+          _ => LungPart.trachea,
+        },
+        side: side,
+        start: n,
+        end: n + skin.length,
+        indices: Uint16List.fromList([for (final i in skin.triangles) n + i]),
+      ));
+      for (var i = 0; i < skin.length; i++) {
+        _part[n + i] = switch (kind) {
+          _Kind.lobe => body.lobeAt(side, i).index,
+          _Kind.pleura => LungPart.pleura.index,
+          _ => LungPart.trachea.index,
+        };
+      }
+      n += skin.length;
+    }
+  }
+
+  final CharacterBody body;
+  final _groups = <_Group>[];
+  late final Float32List _position, _normal, _shade, _mark;
+  late final Uint8List _part;
+  late final Float32List _screen, _depth, _light;
+  late final Int32List _colours;
 
   static const _buckets = 4096;
-  static const _eye = 10.0;
+  static const _eye = 15.0;
   final _counts = Int32List(_buckets + 1);
   var _bucketOf = Uint16List(0);
   var _candidates = Uint16List(0);
   var _sorted = Uint16List(0);
   var _used = 0;
 
-  (LungLook, LungPart?, LungLayer)? _painted;
+  Object? _painted;
   var _glass = <LungPart>{};
 
-  late double _cy, _sy, _cp, _sp, _scale;
-  late Spin _spin;
-  late Size _size;
+  var _cy = 1.0, _sy = 0.0, _cp = 1.0, _sp = 0.0, _air = 0.0;
+  @override
+  var scale = 1.0;
+  Spin _spin = (yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0, z: 0);
+  Size _size = Size.zero;
 
   /// Pixels per unit of length for a lung that fills [size].
-  static double fit(Size size) => min(size.height / 5.3, size.width / 4.5);
+  static double fit(Size size) => min(size.height / 5.2, size.width / 5.3);
 
-  bool _shows(LungPart part, LungLayer layer, LungPart? selected) {
-    if (part == LungPart.pleura) return selected == part;
-    if (part == selected) return true;
-    return switch (layer) {
-      LungLayer.solid => part.isOutside,
-      LungLayer.seeThrough => true,
-      LungLayer.inside => !part.isLobe,
-    };
+  Point3 _fit(LungPart part, double x, double y, double z) => switch (part) {
+    LungPart.heart => (x: x, y: y + body.heartShift, z: z),
+    LungPart.diaphragm => body.fitDiaphragm(x, y, z),
+    LungPart.larynx ||
+    LungPart.trachea ||
+    LungPart.cartilageRings => body.fit(x, y, z, within: false),
+    _ => body.fit(x, y, z),
+  };
+
+  /// Where a point of the anatomy is in this body.
+  Point3 inside(Point3 p) => body.fit(p.x, p.y, p.z);
+
+  /// The open top of the drawn windpipe.
+  Point3 get mouth => body.mouth;
+
+  /// The middle and the size of a part.
+  ({Point3 centre, double height, double width}) box(LungPart part) {
+    final low = [9.0, 9.0, 9.0], high = [-9.0, -9.0, -9.0];
+    for (final g in _groups) {
+      // The drawn windpipe stands in for the real one, but is shorter.
+      if (g.kind == _Kind.pipe || g.kind == _Kind.scarf) continue;
+      for (var i = g.start; i < g.end; i++) {
+        if (_part[i] != part.index) continue;
+        for (var j = 0; j < 3; j++) {
+          low[j] = min(low[j], _position[i * 3 + j]);
+          high[j] = max(high[j], _position[i * 3 + j]);
+        }
+      }
+    }
+    return (
+      centre: (
+        x: (low[0] + high[0]) / 2,
+        y: (low[1] + high[1]) / 2,
+        z: (low[2] + high[2]) / 2,
+      ),
+      height: high[1] - low[1],
+      width: high[0] - low[0],
+    );
   }
 
+  bool _shows(_Group g, LungLayer layer, LungPart? selected) =>
+      switch (g.kind) {
+        _Kind.lobe => layer != LungLayer.inside,
+        _Kind.pipe || _Kind.scarf => layer == LungLayer.solid,
+        _Kind.pleura => selected == LungPart.pleura,
+        _Kind.anatomy => layer != LungLayer.solid,
+      };
+
   /// Rotates a point; the result is x right, y down, in pixels, and z nearer.
+  @override
   (double, double, double) project(double x, double y, double z) {
+    // Breathing in widens the lobes and pulls the base down.
+    if (y < body.top) {
+      x *= 1 + 0.044 * _air;
+      z *= 1 + 0.044 * _air;
+      y += (y - body.top) * 0.031 * _air;
+    }
     final dx = x - _spin.x, dy = y - _spin.y, dz = z - _spin.z;
     final x1 = dx * _cy + dz * _sy, z1 = dz * _cy - dx * _sy;
     final y2 = dy * _cp - z1 * _sp, z2 = z1 * _cp + dy * _sp;
-    final s = _scale * _eye / max(1.0, _eye - z2);
+    final s = scale * _eye / max(1.0, _eye - z2);
     return (_size.width / 2 + x1 * s, _size.height / 2 - y2 * s, z2);
   }
 
@@ -94,6 +241,20 @@ class LungScene {
   double facing(double nx, double ny, double nz) =>
       (nz * _cy - nx * _sy) * _cp + ny * _sp;
 
+  @override
+  double towards(Point3 at, Point3 normal) {
+    final dx = at.x - _spin.x, dy = at.y - _spin.y, dz = at.z - _spin.z;
+    final x1 = dx * _cy + dz * _sy, z1 = dz * _cy - dx * _sy;
+    final y2 = dy * _cp - z1 * _sp, z2 = z1 * _cp + dy * _sp;
+    final n1 = normal.x * _cy + normal.z * _sy;
+    final m1 = normal.z * _cy - normal.x * _sy;
+    final n2 = normal.y * _cp - m1 * _sp, m2 = m1 * _cp + normal.y * _sp;
+    final far = _eye - z2;
+    return (m2 * far - n1 * x1 - n2 * y2) / sqrt(far * far + x1 * x1 + y2 * y2);
+  }
+
+  /// Draws everything. [breath] is how full of air it is, and [time] goes from 0
+  /// to 1 with every breath.
   void draw(
     Canvas canvas,
     Size size, {
@@ -102,82 +263,200 @@ class LungScene {
     required LungLayer layer,
     LungPart? selected,
     double breath = 0,
+    double time = 0,
+    double open = 1,
+    bool coughing = false,
+    LungAir? air,
+    LungFlow? flow,
   }) {
+    // One lobe alone would be an open shell, so the others stay as glass.
+    if (layer == LungLayer.inside && (selected?.isLobe ?? false)) {
+      layer = LungLayer.seeThrough;
+    }
     _size = size;
     _spin = spin;
-    _scale = fit(size) * spin.zoom;
+    _air = breath;
+    scale = fit(size) * spin.zoom;
     _cy = cos(spin.yaw);
     _sy = sin(spin.yaw);
     _cp = cos(spin.pitch);
     _sp = sin(spin.pitch);
 
     final shown = [
-      for (final p in LungPart.values)
-        if (_shows(p, layer, selected)) p,
+      for (final g in _groups)
+        if (_shows(g, layer, selected)) g,
     ];
-    if (_painted != (look, selected, layer)) {
-      _paintVertices(look, layer, selected);
-      _painted = (look, selected, layer);
-    }
     // The diaphragm would hide everything from someone looking up from below.
     final fromBelow = facing(0, 1, 0) < 0;
     _glass = {
       LungPart.pleura,
       if (layer != LungLayer.solid)
-        for (final p in shown)
+        for (final p in LungPart.values)
           if (p != selected &&
               (p.isLobe || p == LungPart.diaphragm && fromBelow))
             p,
     };
-    for (final p in shown) {
-      _transform(mesh.parts[p]!, _glass.contains(p), breath);
+    final now = (look, selected, layer, spin.yaw, spin.pitch);
+    if (_painted != now) {
+      _paintVertices(shown, look, layer, selected);
+      _painted = now;
+    }
+    for (final g in shown) {
+      _transform(g);
     }
     _sort(shown, size);
-    if (_used == 0) return;
-    final vertices = ui.Vertices.raw(
-      VertexMode.triangles,
-      _screen,
-      textureCoordinates: _light,
-      colors: _colours,
-      indices: Uint16List.sublistView(_sorted, 0, _used * 3),
+
+    final solid = layer == LungLayer.solid;
+    final art = CharacterArt(
+      canvas,
+      body,
+      this,
+      mood: look.mood,
+      harm: look.harm,
+      time: time,
+      open: open,
+      coughing: coughing,
     );
-    canvas.drawVertices(vertices, BlendMode.modulate, _toon);
-    vertices.dispose();
+    final front = _cy * _cp >= 0, below = spin.pitch < -0.35;
+    if (solid) {
+      _shadow(canvas);
+      if (front) art.wings();
+      if (below) art.onTop();
+      art.forks();
+    }
+    if (_used > 0) {
+      final vertices = ui.Vertices.raw(
+        VertexMode.triangles,
+        _screen,
+        textureCoordinates: _light,
+        colors: _colours,
+        indices: Uint16List.sublistView(_sorted, 0, _used * 3),
+      );
+      canvas.drawVertices(vertices, BlendMode.modulate, _toon);
+      vertices.dispose();
+    }
+    if (!solid) {
+      flow?.within(canvas, air ?? LungAir.clean, breath, time);
+      if (selected == null || selected == LungPart.heart) art.heartFace();
+      return;
+    }
+    // The nearer lobe covers what is on the other one.
+    final near = _sy > 0 ? -1 : 1;
+    final outline = {
+      for (final side in const [-1, 1]) side: _outline(side),
+    };
+    for (final side in [-near, near]) {
+      canvas.save();
+      canvas.clipPath(outline[side]!);
+      if (side != near && _sy.abs() > 0.05) {
+        canvas.clipPath(
+          Path()
+            ..fillType = PathFillType.evenOdd
+            ..addRect((Offset.zero & size).inflate(9999))
+            ..addPath(outline[near]!, Offset.zero),
+        );
+      }
+      if (selected == null || selected.isLobe) art.skin(side);
+      art.face(side);
+      canvas.restore();
+    }
+    art.mouth();
+    art.opening();
+    if (!below) art.onTop();
+    if (!front) art.wings();
+    if (air != null) flow?.outside(canvas, air, time);
   }
 
-  void _transform(PartMesh part, bool glass, double breath) {
-    final position = mesh.positions, normal = mesh.normals;
-    final wide = 1 + 0.035 * breath, w = _size.width / 2, h = _size.height / 2;
-    final top = glass ? _toonSize + 1.0 : 1.0;
-    for (var i = part.start, j = part.start * 3; i < part.end; i++, j += 3) {
-      // Breathing in widens the chest and pulls the base down.
-      final y0 = position[j + 1];
-      final dx = position[j] * wide - _spin.x;
-      final dy = (y0 < 0.6 ? y0 + (y0 - 0.6) * 0.04 * breath : y0) - _spin.y;
-      final dz = position[j + 2] * wide - _spin.z;
+  void _shadow(Canvas canvas) {
+    if (_sp < -0.1) return;
+    final (x, y, _) = project(0, body.floor, 0);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(x, y),
+        width: 4 * sqrt(_cy * _cy + _sy * _sy * 0.31) * scale,
+        height: (0.2 + 1.6 * max(0, _sp - 0.06)) * scale,
+      ),
+      Paint()
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 0.11 * scale)
+        ..color = const Color(0x29382c35),
+    );
+  }
+
+  /// Around everything that can be seen of one lobe.
+  Path _outline(int side) {
+    final g = _groups.firstWhere((g) => g.kind == _Kind.lobe && g.side == side);
+    final points =
+        [
+          for (var i = g.start; i < g.end; i += 2)
+            Offset(_screen[i * 2], _screen[i * 2 + 1]),
+        ]..sort(
+          (a, b) => a.dx != b.dx ? a.dx.compareTo(b.dx) : a.dy.compareTo(b.dy),
+        );
+    List<Offset> half(Iterable<Offset> points) {
+      final hull = <Offset>[];
+      for (final p in points) {
+        while (hull.length > 1) {
+          final a = hull[hull.length - 2], b = hull.last;
+          if ((b.dx - a.dx) * (p.dy - a.dy) > (b.dy - a.dy) * (p.dx - a.dx)) {
+            break;
+          }
+          hull.removeLast();
+        }
+        hull.add(p);
+      }
+      return hull;
+    }
+
+    return Path()
+      ..addPolygon([...half(points), ...half(points.reversed)], true);
+  }
+
+  /// A point of the lookup image that is plain white, for skin that already has
+  /// its own shading.
+  static const _plain = _toonSize - 1.5;
+
+  void _transform(_Group g) {
+    final w = _size.width / 2, h = _size.height / 2, up = body.top;
+    final wide = 1 + 0.044 * _air, tall = 0.031 * _air;
+    final skin = g.kind != _Kind.anatomy && g.kind != _Kind.pleura;
+    for (var i = g.start, j = g.start * 3; i < g.end; i++, j += 3) {
+      var px = _position[j], py = _position[j + 1], pz = _position[j + 2];
+      if (py < up) {
+        px *= wide;
+        pz *= wide;
+        py += (py - up) * tall;
+      }
+      final dx = px - _spin.x, dy = py - _spin.y, dz = pz - _spin.z;
       final x1 = dx * _cy + dz * _sy, z1 = dz * _cy - dx * _sy;
       final y2 = dy * _cp - z1 * _sp, z2 = z1 * _cp + dy * _sp;
-      final s = _scale * _eye / max(1.0, _eye - z2);
+      final s = scale * _eye / max(1.0, _eye - z2);
       _screen[i * 2] = w + x1 * s;
       _screen[i * 2 + 1] = h - y2 * s;
       _depth[i] = z2;
 
-      final nx = normal[j], ny = normal[j + 1], nz = normal[j + 2];
+      final glass = _glass.contains(LungPart.values[_part[i]]);
+      if (skin && !glass) {
+        _light[i * 2] = _plain;
+        _light[i * 2 + 1] = _plain;
+        continue;
+      }
+      final nx = _normal[j], ny = _normal[j + 1], nz = _normal[j + 2];
       final n1 = nx * _cy + nz * _sy, m1 = nz * _cy - nx * _sy;
       final n2 = ny * _cp - m1 * _sp, m2 = m1 * _cp + ny * _sp;
       // Light from the upper left, a little in front.
       final lit = -0.42 * n1 + 0.60 * n2 + 0.68 * m2;
-      final u = (lit * 0.5 + 0.5) * (0.35 + 0.65 * mesh.shade[i]);
+      final u = (lit * 0.5 + 0.5) * (0.35 + 0.65 * _shade[i]);
       _light[i * 2] = 1 + u * (_toonSize - 2);
-      _light[i * 2 + 1] = top + (m2 < 0 ? 0 : m2) * (_toonSize - 2);
+      _light[i * 2 + 1] =
+          (glass ? _toonSize + 1.0 : 1.0) + (m2 < 0 ? 0 : m2) * (_toonSize - 2);
     }
   }
 
   /// Keeps the triangles that face the viewer and orders them by depth.
-  void _sort(List<LungPart> shown, Size size) {
+  void _sort(List<_Group> shown, Size size) {
     var most = 0;
-    for (final p in shown) {
-      most += mesh.parts[p]!.indices.length ~/ 3;
+    for (final g in shown) {
+      most += g.indices.length ~/ 3;
     }
     if (_bucketOf.length < most) {
       _bucketOf = Uint16List(most);
@@ -185,21 +464,12 @@ class LungScene {
       _sorted = Uint16List(most * 3);
     }
     _counts.fillRange(0, _counts.length, 0);
-    // Touching lobes are too close to order by depth alone. The fissures
-    // between them are planes, so the lobe on the viewer's side goes in front.
-    final aboveOblique = facing(0, 0.76, 0.65) > 0 ? 0.08 : -0.08;
-    final aboveHorizontal = facing(0, 1, 0) > 0 ? 0.04 : -0.04;
-    double nudge(LungPart p) => switch (p) {
-      LungPart.leftUpperLobe || LungPart.lingula => aboveOblique,
-      LungPart.rightUpperLobe => aboveOblique + aboveHorizontal,
-      LungPart.rightMiddleLobe => aboveOblique - aboveHorizontal,
-      LungPart.leftLowerLobe || LungPart.rightLowerLobe => -aboveOblique,
-      _ => 0,
-    };
     var n = 0;
     final s = _screen;
-    for (final p in shown) {
-      final index = mesh.parts[p]!.indices, forward = nudge(p);
+    for (final g in shown) {
+      final index = g.indices;
+      // As in the drawing, the lobes are in front of the pipe between them.
+      final forward = g.kind == _Kind.pipe ? -0.55 * _cp : 0.0;
       for (var i = 0; i < index.length; i += 3) {
         final a = index[i], b = index[i + 1], c = index[i + 2];
         final ax = s[a * 2], ay = s[a * 2 + 1];
@@ -234,9 +504,6 @@ class LungScene {
     _used = n;
   }
 
-  LungPart _partOf(int vertex) =>
-      LungPart.values.lastWhere((p) => mesh.parts[p]!.start <= vertex);
-
   /// The part drawn at [at] in the last frame. Glass is looked through first.
   LungPart? partAt(Offset at) {
     LungPart? glass;
@@ -251,7 +518,7 @@ class LungScene {
       for (var i = (_used - 1) * 3; i >= 0; i -= 3) {
         final a = _sorted[i], b = _sorted[i + 1], c = _sorted[i + 2];
         if (side(a, b) > 0 || side(b, c) > 0 || side(c, a) > 0) continue;
-        final part = _partOf(a);
+        final part = LungPart.values[_part[a]];
         if (part == LungPart.pleura) continue;
         if (!_glass.contains(part)) return part;
         glass ??= part;
@@ -262,46 +529,74 @@ class LungScene {
 
   // ------------------------------------------------------------- colours
 
-  void _paintVertices(LungLook look, LungLayer layer, LungPart? selected) {
-    for (final part in LungPart.values) {
-      final m = mesh.parts[part]!;
-      final dim = selected != null && selected != part;
-      for (var i = m.start; i < m.end; i++) {
-        var c = _tissue(part, mesh.mark[i], look);
-        if (dim) c = Color.lerp(c, const Color(0xFF9AA5A8), 0.62)!;
-        final alpha = part == LungPart.pleura
-            ? 0.75
-            : dim && !part.isLobe
-            ? 0.45
+  void _paintVertices(
+    List<_Group> shown,
+    LungLook look,
+    LungLayer layer,
+    LungPart? selected,
+  ) {
+    const dimmed = Color(0xFF9AA5A8);
+    for (final g in shown) {
+      final skin = g.kind == _Kind.lobe
+          ? body.skinTones(g.side, harm: look.harm, mood: look.mood)
+          : null;
+      final glass = body.glass(g.side, look.harm);
+      for (var i = g.start, j = g.start * 3; i < g.end; i++, j += 3) {
+        final part = LungPart.values[_part[i]];
+        final dim = selected == null
+            ? 0.0
+            : g.kind == _Kind.lobe && selected.isLobe
+            ? 1 - body.belongs(g.side, i - g.start, selected)
+            : selected == part
+            ? 0.0
             : 1.0;
-        _colours[i] = c.withValues(alpha: alpha).toARGB32();
+        final Color c;
+        var alpha = 1.0;
+        if (g.kind == _Kind.anatomy || g.kind == _Kind.pleura) {
+          c = _tissue(part, _mark[i], look);
+          if (g.kind == _Kind.pleura) alpha = 0.75;
+          if (dim > 0) alpha = 0.45;
+        } else if (_glass.contains(part)) {
+          c = glass;
+        } else {
+          final nx = _normal[j], ny = _normal[j + 1], nz = _normal[j + 2];
+          final right = nx * _cy + nz * _sy, m1 = nz * _cy - nx * _sy;
+          final up = ny * _cp - m1 * _sp, front = m1 * _cp + ny * _sp;
+          // Round the back, so never seen.
+          if (front < -0.35) continue;
+          final at = i - g.start;
+          c = Color(
+            skin != null
+                ? skin(at, right, -up, front)
+                : body.pipeTone(
+                    at,
+                    right,
+                    look.harm,
+                    wrap: g.kind == _Kind.scarf,
+                  ),
+          );
+        }
+        _colours[i] = (dim > 0 ? Color.lerp(c, dimmed, 0.62 * dim)! : c)
+            .withValues(alpha: alpha)
+            .toARGB32();
       }
     }
   }
 
-  static Color _tissue(LungPart part, double mark, LungLook look) {
+  Color _tissue(LungPart part, double mark, LungLook look) {
     final harm = Curves.easeIn.transform(look.harm.clamp(0, 1));
-    Color worn(int healthy, int damaged, [double most = 1]) =>
-        Color.lerp(Color(healthy), Color(damaged), harm * most)!;
+    Color worn(Color healthy, int damaged) =>
+        Color.lerp(healthy, Color(damaged), harm)!;
     switch (part.tissue) {
       case Tissue.lobe:
-        // Neighbouring lobes differ a little, so that they read as separate.
-        final healthy = switch (part) {
-          LungPart.rightLowerLobe || LungPart.leftLowerLobe => 0xFFF98BA3,
-          LungPart.rightMiddleLobe => 0xFFFFAFB2,
-          _ => 0xFFFF9DAE,
-        };
-        var c = worn(healthy, 0xFF938A8E);
-        if (look.sick) c = Color.lerp(c, const Color(0xFFE0A070), 0.45)!;
-        final tar = ((look.harm * 1.2 - mark) / 0.2).clamp(0.0, 1.0);
-        return Color.lerp(c, const Color(0xFF4A3D42), tar * 0.75)!;
+        return body.sac;
       case Tissue.airway:
-        final c = worn(0xFFFFD9C4, 0xFFB98472);
+        final c = worn(body.airway, 0xFF8F7468);
         return look.sick ? Color.lerp(c, const Color(0xFFC9CF6A), 0.5)! : c;
       case Tissue.alveolus:
-        return worn(0xFFFFB3C4, 0xFF8C7F86);
+        return worn(body.sac, 0xFF7D737A);
       case Tissue.cartilage:
-        return worn(0xFFEAF6F8, 0xFFC9C6B4);
+        return worn(const Color(0xFFEAF6F8), 0xFFC9C6B4);
       case Tissue.capillary:
         return Color.lerp(
           const Color(0xFF4C7DF0),
@@ -339,14 +634,14 @@ class LungScene {
     double step(double at, double soft, double v) =>
         ((v - at) / soft + 0.5).clamp(0.0, 1.0);
     const shadow = Color(0xFFA07C9E), middle = Color(0xFFD9C3D0);
-    const lit = Color(0xFFF1EDEE), ink = Color(0xFF4B2A3C);
+    const lit = Color(0xFFF6F2F3), ink = Color(0xFF8A5F78);
     for (var y = 0; y < _toonSize; y++) {
       for (var x = 0; x < _toonSize; x++) {
         final u = x / (_toonSize - 1), v = y / (_toonSize - 1);
-        var c = Color.lerp(shadow, middle, step(0.42, 0.10, u))!;
-        c = Color.lerp(c, lit, step(0.66, 0.08, u))!;
-        c = Color.lerp(c, Colors.white, step(0.93, 0.04, u))!;
-        c = Color.lerp(ink, c, step(0.24, 0.14, v))!;
+        var c = Color.lerp(shadow, middle, step(0.42, 0.30, u))!;
+        c = Color.lerp(c, lit, step(0.66, 0.30, u))!;
+        c = Color.lerp(c, Colors.white, step(0.93, 0.05, u))!;
+        c = Color.lerp(ink, c, step(0.22, 0.26, v))!;
         final cell = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
         canvas.drawRect(cell, Paint()..color = c);
         final rim = 0.10 + 0.55 * pow(1 - v, 2.2) + 0.30 * step(0.94, 0.04, u);
